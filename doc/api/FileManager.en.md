@@ -45,7 +45,7 @@ Facade of the editor's file explorer. Owns the `GestorDeArchivos` model, the pro
 
 | Function | Description |
 |---|---|
-| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Constructs the facade for the project path and the root name (by default `FunshiEngine-DATA` if empty), creates the `GestorDeArchivos` and, if the path is not empty, a `FileSystemWatcher` on it. |
+| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Constructs the facade for the project path and the root name (by default `FunshiEngine-DATA` if empty), creates the `GestorDeArchivos` and, if the path is not empty, a `FileSystemWatcher` on it. The explorer watcher does not report content writes: the tree and the grid only show paths. |
 | `~FileManager()` | Default destructor: releases the owned `GestorDeArchivos` and `FileSystemWatcher`. |
 | `FileManager(const FileManager &) = delete` | Deleted copy constructor: `FileManager` cannot be copied. |
 | `FileManager & operator =(const FileManager &) = delete` | Deleted copy assignment operator: `FileManager` cannot be copied. |
@@ -92,6 +92,7 @@ Entry of a directory listing drawn by the explorer grid: name, full path, whethe
 | Function | Description |
 |---|---|
 | `Carpeta * buscarPreOrden(ArbolEnlazado<File * > * arbol,Position<File * > * current,const std::string & ruta)` | Traverses the file tree in preorder from `current` and returns the first `Carpeta` whose full path (root + name) is equal to `ruta`, comparing as `std::filesystem::path`. Returns `nullptr` if it does not find it or if the matching node is not a folder. |
+| `std::unique_ptr<FileSystemWatcher> crearVigilanteArbol(const std::string & raiz)` | Creates the explorer `FileSystemWatcher` on `raiz`, with the default interval and without watching writes to file contents. |
 
 ## [`FileManager/FileSelection.h`](../../FunshiEngineGL/src/FileManager/FileSelection.h)
 
@@ -103,18 +104,19 @@ Navigation state shared between the tree and content panels of the explorer: vis
 
 ### `class FileSystemWatcher`
 
-Watches the project directory to detect changes made outside the editor. On Linux it uses a single non-blocking `inotify` descriptor with one watch per folder, drained from the GUI thread; on other platforms it compares the root's `mtime` every `intervalo` (3 s by default).
+Watches the project directory to detect changes made outside the editor. On Linux it uses a single non-blocking `inotify` descriptor with one watch per folder, drained from the GUI thread; on other platforms it compares the root's `mtime` every `intervalo` (3 s by default). With `vigilarContenido` set to `false`, writing the contents of a file (`IN_MODIFY`) does not count as a change; polling does not depend on that option.
 
 | Function | Description |
 |---|---|
-| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO)` | Constructs the watcher for `raiz`. On Linux it opens `inotify` in non-blocking mode and adds watches to the whole branch (it remains inactive with `fd_ == -1` if that fails); on other platforms it stores the interval and the root's current `mtime`. |
+| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO,bool vigilarContenido=true)` | Constructs the watcher for `raiz`. On Linux it opens `inotify` in non-blocking mode and adds watches to the whole branch (it remains inactive with `fd_ == -1` if that fails); on other platforms it stores the interval and the root's current `mtime`. With `vigilarContenido` set to `false` the `inotify` mask leaves out `IN_MODIFY`. |
 | `~FileSystemWatcher()` | Destructor: closes the `inotify` descriptor if it is open. |
 | `FileSystemWatcher(const FileSystemWatcher &) = delete` | Deleted copy constructor: `FileSystemWatcher` cannot be copied. |
 | `FileSystemWatcher & operator =(const FileSystemWatcher &) = delete` | Deleted copy assignment operator: `FileSystemWatcher` cannot be copied. |
 | `bool huboCambiosYConsumir()` | On Linux, drains the `inotify` events and returns `true` if there were changes, clearing the mark. On other platforms, when the interval has elapsed, compares the root's `mtime` with the previous one and returns `true` if it changed. |
 | `bool tieneVigilanciaNativa() const` | Indicates whether there is an active `inotify` descriptor. |
+| `bool vigilaContenido() const` | Indicates whether writing the contents of a file counts as a change. |
 | `void aplicarVigilanciaRecursiva()` | Adds watches to the root folder and all its subfolders. |
-| `void agregarWatch(const std::string & rutaCarpeta)` | On Linux, adds an `inotify` watch on the folder with the create, delete, move and modify mask, and records the watch descriptor associated with the path. |
+| `void agregarWatch(const std::string & rutaCarpeta)` | On Linux, adds an `inotify` watch on the folder with the create, delete and move mask, plus the content modify mask if `vigilarContenido` is enabled, and records the watch descriptor associated with the path. |
 | `void agregarWatchRama(const std::string & raizRama)` | Adds a watch to the folder and recursively traverses its subdirectories adding one to each. Does nothing if the path is empty or there is no active descriptor. |
 | `void leerEventos()` | Reads all the available events from the `inotify` descriptor: marks that there were changes, removes the watches that the kernel discarded and adds watches to newly created folders; a queue overflow also counts as a change. |
 

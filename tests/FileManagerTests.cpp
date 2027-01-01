@@ -48,6 +48,53 @@ void seccion02(const fs::path& proyw) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
         CHECK(w.huboCambiosYConsumir(),
               "detecta cambios profundos dentro de la rama nueva");
+        // Reescribir el contenido de un archivo existente (sin crear ni borrar
+        // entradas) tambien cuenta: los vigilantes de Memory y de los
+        // binarios de la escena dependen de este aviso.
+        { std::ofstream f(proyw / "nueva" / "a" / "b" / "x.txt", std::ios::app); f << "y"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(w.huboCambiosYConsumir(),
+              "detecta la modificacion del contenido de un archivo");
+        CHECK(w.vigilaContenido(), "por defecto el vigilante avisa por escrituras");
+    }
+    {
+        // Sin vigilarContenido solo cuentan los cambios de estructura: la
+        // escritura del contenido no avisa, crear y borrar entradas si.
+        FileSystemWatcher w(proyw.string(), FileSystemWatcher::INTERVALO_POLLING_DEFECTO,
+                            /*vigilarContenido=*/false);
+        CHECK(!w.vigilaContenido(), "la opcion de contenido queda apagada");
+        CHECK(!w.huboCambiosYConsumir(), "sin eventos en el arranque (sin contenido)");
+        { std::ofstream f(proyw / "nueva" / "a" / "b" / "x.txt", std::ios::app); f << "z"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(!w.huboCambiosYConsumir(),
+              "sin vigilarContenido la escritura de un archivo no avisa");
+        { std::ofstream f(proyw / "nueva" / "a" / "nuevo.txt"); f << "n"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(w.huboCambiosYConsumir(),
+              "sin vigilarContenido crear un archivo en una rama profunda avisa");
+        fs::create_directories(proyw / "nueva" / "c" / "d");
+        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        CHECK(w.huboCambiosYConsumir(), "sin vigilarContenido una rama nueva avisa");
+        { std::ofstream f(proyw / "nueva" / "c" / "d" / "y.txt"); f << "y"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(w.huboCambiosYConsumir(),
+              "sin vigilarContenido se vigila la rama creada al vuelo");
+        fs::remove(proyw / "nueva" / "a" / "nuevo.txt");
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(w.huboCambiosYConsumir(), "sin vigilarContenido borrar un archivo avisa");
+    }
+    {
+        // El explorador usa el vigilante sin contenido: guardar un archivo
+        // del proyecto no pide rescanear el arbol, crear uno si.
+        FileManager fm(proyw.string(), "proyecto_watch");
+        CHECK(!fm.huboCambiosExternos(), "el explorador arranca sin cambios externos");
+        { std::ofstream f(proyw / "nueva" / "a" / "b" / "x.txt", std::ios::app); f << "w"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(!fm.huboCambiosExternos(),
+              "el explorador no rescanea al escribir el contenido de un archivo");
+        { std::ofstream f(proyw / "nueva" / "otro.txt"); f << "o"; }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        CHECK(fm.huboCambiosExternos(), "el explorador avisa al crear un archivo");
     }
 }
 

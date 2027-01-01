@@ -19,6 +19,7 @@
 #ifndef PARTICULASRENDERER_H
 #define PARTICULASRENDERER_H
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <string>
@@ -69,6 +70,18 @@ private:
     std::unordered_map<const void*, std::unique_ptr<TextureGL>> texturas_;
     // Rutas que no se pudieron cargar: no se reintentan cada frame.
     std::vector<std::string> texturasFallidas_;
+    // Grupos del cuadro: particulas de un mismo perfil y una misma textura
+    // propia. Se reutilizan entre cuadros.
+    struct Grupo {
+        const PerfilParticula* perfil = nullptr;
+        const std::string* texturaOverride = nullptr;
+        std::vector<const Particula*> particulas;
+    };
+    std::vector<Grupo> grupos_;
+    // Grupo de cada clave (indice de perfil, id de ruta) en el cuadro.
+    std::unordered_map<std::uint64_t, std::size_t> grupoDeClave_;
+    // Orden de dibujo de los grupos (posiciones en grupos_).
+    std::vector<std::size_t> ordenGrupos_;
 
     bool inicializar();
     // Enlaza la textura del perfil (o ninguna si el perfil no tiene). Si
@@ -91,6 +104,12 @@ public:
     // Dibuja las particulas vivas del sistema.
     void dibujar(const SistemaParticulas& sistema, const float view[16],
                  const float projection[16]);
+
+    // Orden de dibujo de dos grupos dentro de una pasada: por la direccion
+    // del perfil (nulo primero) y despues por la ruta de textura propia (la
+    // vacia primero). Es el orden en que se mezclan los grupos entre si.
+    static bool grupoAntes(const PerfilParticula* perfilA, const std::string& rutaA,
+                           const PerfilParticula* perfilB, const std::string& rutaB);
 
     // Libera los lotes y texturas cacheados para la escena actual sin soltar el shader.
     void limpiarEscena();

@@ -19,7 +19,7 @@
 // Pruebas headless de las Estructuras de datos del motor (sin pila grafica).
 // Cubren: ListaDE (incl. el addFirst corregido y la liberacion de nodos en
 // remove), ArbolEnlazado (deleteRoot/deleteInternalNode/deleteExternalNode con
-// la nueva gestion de memoria), PriorityListaDE, MinHeap/MaxHeap,
+// la nueva gestion de memoria y el recorrido interno en preorden), PriorityListaDE, MinHeap/MaxHeap,
 // ListMergeSort y ArbolBinarioEnlazado, y el contrato de las excepciones
 // del motor (el mensaje de Throwable llega intacto a quien la captura).
 //
@@ -33,6 +33,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../FunshiEngineGL/src/ExcepcionesCPP/Throwable.h"
@@ -220,6 +221,59 @@ void testArbolEnlazado() {
 
     // whatIsPositionOf en vacio: nullptr, sin lanzar.
     CHECK(solitario.whatIsPositionOf(nuevoInt(7)) == nullptr, "busqueda en vacio da nullptr");
+}
+
+// Preorden de referencia con childsOf (valida cada posicion): pares
+// (padre, hijo) sin la raiz.
+void preordenConChildsOf(ArbolEnlazado<int*>& arbol, Position<int*>* nodo,
+                         std::vector<std::pair<int, int>>& salida) {
+    if (!arbol.isInternal(nodo)) return;
+    auto* hijos = arbol.childsOf(nodo);
+    for (auto* h = hijos->first(); h; h = (h != hijos->last()) ? hijos->next(h) : nullptr) {
+        salida.emplace_back(*nodo->getElement(), *h->getElement()->getElement());
+        preordenConChildsOf(arbol, h->getElement(), salida);
+    }
+    delete hijos;
+}
+
+void testRecorridoPreordenArbol() {
+    ArbolEnlazado<int*> vacio;
+    int visitas = 0;
+    vacio.recorrerDescendientesPreorden([&](int*, int*) { ++visitas; });
+    CHECK(visitas == 0, "el recorrido de un arbol vacio no visita nada");
+
+    ArbolEnlazado<int*> hoja;
+    hoja.createRoot(nuevoInt(1));
+    hoja.recorrerDescendientesPreorden([&](int*, int*) { ++visitas; });
+    CHECK(visitas == 0, "una raiz sin hijos no se visita");
+
+    // Raiz con 300 hijos; cada quinto con dos hijos y una cadena de 40 niveles
+    // debajo del hijo 150.
+    ArbolEnlazado<int*> arbol;
+    int siguiente = 0;
+    Position<int*>* raiz = arbol.createRoot(nuevoInt(siguiente++));
+    std::vector<Position<int*>*> hijos;
+    for (int i = 0; i < 300; ++i) {
+        Position<int*>* hijo = arbol.addNodeChildOf(raiz, nuevoInt(siguiente++));
+        hijos.push_back(hijo);
+        if (i % 5 == 0) {
+            arbol.addNodeChildOf(hijo, nuevoInt(siguiente++));
+            arbol.addNodeChildOf(hijo, nuevoInt(siguiente++));
+        }
+    }
+    Position<int*>* eslabon = hijos[150];
+    for (int i = 0; i < 40; ++i) eslabon = arbol.addNodeChildOf(eslabon, nuevoInt(siguiente++));
+    arbol.positionToChildOf(hijos[299], hijos[3]);
+
+    std::vector<std::pair<int, int>> esperado;
+    preordenConChildsOf(arbol, raiz, esperado);
+    std::vector<std::pair<int, int>> recorrido;
+    arbol.recorrerDescendientesPreorden(
+        [&](int* padre, int* hijo) { recorrido.emplace_back(*padre, *hijo); });
+    CHECK(static_cast<int>(recorrido.size()) == arbol.tam() - 1,
+          "el recorrido visita todos los nodos menos la raiz");
+    CHECK(recorrido == esperado,
+          "el recorrido da el mismo preorden y los mismos padres que childsOf");
 }
 
 void testPriorityListaDE() {
@@ -429,6 +483,7 @@ void testExcepcionThrowable() {
 int main() {
     testListaDE();
     testArbolEnlazado();
+    testRecorridoPreordenArbol();
     testPriorityListaDE();
     testHeaps();
     testListMergeSort();

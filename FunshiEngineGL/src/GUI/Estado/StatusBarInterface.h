@@ -73,6 +73,12 @@ private:
     char busqueda_[128] = "";
     std::string elegida_;
     int cantidades_[3] = {0, 0, 0};
+    // Dibujo con recorte: posiciones en lineasCache_ de las lineas que pasan
+    // los filtros (se reutiliza entre cuadros), clave de la linea con su menu
+    // contextual abierto y cantidad de lineas dibujadas en el ultimo cuadro.
+    std::vector<std::size_t> indicesVisibles_;
+    std::string claveMenuAbierto_;
+    std::size_t lineasDibujadas_ = 0;
 
     // Cache de lineas agrupadas: solo se reconstruye cuando cambian los
     // diagnosticos, el estado de compilacion, el mensaje temporal, el idioma o
@@ -113,6 +119,9 @@ public:
     void dibujarBarraRegistro();
     void contentGUI() override;
     void printGUI() override;
+    // Lineas del registro que dibujo el ultimo contentGUI(): solo las que
+    // caen en la ventana, la elegida y la que tiene su menu abierto.
+    std::size_t lineasDibujadas() const noexcept { return lineasDibujadas_; }
 };
 
 #endif // STATUSBARINTERFACE_H

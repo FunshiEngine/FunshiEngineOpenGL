@@ -18,7 +18,7 @@ XZ 平面上の 2.5D ナビゲーショングリッド。各セルは状態（�
 | `bool valida() const` | グリッドが正の寸法を持ち、セルがロードされている場合は `true` を返す。 |
 | `bool hornear(PhysicsEngine & fisica,float minX,float minZ,float maxX,float maxZ,float tamCelda=0.65f,float radioAgente=0.40f,float alturaReferencia=0.0f)` | 指定した矩形上にグリッドを構築する（セルサイズは [0,25, 4] に制限され、最大 256x256 セル）。各セルについて、地面の高さを求めるために垂直のレイを、またセルをブロックまたはドアとしてマークするために 2 つの高さで `radioAgente` だけ離れた十字状の水平レイを飛ばし、動的なエージェントは無視する。境界が有限でないか有効な矩形を形成しない場合は `false` を返す。 |
 | `void configurarManual(float minX,float minZ,float tamCelda,int ancho,int alto,const std::vector<std::uint8_t> & estados,float altura=0.0f)` | 指定したセルの状態ですべて同じ高さのグリッドを構築し、エッジのコストを計算する。寸法やセルサイズが無効な場合、または状態が欠けている場合は、グリッドを空のままにする。 |
-| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | ワールド内の 2 点間の経路を 8 方向の A* で計算する。角を切らず、セルあたり 1.15 m を超える段差は登らない。目標に到達できない場合は目標に最も近いセルを使う。視線によって経路を平滑化し、出発点を含めずに最大 `maxPuntos` 個の点を `outPuntos` に書き込む。書き込んだ数を返し、経路がない場合は 0 を返す。 |
+| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | ワールド内の 2 点間の経路を 8 方向の A* で計算する。角を切らず、セルあたり 1.15 m を超える段差は登らない。目標に到達できない場合は目標に最も近いセルを使う。視線によって経路を平滑化し、出発点を含めずに最大 `maxPuntos` 個の点を `outPuntos` に書き込む。書き込んだ数を返し、経路がない場合は 0 を返す。インスタンスの作業用ベクターをクエリ間で再利用する。 |
 | `int ancho() const` | X 方向のセル数を返す。 |
 | `int alto() const` | Z 方向のセル数を返す。 |
 | `float tamCelda() const` | セルのサイズをワールド単位で返す。 |
@@ -36,15 +36,15 @@ XZ 平面上の 2.5D ナビゲーショングリッド。各セルは状態（�
 
 グリッドのセルの状態：`Bloqueada`、`Libre` または `Puerta`（追加コストで通行可能）。
 
-## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
+### `struct NavGrid2D::NodoAbierto`
 
-### `struct NavGrid2D::buscarCamino::NodoPQ`
-
-`buscarCamino` における A* の優先度付きキューのノード。推定総コスト `f` とセルのインデックスを持つ。
+`buscarCamino` における A* のオープンリストのノード。推定総コスト `f` とセルのインデックスを持つ。リストはインスタンスのベクターで、`std::greater` によるヒープとして保たれる。
 
 | 関数 | 説明 |
 |---|---|
-| `bool operator >(const NodoPQ & o) const` | 2 つのノードをコスト `f` で比較する。優先度付きキューがコストの最も小さいものを先に返すようにするために使われる。 |
+| `bool operator >(const NodoAbierto & o) const` | 2 つのノードをコスト `f` で比較する。ヒープがコストの最も小さいものを先に返すようにするために使われる。 |
+
+## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
 
 ### フリー関数と内部関数
 

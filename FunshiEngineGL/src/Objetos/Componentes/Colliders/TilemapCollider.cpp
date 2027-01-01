@@ -18,6 +18,8 @@
 */
 #include "TilemapCollider.h"
 
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <vector>
 
@@ -167,9 +169,25 @@ private:
 
 } // namespace
 
+namespace {
+// Collider no se puede copiar ni mover (tiene unique_ptr y destructor propio),
+// asi que el constructor y el destructor son los unicos puntos de alta y baja.
+std::atomic<int> g_tilemapCollidersVivos{0};
+} // namespace
+
 TilemapCollider::TilemapCollider(float radio, Transform* transformOfDadObject,
                                  GameObject* owner)
-    : Collider(radio, transformOfDadObject, owner) {}
+    : Collider(radio, transformOfDadObject, owner) {
+    g_tilemapCollidersVivos.fetch_add(1, std::memory_order_relaxed);
+}
+
+TilemapCollider::~TilemapCollider() {
+    g_tilemapCollidersVivos.fetch_sub(1, std::memory_order_relaxed);
+}
+
+int TilemapCollider::instanciasVivas() noexcept {
+    return g_tilemapCollidersVivos.load(std::memory_order_relaxed);
+}
 
 bool TilemapCollider::sincronizar() {
     const Tilemap* tilemap = owner ? owner->getComponent<Tilemap>() : nullptr;
@@ -219,24 +237,19 @@ std::unique_ptr<btCollisionShape> TilemapCollider::createCollisionShape() {
     return compound;
 }
 
-void TilemapCollider::dibujarCollider(const float color[4]) {
-    if (!owner) return;
-    const Tilemap* tilemap = owner->getComponent<Tilemap>();
-    if (!tilemap) return;
+namespace {
 
-    Transform myT = getGlobalTransform();
-    float modelArr[16];
-    buildMatrixFromTransform(&myT, modelArr);
-
-    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
-    const float* trazo = color ? color : kVerde;
-    LineBuilder builder;
+// Wireframe de las formas de colision del tilemap (cajas y poligonos
+// extruidos en Z), en el espacio local del tilemap.
+void armarLineasFormas(const Tilemap& tilemap, const float trazo[4],
+                       LineBuilder& builder) {
+    builder.limpiar();
     static constexpr int kAristasCaja[12][2] = {
         {0, 1}, {1, 2}, {2, 3}, {3, 0},
         {4, 5}, {5, 6}, {6, 7}, {7, 4},
         {0, 4}, {1, 5}, {2, 6}, {3, 7},
     };
-    const FormasTilemap formas = recolectarFormas(*tilemap);
+    const FormasTilemap formas = recolectarFormas(tilemap);
     for (const Tramo& t : formas.cajas) {
         const float cs = std::cos(t.rotacionZRad);
         const float sn = std::sin(t.rotacionZRad);
@@ -284,5 +297,33 @@ void TilemapCollider::dibujarCollider(const float color[4]) {
         }
         builder.agregarAristas(verts.data(), n * 2, aristas.data(), n * 3, trazo);
     }
-    lineRenderer().dibujar(builder, obtenerWireBatch(), modelArr, kAnchoWire);
+}
+
+} // namespace
+
+void TilemapCollider::dibujarCollider(const float color[4]) {
+    if (!owner) return;
+    const Tilemap* tilemap = owner->getComponent<Tilemap>();
+    if (!tilemap) return;
+
+    Transform myT = getGlobalTransform();
+    float modelArr[16];
+    buildMatrixFromTransform(&myT, modelArr);
+
+    static constexpr float kVerde[4] = {0.0f, 1.0f, 0.0f, 1.0f};
+    const float* trazo = color ? color : kVerde;
+    if (!lineas_) lineas_ = std::make_unique<LineBuilder>();
+    // Las formas solo cambian con la revision del Tilemap (la misma clave que
+    // usa sincronizar): con el mismo Tilemap, la misma revision y el mismo
+    // color, las lineas del dibujo anterior valen.
+    const bool vigentes = tilemapLineas_ == tilemap->idInstancia() &&
+                          revisionLineas_ == tilemap->revision() &&
+                          std::equal(trazo, trazo + 4, colorLineas_);
+    if (!vigentes) {
+        armarLineasFormas(*tilemap, trazo, *lineas_);
+        tilemapLineas_ = tilemap->idInstancia();
+        revisionLineas_ = tilemap->revision();
+        std::copy(trazo, trazo + 4, colorLineas_);
+    }
+    lineRenderer().dibujar(*lineas_, obtenerWireBatch(), modelArr, kAnchoWire);
 }

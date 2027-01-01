@@ -52,6 +52,12 @@ private:
     float umbralRecorteAlfa_ = 0.5f;
     std::string shaderFragmentPath_;
     std::string shaderVertexPath_;
+    // Revision del contenido (ver IMaterial::revision): toma un valor nuevo
+    // de un contador global al construir, en cada setter y al leer de disco.
+    std::uint64_t revision_ = 0;
+
+    // Valor nuevo del contador global de revisiones de material.
+    void tocar() noexcept;
 
     // Lee un path de textura del stream con tope de longitud (formato v2).
     void leerPathTextura(std::istream* file, std::string& out);
@@ -84,10 +90,10 @@ public:
 
     // Slots de textura (descriptores): path a la imagen compartida por el
     // TextureManager. Vacio = slot sin textura.
-    void setDiffuseMapPath(const std::string& path) { diffuseMapPath_ = path; }
-    void setSpecularMapPath(const std::string& path) { specularMapPath_ = path; }
-    void setNormalMapPath(const std::string& path) { normalMapPath_ = path; }
-    void setEmissionMapPath(const std::string& path) { emissionMapPath_ = path; }
+    void setDiffuseMapPath(const std::string& path) { diffuseMapPath_ = path; tocar(); }
+    void setSpecularMapPath(const std::string& path) { specularMapPath_ = path; tocar(); }
+    void setNormalMapPath(const std::string& path) { normalMapPath_ = path; tocar(); }
+    void setEmissionMapPath(const std::string& path) { emissionMapPath_ = path; tocar(); }
 
     const std::string& getDiffuseMapPath() const override { return diffuseMapPath_; }
     const std::string& getSpecularMapPath() const override { return specularMapPath_; }
@@ -100,21 +106,27 @@ public:
     bool hasEmissionMap() const override { return !emissionMapPath_.empty(); }
 
     bool esDobleCara() const override { return dobleCara_; }
-    void setDobleCara(bool valor) { dobleCara_ = valor; }
+    void setDobleCara(bool valor) { dobleCara_ = valor; tocar(); }
 
     ModoTransparencia modoTransparencia() const override { return modoTransparencia_; }
-    void setModoTransparencia(ModoTransparencia modo) noexcept { modoTransparencia_ = modo; }
+    void setModoTransparencia(ModoTransparencia modo) noexcept {
+        modoTransparencia_ = modo;
+        tocar();
+    }
     void setModoTransparencia(std::uint8_t modo) noexcept {
         modoTransparencia_ = (modo <= 2u) ? static_cast<ModoTransparencia>(modo)
                                           : ModoTransparencia::Opaco;
+        tocar();
     }
 
     float umbralRecorteAlfa() const override { return umbralRecorteAlfa_; }
     void setUmbralRecorteAlfa(float umbral) noexcept;
 
-    void setShaderFragmentPath(const std::string& path) { shaderFragmentPath_ = path; }
-    void setShaderVertexPath(const std::string& path) { shaderVertexPath_ = path; }
+    void setShaderFragmentPath(const std::string& path) { shaderFragmentPath_ = path; tocar(); }
+    void setShaderVertexPath(const std::string& path) { shaderVertexPath_ = path; tocar(); }
     const std::string& getShaderFragmentPath() const override { return shaderFragmentPath_; }
     const std::string& getShaderVertexPath() const override { return shaderVertexPath_; }
+
+    std::uint64_t revision() const override { return revision_; }
 };
 #endif

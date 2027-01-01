@@ -51,10 +51,15 @@ Entity::~Entity() {
     }
     childEntities.clear();
     clearComponents();
+    avisarCambioJerarquia();
 }
 
 void Entity::clearComponents() {
     if (components) components->clear();
+    // El indice se vacia antes de destruir los componentes: una consulta
+    // desde un destructor ve la lista ya vacia.
+    invalidarConsultasPorTipo();
+    avisarCambioComponentes();
     componentOwners.clear();
 }
 
@@ -63,6 +68,7 @@ Binario* Entity::getMyBinario() { return myBinario.get(); }
 void Entity::setOriginTransform(Transform* newOriginTransform) {
     ownedTransformOrigin.reset();
     transformOrigin = newOriginTransform;
+    avisarCambioJerarquia();
 }
 
 void Entity::setParentEntity(Entity* parent) {
@@ -80,30 +86,35 @@ void Entity::setParentEntity(Entity* parent) {
     }
 }
 
-void Entity::addComponent(Component* component) {
-    addComponent(std::unique_ptr<Component>(component));
+bool Entity::addComponent(Component* component) {
+    // Un puntero crudo puede ser uno que la entidad ya tiene: se deja como
+    // esta en lugar de tomar una segunda posesion.
+    if (component && components->isElement(component)) return false;
+    return addComponent(std::unique_ptr<Component>(component));
 }
 
-void Entity::addComponent(
+bool Entity::addComponent(
     std::unique_ptr<Component> component)
 {
-    if (!component || components->isElement(component.get()))
-        return;
+    // Un componente que llega en un unique_ptr no puede estar ya en la lista
+    // (la entidad es duena de los suyos): no hace falta buscarlo.
+    if (!component)
+        return false;
 
     // Solo Script, InterfaceComponent e InterfazGrafica admiten multiples
     // instancias por objeto. Los derivados de Collider son mutuamente
     // exclusivos (maximo uno por objeto) y el resto de componentes es unico
     // por tipo.
-    const std::string tipo = nombreSimpleTipo(typeid(*component));
+    const std::string& tipo = nombreSimpleTipo(typeid(*component));
     const DescriptorComponente* desc =
         CatalogoComponentes::instancia().buscar(tipo);
     const bool esCollider =
         (desc && desc->esCollider) ||
         dynamic_cast<Collider*>(component.get()) != nullptr;
     if (esCollider) {
-        if (getComponent<Collider>() != nullptr) return;
+        if (getComponent<Collider>() != nullptr) return false;
     } else if (!desc || !desc->permiteMultiples) {
-        if (hasComponent(desc ? desc->nombre : tipo)) return;
+        if (hasComponent(desc ? desc->nombre : tipo)) return false;
     }
 
     Component* rawComponent = component.get();
@@ -113,6 +124,9 @@ void Entity::addComponent(
     );
 
     components->addLast(rawComponent);
+    invalidarConsultasPorTipo();
+    avisarCambioComponentes();
+    return true;
 }
 
 void Entity::deleteComponent(Component* component) {
@@ -123,6 +137,10 @@ void Entity::deleteComponent(Component* component) {
         return;
 
     components->deleteByElement(component);
+    // Antes de destruir el componente: una consulta desde su destructor ya
+    // no lo encuentra.
+    invalidarConsultasPorTipo();
+    avisarCambioComponentes();
 
     componentOwners.erase(
         std::remove_if(
@@ -144,6 +162,8 @@ std::unique_ptr<Component> Entity::extractComponent(Component* component) {
         return nullptr;
 
     components->deleteByElement(component);
+    invalidarConsultasPorTipo();
+    avisarCambioComponentes();
 
     for (auto it = componentOwners.begin(); it != componentOwners.end();
          ++it) {
@@ -166,10 +186,9 @@ const Component* Entity::getComponentByName(const std::string& typeName) const {
     Position<Component*>* position = components->first();
     while (position != nullptr) {
         const Component* comp = position->getElement();
-        if (comp) {
-            std::string name = nombreSimpleTipo(typeid(*comp));
-            if (name == typeName) return comp;
-        }
+        // El nombre simple sale de la cache por tipo: sin demangle ni copia
+        // por componente.
+        if (comp && nombreSimpleTipo(typeid(*comp)) == typeName) return comp;
         position = (position != components->last())
                        ? components->next(position)
                        : nullptr;

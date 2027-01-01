@@ -6,6 +6,19 @@ Central composition of the editor interface. `GUIManager` creates and owns all G
 
 Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions and enums; under each type, a table lists all of its member functions. Functions that do not belong to a type (free, namespace-level or file-internal) are listed at the end of each file.
 
+## [`GUIManager/FirmaClaves.h`](../../FunshiEngineGL/src/GUIManager/FirmaClaves.h)
+
+### `class FirmaClaves`
+
+Sequence of keys with which a state map (the menu's window map) was last built. If a frame's sequence is the same as the stored one, the map already has those keys and updating its values is enough; otherwise it has to be rebuilt. The new sequence is stored reusing the strings.
+
+| Function | Description |
+|---|---|
+| `void comenzar() noexcept` | Starts walking the frame's sequence. |
+| `bool agregar(const std::string & clave)` | Adds the next key and returns `true` if the sequence is still equal to the stored one up to and including that key; from the first difference on it stores the new keys and returns `false`. |
+| `bool terminar()` | Returns `true` if the whole sequence equals the stored one and keeps the frame's sequence stored. |
+| `void olvidar() noexcept` | Forgets the stored sequence: the next one is never equal. |
+
 ## [`GUIManager/GUIManager.h`](../../FunshiEngineGL/src/GUIManager/GUIManager.h)
 
 ### `class GUIManager`
@@ -52,4 +65,4 @@ Owner and access point of the editor panels (start menu, file explorer, hierarch
 | `void restaurarEstadosVentanas(const std::map<std::string,bool> & estados)` | Applies to each registered window the visibility saved under its name; the text editor stays hidden if it has no entry. Also restores the state of the mod panels present in the map. |
 | `std::map<std::string,bool> obtenerEstadosVentanas() const` | Returns a map with the current visibility of each registered window and of each mod panel, indexed by window name. |
 | `void setEstadoVentana(const std::string & nombre,bool abierta)` | Changes the visibility of the window registered with that name; if it is the text editor and it is being opened, requests focus for it. If no registered panel matches, it applies the state to the mod panel with that name. |
-| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Updates the Windows menu checkboxes with the current visibility of the windows, including the cameras window according to `ventanaCamarasAbierta`, and the list of mod panels. Called once per frame. |
+| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Updates the Windows menu checkboxes with the current visibility of the windows, including the cameras window according to `ventanaCamarasAbierta`, and the list of mod panels. If the window keys are the same as in the previous frame, it only changes the values of the menu's map; if they changed, it rebuilds it. The mod panel list is replaced only when it changes. Called once per frame. |

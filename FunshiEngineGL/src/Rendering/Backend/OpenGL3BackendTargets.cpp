@@ -36,7 +36,7 @@ Handle OpenGL3Backend::createRenderTarget(int width, int height) {
     glGenTextures(1, &colorTex);
     glGenTextures(1, &depthTex);
 
-    glBindTexture(GL_TEXTURE_2D, colorTex);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, colorTex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -48,7 +48,7 @@ Handle OpenGL3Backend::createRenderTarget(int width, int height) {
     // pasada posterior pueda leerla: el resaltado de la seleccion compara la
     // profundidad del objeto con la de la escena ya dibujada. Sin comparacion
     // de hardware y con filtro NEAREST: se lee el valor tal cual.
-    glBindTexture(GL_TEXTURE_2D, depthTex);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, depthTex);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -56,7 +56,7 @@ Handle OpenGL3Backend::createRenderTarget(int width, int height) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_NONE);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, width, height, 0,
                  GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, 0);
 
     pfnBindFramebuffer(GL_FRAMEBUFFER, fbo);
     pfnFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
@@ -93,10 +93,10 @@ void OpenGL3Backend::destroyRenderTarget(Handle target) {
         pfnDeleteFramebuffers(1, &fbo);
     }
     if (depthTex) {
-        glDeleteTextures(1, &depthTex);
+        borrarTextura(depthTex);
     }
     if (colorTex) {
-        glDeleteTextures(1, &colorTex);
+        borrarTextura(colorTex);
     }
 }
 
@@ -154,7 +154,7 @@ Handle OpenGL3Backend::createDepthTarget(int size) {
     pfnGenFramebuffers(1, &fbo);
     glGenTextures(1, &depthTex);
 
-    glBindTexture(GL_TEXTURE_2D, depthTex);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, depthTex);
     // El modo de comparacion es lo que hace que la textura se pueda leer con
     // un sampler2DShadow: el hardware compara la profundidad del fragmento con
     // la del mapa y devuelve el porcentaje de cobertura (y con el filtrado
@@ -174,7 +174,7 @@ Handle OpenGL3Backend::createDepthTarget(int size) {
 #endif
     glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, size, size, 0,
                  GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Textura2D, 0);
 
     pfnBindFramebuffer(GL_FRAMEBUFFER, fbo);
     pfnFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D,
@@ -195,7 +195,7 @@ Handle OpenGL3Backend::createDepthTarget(int size) {
                   << "\n";
         pfnBindFramebuffer(GL_FRAMEBUFFER, 0);
         if (pfnDeleteFramebuffers) pfnDeleteFramebuffers(1, &fbo);
-        glDeleteTextures(1, &depthTex);
+        borrarTextura(depthTex);
         return kInvalidHandle;
     }
     pfnBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -216,7 +216,7 @@ Handle OpenGL3Backend::createDepthTargetCubo(int size) {
     pfnGenFramebuffers(1, &fbo);
     glGenTextures(1, &cuboTex);
 
-    glBindTexture(GL_TEXTURE_CUBE_MAP, cuboTex);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Cubo, cuboTex);
     for (int cara = 0; cara < 6; ++cara) {
         glTexImage2D(GL_TEXTURE_CUBE_MAP_POSITIVE_X + cara, 0,
                      GL_DEPTH_COMPONENT24, size, size, 0,
@@ -230,7 +230,7 @@ Handle OpenGL3Backend::createDepthTargetCubo(int size) {
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_CUBE_MAP, GL_TEXTURE_WRAP_R, GL_CLAMP_TO_EDGE);
-    glBindTexture(GL_TEXTURE_CUBE_MAP, 0);
+    enlazarEnActiva(CacheEstadoGL::ObjetivoTextura::Cubo, 0);
 
     pfnBindFramebuffer(GL_FRAMEBUFFER, fbo);
     // Attach la cara +X para que el FBO sea completo desde el arranque; las
@@ -251,7 +251,7 @@ Handle OpenGL3Backend::createDepthTargetCubo(int size) {
                   << estado << "\n";
         pfnBindFramebuffer(GL_FRAMEBUFFER, 0);
         if (pfnDeleteFramebuffers) pfnDeleteFramebuffers(1, &fbo);
-        glDeleteTextures(1, &cuboTex);
+        borrarTextura(cuboTex);
         return kInvalidHandle;
     }
     pfnBindFramebuffer(GL_FRAMEBUFFER, 0);
@@ -286,14 +286,14 @@ void OpenGL3Backend::destroyDepthTarget(Handle target) {
         const GLuint depthTex = it2d->second.depthTex;
         depthTargets_.erase(it2d);
         if (pfnDeleteFramebuffers) pfnDeleteFramebuffers(1, &fbo);
-        if (depthTex) glDeleteTextures(1, &depthTex);
+        if (depthTex) borrarTextura(depthTex);
     }
     if (itCubo != depthCuboTargets_.end()) {
         const GLuint fbo = itCubo->second.fbo;
         const GLuint cuboTex = itCubo->second.depthCuboTex;
         depthCuboTargets_.erase(itCubo);
         if (pfnDeleteFramebuffers) pfnDeleteFramebuffers(1, &fbo);
-        if (cuboTex) glDeleteTextures(1, &cuboTex);
+        if (cuboTex) borrarTextura(cuboTex);
     }
 }
 

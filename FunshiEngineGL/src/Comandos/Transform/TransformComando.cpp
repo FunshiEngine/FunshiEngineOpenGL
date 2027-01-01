@@ -29,11 +29,11 @@ TransformComando::TransformComando(EditorController* ec, GameObject* obj,
         objectId = obj->getId();
         nombreObjeto = obj->inputName;
         if (auto* t = obj->getComponent<Transform>()) {
-            float* p = t->getTranslatef();
+            const float* p = t->getTranslatef();
             oldPosX = p[0]; oldPosY = p[1]; oldPosZ = p[2];
-            float* r = t->getRotatef();
+            const float* r = t->getRotatef();
             oldAngle = r[0]; oldRotX = r[1]; oldRotY = r[2]; oldRotZ = r[3];
-            float* s = t->getScalef();
+            const float* s = t->getScalef();
             oldScaleX = s[0]; oldScaleY = s[1]; oldScaleZ = s[2];
         }
     }

@@ -8,14 +8,24 @@
 
 ## [`EngineTime.h`](../../FunshiEngineGL/src/EngineTime.h)
 
+### `struct RelojCuadros`
+
+秒単位の時刻からフレームごとのクロックを計算する。選んだ時刻でテストできるようにシステムクロックから分離している。最後のフレームの時刻と FPS ウィンドウの開始時刻を `double` で保持して長時間のセッションでもデルタの分解能を保ち、デルタと FPS は `float` で渡す。
+
+| 関数 | 説明 |
+|---|---|
+| `void iniciar(double ahora)` | `ahora` を最後のフレームと FPS ウィンドウの開始時刻とし、フレームカウンターと FPS を 0 にする。 |
+| `void avanzar(double ahora)` | 1 フレーム進める。デルタは `ahora` から最後のフレームを引いた値で、FPS ウィンドウが 1 秒以上続いたら FPS をフレーム数÷その長さとして再計算し、ウィンドウを始め直す。 |
+| `double restante(int fpsObjetivo,double ahora) const` | 最後のフレームから数えて長さ `1/fpsObjetivo` のフレームを完了するまでに、`ahora` の時点で残っている秒数を返す。既に過ぎていれば負の値になる。 |
+
 ### `class Time`
 
-静的な状態を持つエンジンのグローバルクロック。フレーム間の時間を計測し、1 秒ごとに平均した FPS を計算し、スレッドをスリープさせてフレームレートを制限する。エディタとエクスポートされたゲームのメインループが使用する。
+静的な状態を持つエンジンのグローバルクロック。フレーム間の時間を計測し、1 秒ごとに平均した FPS を計算し、スレッドをスリープさせてフレームレートを制限する。エディタとエクスポートされたゲームのメインループが使用する。状態は静的な `RelojCuadros` に保持される。
 
 | 関数 | 説明 |
 |---|---|
 | `static void start()` | 現在時刻を直前のフレームと FPS 測定の基準として時計を初期化し、フレームカウンタと FPS を 0 にする。 |
-| `static void update()` | 時計を 1 フレーム進める。`deltaTime` を前のフレームからの経過時間として計算し、少なくとも 1 秒経過するたびに、フレーム数を経過時間で割って FPS を再計算する。 |
+| `static void update()` | `RelojCuadros::avanzar` を通じて現在時刻で時計を 1 フレーム進める。デルタは前のフレームからの経過時間で、FPS ウィンドウが 1 秒以上続いたら、フレーム数をその長さで割って FPS を再計算する。 |
 | `static float getDeltaTime()` | ゼロ除算を避けるため最小値を 0.0001 として、最後のフレームの時間を秒単位で返す。 |
 | `static float getFPS()` | 直近 1 秒間のウィンドウで計算した FPS を返す。 |
 | `static void limitFPS(int targetFPS)` | `targetFPS` が正の場合、目標とするフレーム時間に達するまでの残り時間（0.5 ミリ秒の余裕を持たせる）だけ現在のスレッドをスリープさせ、その後 `update` を呼び出す。`targetFPS` が正でない場合は何もしない。 |
@@ -35,7 +45,7 @@
 | 関数 | 説明 |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | `stdout` と `stderr` を追記モードで開いたファイル `FunshiEngineGL_<fechaUTC>.log` にリダイレクトする。`RutasLog` の候補フォルダー（データルート、実行ファイルのフォルダー、一時フォルダー）を順に試し、なければ作成する。起動ヘッダーを書き込んでログのパスを返す。どこにも作成できなかった場合は空文字列を返す。 |
-| `static void registrarExcepcionNoCapturada()` | `std::terminate` のハンドラ。処理中の例外（型、メッセージ、`RuntimeException` の場合はトレース）を取得し、`RegistroDiagnosticos` にクリティカルイベントとして一度だけ記録し、`stderr` に出力してから `std::abort` でプロセスを中止する。 |
+| `static void registrarExcepcionNoCapturada()` | `std::terminate` のハンドラ。処理中の例外（型、メッセージ、`RuntimeException` の場合はトレース）を取得し、`RegistroDiagnosticos` にクリティカルイベントとして一度だけ記録し、最後のログ行を失わないよう `std::cout` と `stdout` をフラッシュし、`stderr` に出力してから `std::abort` でプロセスを中止する。 |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

@@ -114,18 +114,17 @@ GUIManager::GUIManager(GLFWwindow* window)
             if (editorTextoGUI->esArchivoActivo(ruta)) return 2;
             if (editorTextoGUI->estaAbierto(ruta)) return 1;
         }
-        auto coincide = [&ruta](const std::string& abierta) {
-            if (abierta.empty()) return false;
-            if (ruta == abierta) return true;
-            std::error_code ec;
-            return std::filesystem::weakly_canonical(ruta, ec) ==
-                   std::filesystem::weakly_canonical(abierta, ec);
-        };
-        if (editorSpritesGUI && coincide(editorSpritesGUI->rutaAbierta()))
+        // La forma canonica de cada ruta abierta queda cacheada entre consultas
+        // y la de `ruta` se calcula como mucho una vez por consulta.
+        RutasAbiertas::Consulta consulta(ruta);
+        if (editorSpritesGUI &&
+            consulta.coincide(editorSpritesGUI->rutaAbierta(), formaAbiertaSprites_))
             return espacioActivo_ == EspacioTrabajoEditor::Sprites ? 2 : 1;
-        if (editorAnimacionesGUI && coincide(editorAnimacionesGUI->rutaAbierta()))
+        if (editorAnimacionesGUI &&
+            consulta.coincide(editorAnimacionesGUI->rutaAbierta(), formaAbiertaAnimaciones_))
             return espacioActivo_ == EspacioTrabajoEditor::Animaciones ? 2 : 1;
-        if (editorEfectosGUI && coincide(editorEfectosGUI->rutaAbierta()))
+        if (editorEfectosGUI &&
+            consulta.coincide(editorEfectosGUI->rutaAbierta(), formaAbiertaEfectos_))
             return espacioActivo_ == EspacioTrabajoEditor::Efectos ? 2 : 1;
         return 0;
     });
@@ -377,12 +376,37 @@ void GUIManager::setEstadoVentana(const std::string& nombre, bool abierta) {
 
 void GUIManager::sincronizarVentanasMenu(bool ventanaCamarasAbierta) {
     if (!menuBarGUI) return;
-    auto estados = obtenerEstadosVentanas();
-    estados[WindowNames::CameraList] = ventanaCamarasAbierta;
-    menuBarGUI->setVentanas(estados);
+    // Las claves salen en el mismo orden que en obtenerEstadosVentanas (las
+    // ventanas registradas, los paneles de los mods y la lista de camaras).
+    // Si son las mismas que en el cuadro anterior, el mapa del menu ya las
+    // tiene y solo se actualizan sus valores, en ese orden, asi que una clave
+    // repetida termina con el mismo valor que al rearmarlo. Si cambiaron, el
+    // mapa se rearma como antes.
+    static const std::string claveCamaras(WindowNames::CameraList);
+    bool faltaClave = false;
+    firmaVentanasMenu_.comenzar();
+    auto actualizar = [&](const std::string& nombre, bool abierta) {
+        if (firmaVentanasMenu_.agregar(nombre) && !menuBarGUI->actualizarVentana(nombre, abierta))
+            faltaClave = true;
+    };
+    for (const GeneralUserInterface* ventana : ventanas_) {
+        if (ventana) actualizar(ventana->getNameGui(), ventana->getStateGui());
+    }
+    for (const FunshiMods::PanelMod& panel :
+         FunshiMods::RegistroPanelesMods::global().paneles()) {
+        actualizar(panel.nombreVentana, panel.abierta);
+    }
+    actualizar(claveCamaras, ventanaCamarasAbierta);
+    if (!firmaVentanasMenu_.terminar() || faltaClave) {
+        auto estados = obtenerEstadosVentanas();
+        estados[WindowNames::CameraList] = ventanaCamarasAbierta;
+        menuBarGUI->setVentanas(estados);
+    }
     // Los paneles de los mods no son ventanas fijas: su lista cambia con los
-    // mods que se cargan y descargan, asi que el menu la recibe cada frame.
-    if (panelesModsGUI) menuBarGUI->setPanelesMods(panelesModsGUI->etiquetas());
+    // mods que se cargan y descargan, asi que se compara cada frame y el
+    // menu recibe una lista nueva solo cuando cambio.
+    if (panelesModsGUI && !panelesModsGUI->mismasEtiquetas(menuBarGUI->panelesMods()))
+        menuBarGUI->setPanelesMods(panelesModsGUI->etiquetas());
 }
 
 void GUIManager::configurarProyecto(const std::string& nombreProyecto) {

@@ -23,6 +23,7 @@ OpenGL の状態を持たない CPU 上のライティングサブシステム�
 | `void setGlobalAmbient(float r,float g,float b)` | グローバルな環境光の色をアルファ 1 で設定する。 |
 | `const float * getGlobalAmbient() const` | グローバルな環境光の 4 つの RGBA 成分へのポインターを返す。 |
 | `void collectLights(ListaDE<GameObject * > * objects,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | `luces` を空にし、階層内でアクティブかつ `Light` を持つ各オブジェクトのデータを、リストの順序で件数の制限なく格納する。`duenos` を受け取った場合は、各ライトのオブジェクトをそれに並行して格納する。 |
+| `void collectLights(SceneRegistry & registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | リスト版と同じだが、レジストリのシーンのオブジェクトを対象とし、すべてのオブジェクトではなくその `Light` のビュー (ライトを持つオブジェクトだけを線形ビューの順序で) を走査する。 |
 
 ## [`Iluminacion/LightSystem.cpp`](../../FunshiEngineGL/src/Iluminacion/LightSystem.cpp)
 
@@ -32,6 +33,7 @@ OpenGL の状態を持たない CPU 上のライティングサブシステム�
 |---|---|
 | `void rotarAdelante(float anguloGrados,const float * eje,float out[3])` | 前方ベクトル (0, 0, -1) を指定された軸まわりに度単位の角度で回転させ（ロドリゲスの公式）、結果を `out` に書き込む。角度が 0 の場合や軸がほぼ 0 の場合は (0, 0, -1) のままにする。 |
 | `void extraerDatosLuz(Light * light,Transform * transform,LightData & out)` | `Light` コンポーネントの種類、環境光・拡散・鏡面反射の色、減衰、カットオフ角、グローバルな transform の位置、およびポイントライト以外では回転させた前方方向で `LightData` を埋める。ディレクショナルライトでは位置に方向を格納する。 |
+| `void recogerLuces(ListaDE<GameObject * > * objetos,SceneRegistry * registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos)` | `luces` (と `duenos`) を空にし、`objetos` の順序で `Light` を持つアクティブなオブジェクトのライトを集める。`registro` が所有者であればライトのビューを使う。`collectLights` の 2 つのオーバーロードが共有する。 |
 
 ## [`Iluminacion/MatrizLuz.h`](../../FunshiEngineGL/src/Iluminacion/MatrizLuz.h)
 

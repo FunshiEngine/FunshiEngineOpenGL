@@ -21,7 +21,9 @@
 #include "../Objetos/Componentes/Efectos/SocketHueso.h"
 #include "../Objetos/Componentes/Juego2D/Animador2D.h"
 #include "../Objetos/Componentes/Sombras/Sombras.h"
+#include "../Scenes/Serializacion/AdaptadorFlujo.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -31,15 +33,14 @@ namespace {
 
 constexpr std::uint32_t kObjetoMagicV2 = 0x32424F46u; // "FOB2"
 constexpr std::uint32_t kObjetoVersionV2 = 2u;
-constexpr std::uint32_t kObjetoFlagsV2 = 0u;
 constexpr std::uint32_t kMaxComponentesV2 = 4096u;
 constexpr std::uint32_t kMaxPayloadComponente = 16u * 1024u * 1024u;
 
 } // namespace
 
 void Entity::serializeGlobalAtributes() {
-    auto* file = myBinario->getOfBinariFile();
-    if (file && file->is_open()) {
+    auto* file = myBinario->getSalida();
+    if (file && myBinario->salidaAbierta()) {
         const std::uint32_t flags = serializeFlags();
         file->write(reinterpret_cast<const char*>(&kObjetoMagicV2),
                     sizeof(kObjetoMagicV2));
@@ -59,7 +60,7 @@ void Entity::serializeExternalAtributes() {
 }
 
 void Entity::serializeTransformOrigin() {
-    auto* file = myBinario->getOfBinariFile();
+    auto* file = myBinario->getSalida();
     const std::uint8_t hasTransform = transformOrigin != nullptr ? 1u : 0u;
     file->write(reinterpret_cast<const char*>(&hasTransform),
                 sizeof(hasTransform));
@@ -91,8 +92,8 @@ void Entity::serializeTransformOrigin() {
 void Entity::deserializeGlobalAtributes() {
     versionSerializacionLectura_ = 1u;
     flagsSerializacionLectura_ = 0u;
-    auto* file = myBinario->getIfBinariFile();
-    if (file && file->is_open()) {
+    auto* file = myBinario->getEntrada();
+    if (file && myBinario->entradaAbierta()) {
         const std::streampos inicio = file->tellg();
         const int primero = file->peek();
         if (primero == static_cast<int>('F')) {
@@ -122,7 +123,11 @@ void Entity::deserializeExternalAtributes() {
 }
 
 void Entity::deserializeTransformOrigin() {
-    auto* file = myBinario->getIfBinariFile();
+    // La lectura puede cambiar el transform de origen: se avisa al salir.
+    struct AvisoAlSalir {
+        ~AvisoAlSalir() { Entity::avisarCambioJerarquia(); }
+    } avisoAlSalir;
+    auto* file = myBinario->getEntrada();
 
     if (versionSerializacionLectura_ >= 2u) {
         std::uint8_t hasTransform = 0u;
@@ -154,6 +159,10 @@ void Entity::deserializeTransformOrigin() {
                 ownedTransformOrigin = std::make_unique<Transform>();
                 transformOrigin = ownedTransformOrigin.get();
             }
+            // La lectura del Transform no pasa del payload declarado.
+            const AdaptadorFlujo::LimitePayload limite(
+                posInicio != std::streampos(-1) ? file : nullptr,
+                posInicio + static_cast<std::streamoff>(payloadLen));
             transformOrigin->loadComponent(file);
         }
         if (posInicio != std::streampos(-1)) {
@@ -237,7 +246,7 @@ void Entity::deserializeTransformOrigin() {
 }
 
 void Entity::serializeEntityComponents() {
-    auto* file = myBinario->getOfBinariFile();
+    auto* file = myBinario->getSalida();
 
     const std::uint32_t count = static_cast<std::uint32_t>(components->tam());
     file->write(reinterpret_cast<const char*>(&count), sizeof(count));
@@ -245,7 +254,7 @@ void Entity::serializeEntityComponents() {
     if (components->isEmpty()) return;
 
     auto escribirComponente = [file](Component* component) {
-        const std::string typeName = nombreSimpleTipo(typeid(*component));
+        const std::string& typeName = nombreSimpleTipo(typeid(*component));
         const std::uint32_t length = static_cast<std::uint32_t>(typeName.size());
         file->write(reinterpret_cast<const char*>(&length), sizeof(length));
         file->write(typeName.c_str(), static_cast<std::streamsize>(length));
@@ -276,7 +285,7 @@ void Entity::serializeEntityComponents() {
             Component* component =
                 position->getElement();
 
-            const std::string tipoSimple = nombreSimpleTipo(typeid(*component));
+            const std::string& tipoSimple = nombreSimpleTipo(typeid(*component));
             // RigidBody depende de que el Collider hermano ya exista en
             // ComponentFactory::create() al deserializar: siempre va en la
             // segunda pasada aunque el Collider haya sido reemplazado despues.
@@ -299,7 +308,7 @@ namespace {
 // Las escenas guardadas con la interfaz nativa anterior (UIComponent) traen su
 // bloque binario; se salta entero para que el resto del objeto siga alineado.
 // Formato: marca, version, activo, z, tamano del bloque y el bloque.
-void saltarInterfazNativaAnterior(std::ifstream* file) {
+void saltarInterfazNativaAnterior(std::istream* file) {
     constexpr std::size_t kMarca = 0x55494A31u;
     constexpr std::size_t kCota = 4u * 1024u * 1024u;
     std::size_t marca = 0;
@@ -325,7 +334,7 @@ void saltarInterfazNativaAnterior(std::ifstream* file) {
 } // namespace
 
 void Entity::deserializeEntityComponents(GameObject& owner) {
-    auto* file = myBinario->getIfBinariFile();
+    auto* file = myBinario->getEntrada();
 
     const bool formatoV2 = versionSerializacionLectura_ >= 2u;
     size_t count = 0;
@@ -394,10 +403,20 @@ void Entity::deserializeEntityComponents(GameObject& owner) {
         }
 
         if (component != nullptr) {
-            component->loadComponent(file);
+            {
+                // En v2 la lectura del componente no pasa de su payload: los
+                // componentes que leen con AdaptadorFlujo copian solo esos
+                // bytes y no el resto del objeto. En v1 no hay largo y se lee
+                // como siempre.
+                const bool acotado = formatoV2 && posInicio != std::streampos(-1);
+                const AdaptadorFlujo::LimitePayload limite(
+                    acotado ? file : nullptr,
+                    acotado ? posInicio + static_cast<std::streamoff>(payloadLen)
+                            : std::streampos(-1));
+                component->loadComponent(file);
+            }
             Component* crudo = component.get();
-            addComponent(std::move(component));
-            if (components->isElement(crudo)) cargados.push_back(crudo);
+            if (addComponent(std::move(component))) cargados.push_back(crudo);
             if (formatoV2 && posInicio != std::streampos(-1)) {
                 file->clear();
                 file->seekg(posInicio +
@@ -439,30 +458,81 @@ void Entity::deserializeEntity() {
 
 namespace {
 
-void capturarTransform10(const Transform* t, float out[10]) {
-    Transform* tm = const_cast<Transform*>(t);
-    const float* p = tm->getTranslatef();
-    const float* r = tm->getRotatef();
-    const float* s = tm->getScalef();
-    out[0] = p[0]; out[1] = p[1]; out[2] = p[2];
-    out[3] = r[0]; out[4] = r[1]; out[5] = r[2]; out[6] = r[3];
-    out[7] = s[0]; out[8] = s[1]; out[9] = s[2];
-}
-
 bool esTransformIdentidad(const Transform* t) {
-    Transform* tm = const_cast<Transform*>(t);
-    const float* p = tm->getTranslatef();
-    const float* r = tm->getRotatef();
-    const float* s = tm->getScalef();
+    const float* p = t->getTranslatef();
+    const float* r = t->getRotatef();
+    const float* s = t->getScalef();
     return std::fabs(p[0]) < 1e-6f && std::fabs(p[1]) < 1e-6f && std::fabs(p[2]) < 1e-6f &&
            std::fabs(r[0]) < 1e-6f &&
            std::fabs(s[0] - 1.0f) < 1e-6f && std::fabs(s[1] - 1.0f) < 1e-6f &&
            std::fabs(s[2] - 1.0f) < 1e-6f;
 }
 
+// Contadores de la pasada de transforms globales en preorden. Son atomicos
+// porque hay entidades fuera de la escena que se crean y se leen en otros
+// hilos; la pasada corre solo en el hilo de la escena.
+std::atomic<std::uint64_t> contadorJerarquia{0};
+std::atomic<std::uint64_t> ultimaPasada{0};
+std::atomic<std::uint64_t> pasadaVigente{0};
+std::atomic<std::uint64_t> revisionesAlTerminar{0};
+std::atomic<std::uint64_t> jerarquiaAlTerminar{0};
+
 }  // namespace
 
+void Entity::avisarCambioJerarquia() noexcept {
+    contadorJerarquia.fetch_add(1, std::memory_order_relaxed);
+}
+
+std::uint64_t Entity::empezarPasadaTransforms() noexcept {
+    // Mientras dura la pasada ningun resultado fijado vale.
+    pasadaVigente.store(0, std::memory_order_relaxed);
+    return ultimaPasada.fetch_add(1, std::memory_order_relaxed) + 1;
+}
+
+void Entity::terminarPasadaTransforms(std::uint64_t pasada) noexcept {
+    revisionesAlTerminar.store(Transform::revisionGlobal(), std::memory_order_relaxed);
+    jerarquiaAlTerminar.store(contadorJerarquia.load(std::memory_order_relaxed),
+                              std::memory_order_relaxed);
+    pasadaVigente.store(pasada, std::memory_order_relaxed);
+}
+
+bool Entity::pasadaTransformsVigente(std::uint64_t pasada) noexcept {
+    return pasada != 0 && pasadaVigente.load(std::memory_order_relaxed) == pasada &&
+           Transform::revisionGlobal() ==
+               revisionesAlTerminar.load(std::memory_order_relaxed) &&
+           contadorJerarquia.load(std::memory_order_relaxed) ==
+               jerarquiaAlTerminar.load(std::memory_order_relaxed);
+}
+
+void Entity::actualizarGlobalEnPasada(std::uint64_t pasada) {
+    Transform* local = getComponent<Transform>();
+    bool sigueHueso = getComponent<SocketHueso>() != nullptr;
+    Transform* parentGlobal = nullptr;
+    if (local) {
+        if (parentEntity) {
+            if (parentEntity->pasadaGlobal_ == pasada) {
+                parentGlobal = parentEntity->globalDePasada_;
+                sigueHueso = sigueHueso || parentEntity->globalSigueHueso_;
+            } else {
+                // Padre fuera de la pasada: se consulta como siempre y el
+                // resultado no se fija.
+                parentGlobal = parentEntity->getGlobalTransform();
+                sigueHueso = true;
+            }
+        } else if (transformOrigin) {
+            parentGlobal = transformOrigin;
+        }
+    }
+    globalDePasada_ = local ? calcularGlobal(local, parentGlobal) : nullptr;
+    globalSigueHueso_ = sigueHueso;
+    pasadaGlobal_ = pasada;
+}
+
 Transform* Entity::getGlobalTransform() {
+    if (!globalSigueHueso_ && pasadaTransformsVigente(pasadaGlobal_)) {
+        return globalDePasada_;
+    }
+
     Transform* result = getComponent<Transform>();
     if (result == nullptr) {
         return nullptr;
@@ -475,6 +545,10 @@ Transform* Entity::getGlobalTransform() {
         parentGlobal = transformOrigin;
     }
 
+    return calcularGlobal(result, parentGlobal);
+}
+
+Transform* Entity::calcularGlobal(Transform* result, Transform* parentGlobal) {
     if (parentGlobal == nullptr) {
         return result;
     }
@@ -482,6 +556,8 @@ Transform* Entity::getGlobalTransform() {
     SocketHueso* socketActivo = nullptr;
     AnimadorEsqueletico* animPadre = nullptr;
     if (parentEntity) {
+        // Sin socket la consulta sale del indice por tipo sin recorrer la
+        // lista.
         if (SocketHueso* socket = getComponent<SocketHueso>()) {
             if (socket->activo() && !socket->nombreHueso().empty()) {
                 animPadre = parentEntity->getComponent<AnimadorEsqueletico>();
@@ -491,23 +567,27 @@ Transform* Entity::getGlobalTransform() {
     }
 
     if (!socketActivo) {
+        // Cache: los mismos Transforms con las mismas revisiones tienen los
+        // mismos valores, asi que el resultado anterior vale. La cache solo
+        // se guarda con un padre que no es identidad, y con la misma revision
+        // el padre sigue sin serlo.
+        const std::uint64_t revisionLocal = result->getRevision();
+        const std::uint64_t revisionPadre = parentGlobal->getRevision();
+        if (cacheGlobal_.valida && cacheGlobal_.ultimoLocal == result &&
+            cacheGlobal_.ultimoPadre == parentGlobal &&
+            cacheGlobal_.revisionLocal == revisionLocal &&
+            cacheGlobal_.revisionPadre == revisionPadre) {
+            return &globalTransformCache;
+        }
         // Atajo O(1) para carpetas/padres con Transform identidad (evita mat4 + glm::decompose).
         if (esTransformIdentidad(parentGlobal)) {
             cacheGlobal_.valida = false;
             return result;
         }
-        float localAhora[10];
-        float padreAhora[10];
-        capturarTransform10(result, localAhora);
-        capturarTransform10(parentGlobal, padreAhora);
-        if (cacheGlobal_.valida && cacheGlobal_.ultimoPadre == parentGlobal &&
-            std::memcmp(localAhora, cacheGlobal_.local, sizeof(localAhora)) == 0 &&
-            std::memcmp(padreAhora, cacheGlobal_.padre, sizeof(padreAhora)) == 0) {
-            return &globalTransformCache;
-        }
-        std::memcpy(cacheGlobal_.local, localAhora, sizeof(localAhora));
-        std::memcpy(cacheGlobal_.padre, padreAhora, sizeof(padreAhora));
+        cacheGlobal_.ultimoLocal = result;
         cacheGlobal_.ultimoPadre = parentGlobal;
+        cacheGlobal_.revisionLocal = revisionLocal;
+        cacheGlobal_.revisionPadre = revisionPadre;
         cacheGlobal_.valida = true;
     } else {
         cacheGlobal_.valida = false;

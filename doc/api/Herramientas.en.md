@@ -151,12 +151,22 @@ Result returned by the renderer of a tree row: `open` indicates whether the node
 |---|---|
 | `std::string demangle(const char * name)` | Returns the readable name of an RTTI type name: on GCC/Clang it uses `abi::__cxa_demangle` (or the original name if it fails) and on MSVC it removes the class-key prefix. |
 | `std::string nombreSimpleTipo(const std::string & nombre)` | Returns the simple, portable name of a type: demangles it with `demangle`, removes the class-key prefix and keeps the last component after `::`. Accepts raw `typeid` names or already persisted ones. |
-| `std::string nombreSimpleTipo(const std::type_info & tipo)` | Returns the simple name of the type described by `type_info`, applying `nombreSimpleTipo` to its `name()`. |
+| `const std::string & nombreSimpleTipo(const std::type_info & tipo)` | Returns the simple name of the type described by `type_info`, the same one `nombreSimpleTipo` gives for its `name()`. It computes it only once per type and stores it in a thread-safe global cache; later queries return a reference to the stored name, valid for the whole execution, without demangling or copying. |
 
 ## [`Herramientas/TypeUtils.cpp`](../../FunshiEngineGL/src/Herramientas/TypeUtils.cpp)
+
+### `struct (anonymous)::CacheNombresTipo`
+
+Global cache of simple type names: a `std::shared_mutex` and a map from the raw `typeid()` name to the simple name. It is never destroyed, so it can be queried while the program shuts down.
+
+### `struct (anonymous)::EntradaAtajoNombre`
+
+Entry of the per-thread shortcut of `nombreSimpleTipo`: the address of the `type_info`, the raw name stored in the global cache and the simple name. The shortcut is a 64-entry `thread_local` array indexed by the address of the `type_info`; each hit is confirmed by comparing the raw name.
 
 ### Free and internal functions
 
 | Function | Description |
 |---|---|
 | `void quitarPrefijoClassKey(std::string & nombre)` | Removes from the start of the name the first class-key prefix it finds (`class `, `struct `, `union ` or `enum `), modifying the received string. |
+| `CacheNombresTipo & cacheNombresTipo()` | Returns the global type-name cache, created on first use and never destroyed. |
+| `const std::pair<const std::string,std::string> & buscarOCalcularNombre(const std::type_info & tipo)` | Looks the type up in the global cache by its raw name under a read lock; if it is not there, computes its simple name and inserts it under a write lock. Returns the (raw name, simple name) entry, whose references are stable. |

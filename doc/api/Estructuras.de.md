@@ -241,8 +241,13 @@ Verketteter allgemeiner Baum auf `TNodo<E>`-Knoten, der `Tree<E>` implementiert;
 | `E deleteNode(Position<E> * p) override` | Entfernt `p`, indem je nachdem, ob er Kinder hat, an `deleteInternalNode` oder `deleteExternalNode` delegiert wird, und gibt das entfernte Element zurück. |
 | `Position<E> * whatIsPositionOf(E e) override` | Sucht in Preorder den Knoten, dessen Element gleich `e` ist, und gibt seine Position zurück oder `nullptr`, wenn er nicht existiert, der Baum leer ist oder `e` null ist. |
 | `virtual void positionToChildOf(Position<E> * dad,Position<E> * pChild)` | Verschiebt `pChild` an das Ende der Kinderliste von `dad` und entfernt es von seinem aktuellen Elternteil; bewirkt nichts, wenn `dad` `pChild` selbst oder einer seiner Nachkommen ist, um keine Zyklen zu bilden. |
+| `template<typename Visitante> void recorrerDescendientesPreorden(Visitante && visitar)` | Durchläuft in Preorder die Knoten unterhalb der Wurzel (die Wurzel wird nicht besucht) und ruft für jeden `visitar(elementoPadre, elementoHijo)` auf, mit den Geschwistern in der Reihenfolge ihrer Kinderliste. Liest die Knoten direkt: prüft nicht jede Position mit `checkPosition`, erzeugt keine temporären Kinderlisten und verwendet einen eigenen Stapel statt Rekursion. Der Besucher darf den Baum nicht verändern. |
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Gibt `true` zurück, wenn der Knoten `e` `root` oder ein Nachkomme davon ist, wobei der Teilbaum in Preorder durchlaufen wird. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Sucht rekursiv in Preorder ab `root` den Knoten, dessen Element gleich `e` ist, und gibt seine Position zurück oder `nullptr`, wenn er nicht vorkommt. |
+
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Eintrag des expliziten Stapels von `recorrerDescendientesPreorden`: der Elternknoten, seine Liste der Kinder und die Position des nächsten zu besuchenden Kindes.
 
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 

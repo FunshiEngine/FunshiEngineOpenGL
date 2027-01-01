@@ -45,7 +45,7 @@ Fachada do explorador de arquivos do editor. É dona do modelo `GestorDeArchivos
 
 | Função | Descrição |
 |---|---|
-| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Constrói a fachada para o caminho do projeto e o nome da raiz (por padrão, `FunshiEngine-DATA` se vier vazio), cria o `GestorDeArchivos` e, se o caminho não for vazio, um `FileSystemWatcher` sobre ele. |
+| `explicit FileManager(const std::string & pathProyect,const std::string & rootName="FunshiEngine-DATA")` | Constrói a fachada para o caminho do projeto e o nome da raiz (por padrão, `FunshiEngine-DATA` se vier vazio), cria o `GestorDeArchivos` e, se o caminho não for vazio, um `FileSystemWatcher` sobre ele. O vigilante do explorador não avisa por escritas de conteúdo: a árvore e a grade só mostram caminhos. |
 | `~FileManager()` | Destrutor padrão: libera o `GestorDeArchivos` e o `FileSystemWatcher` que possui. |
 | `FileManager(const FileManager &) = delete` | Construtor de cópia excluído: `FileManager` não pode ser copiado. |
 | `FileManager & operator =(const FileManager &) = delete` | Operador de atribuição por cópia excluído: `FileManager` não pode ser copiado. |
@@ -92,6 +92,7 @@ Entrada de uma listagem de diretório que a grade do explorador desenha: nome, c
 | Função | Descrição |
 |---|---|
 | `Carpeta * buscarPreOrden(ArbolEnlazado<File * > * arbol,Position<File * > * current,const std::string & ruta)` | Percorre em pré-ordem a árvore de arquivos a partir de `current` e retorna a primeira `Carpeta` cujo caminho completo (raiz + nome) é igual a `ruta`, comparando como `std::filesystem::path`. Retorna `nullptr` se não a encontrar ou se o nó correspondente não for uma pasta. |
+| `std::unique_ptr<FileSystemWatcher> crearVigilanteArbol(const std::string & raiz)` | Cria o `FileSystemWatcher` do explorador sobre `raiz`, com o intervalo padrão e sem vigiar a escrita do conteúdo dos arquivos. |
 
 ## [`FileManager/FileSelection.h`](../../FunshiEngineGL/src/FileManager/FileSelection.h)
 
@@ -103,18 +104,19 @@ Estado de navegação compartilhado entre os painéis de árvore e de conteúdo 
 
 ### `class FileSystemWatcher`
 
-Monitora o diretório do projeto para detectar alterações feitas fora do editor. No Linux, usa um único descritor `inotify` não bloqueante com um watch por pasta, drenado a partir da thread da GUI; em outras plataformas, compara o `mtime` da raiz a cada `intervalo` (3 s por padrão).
+Monitora o diretório do projeto para detectar alterações feitas fora do editor. No Linux, usa um único descritor `inotify` não bloqueante com um watch por pasta, drenado a partir da thread da GUI; em outras plataformas, compara o `mtime` da raiz a cada `intervalo` (3 s por padrão). Com `vigilarContenido` em `false`, a escrita do conteúdo de um arquivo (`IN_MODIFY`) não conta como mudança; o polling não depende dessa opção.
 
 | Função | Descrição |
 |---|---|
-| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO)` | Constrói o monitor para `raiz`. No Linux, abre o `inotify` em modo não bloqueante e adiciona watches a todo o ramo (fica inativo com `fd_ == -1` se falhar); em outras plataformas, guarda o intervalo e o `mtime` atual da raiz. |
+| `explicit FileSystemWatcher(const std::string & raiz,std::chrono::milliseconds intervalo=INTERVALO_POLLING_DEFECTO,bool vigilarContenido=true)` | Constrói o monitor para `raiz`. No Linux, abre o `inotify` em modo não bloqueante e adiciona watches a todo o ramo (fica inativo com `fd_ == -1` se falhar); em outras plataformas, guarda o intervalo e o `mtime` atual da raiz. Com `vigilarContenido` em `false` a máscara do `inotify` deixa de fora `IN_MODIFY`. |
 | `~FileSystemWatcher()` | Destrutor: fecha o descritor de `inotify` se estiver aberto. |
 | `FileSystemWatcher(const FileSystemWatcher &) = delete` | Construtor de cópia excluído: `FileSystemWatcher` não pode ser copiado. |
 | `FileSystemWatcher & operator =(const FileSystemWatcher &) = delete` | Operador de atribuição por cópia excluído: `FileSystemWatcher` não pode ser copiado. |
 | `bool huboCambiosYConsumir()` | No Linux, drena os eventos de `inotify` e retorna `true` se houve alterações, apagando a marca. Em outras plataformas, quando o intervalo tiver passado, compara o `mtime` da raiz com o anterior e retorna `true` se mudou. |
 | `bool tieneVigilanciaNativa() const` | Indica se há um descritor de `inotify` ativo. |
+| `bool vigilaContenido() const` | Indica se a escrita do conteúdo de um arquivo conta como mudança. |
 | `void aplicarVigilanciaRecursiva()` | Adiciona watches à pasta raiz e a todas as suas subpastas. |
-| `void agregarWatch(const std::string & rutaCarpeta)` | No Linux, adiciona um watch do `inotify` sobre a pasta com a máscara de criação, exclusão, movimentação e modificação, e registra o descritor de watch associado ao caminho. |
+| `void agregarWatch(const std::string & rutaCarpeta)` | No Linux, adiciona um watch do `inotify` sobre a pasta com a máscara de criação, exclusão e movimentação, mais a de modificação de conteúdo se `vigilarContenido` estiver ativo, e registra o descritor de watch associado ao caminho. |
 | `void agregarWatchRama(const std::string & raizRama)` | Adiciona um watch à pasta e percorre recursivamente seus subdiretórios adicionando um a cada um. Não faz nada se o caminho for vazio ou se não houver descritor ativo. |
 | `void leerEventos()` | Lê todos os eventos disponíveis do descritor de `inotify`: marca que houve alterações, remove os watches que o kernel descartou e adiciona watches às pastas recém-criadas; um estouro da fila também conta como alteração. |
 

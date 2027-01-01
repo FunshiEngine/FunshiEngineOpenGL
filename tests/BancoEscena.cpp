@@ -27,7 +27,8 @@
 //   --objetos 1000,5000,20000   cantidades de objetos a medir
 //   --profundidades 2,6,12      largo de las cadenas padre->hijo
 //   --repeticiones 7            repeticiones por medida (se informa la mediana)
-//   --sin-disco                 no mide el guardado ni la carga de escena
+//   --sin-disco                 no mide el guardado ni la carga de escena ni el
+//                               snapshot de Play en disco
 //   --csv                       salida en CSV en lugar de texto
 //
 // Escena: cada objeto es un SimpleObject con Transform (lo trae el objeto),
@@ -65,6 +66,7 @@
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Objetos/SimpleObject.h"
 #include "../FunshiEngineGL/src/Scenes/Editor/EditorController.h"
+#include "../FunshiEngineGL/src/Scenes/GameScene.h"
 #include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
 #include "../FunshiEngineGL/src/Scenes/Serializacion/SceneSerializer.h"
 
@@ -166,6 +168,21 @@ Medida medir(const std::string& nombre, const std::string& unidad, int repeticio
     Medida medida;
     medida.nombre = nombre;
     medida.unidad = unidad;
+    medida.mediana = n % 2 ? tiempos[n / 2] : 0.5 * (tiempos[n / 2 - 1] + tiempos[n / 2]);
+    medida.minimo = tiempos.front();
+    medida.maximo = tiempos.back();
+    return medida;
+}
+
+// Mediana, minimo y maximo de tiempos ya medidos.
+Medida medidaDe(const std::string& nombre, const std::string& unidad,
+                std::vector<double> tiempos) {
+    std::sort(tiempos.begin(), tiempos.end());
+    const std::size_t n = tiempos.size();
+    Medida medida;
+    medida.nombre = nombre;
+    medida.unidad = unidad;
+    if (n == 0) return medida;
     medida.mediana = n % 2 ? tiempos[n / 2] : 0.5 * (tiempos[n / 2 - 1] + tiempos[n / 2]);
     medida.minimo = tiempos.front();
     medida.maximo = tiempos.back();
@@ -276,6 +293,42 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
 
     // --- Pasadas por cuadro sobre la escena entera (us por pasada) --------
     const int pc = pasadasPara(cantidad, 20000);
+    // Pasada completa del transform global con todo invalidado: cada pasada
+    // mueve la raiz de cada cadena (alterna entre dos posiciones) y despues
+    // pide el global de todos los objetos en el orden de la vista plana.
+    std::vector<GameObject*> raicesCadenas;
+    for (std::size_t i = 0; i < objs.size(); i += static_cast<std::size_t>(profundidad))
+        raicesCadenas.push_back(objs[i]);
+    int pasadaGlobal = 0;
+    medidas.push_back(medir("getGlobalTransform tras mover las raices", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            const float x = (++pasadaGlobal % 2) ? 0.5f : 0.25f;
+            for (GameObject* r : raicesCadenas) r->getComponent<Transform>()->setTranslatef(x, 1.f, 2.f);
+            for (GameObject* o : objs) sumidero += reinterpret_cast<std::uintptr_t>(o->getGlobalTransform());
+        }
+    }));
+    // Lo mismo con la pasada en preorden del registro antes de las consultas
+    // (como en el cuadro: la pasada y despues los sistemas que leen).
+    medidas.push_back(medir("pasada de globales tras mover las raices", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            const float x = (++pasadaGlobal % 2) ? 0.5f : 0.25f;
+            for (GameObject* r : raicesCadenas) r->getComponent<Transform>()->setTranslatef(x, 1.f, 2.f);
+            escena.registro.actualizarTransformsGlobales();
+        }
+    }));
+    medidas.push_back(medir("pasada de globales + getGlobalTransform", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            const float x = (++pasadaGlobal % 2) ? 0.5f : 0.25f;
+            for (GameObject* r : raicesCadenas) r->getComponent<Transform>()->setTranslatef(x, 1.f, 2.f);
+            escena.registro.actualizarTransformsGlobales();
+            for (GameObject* o : objs) sumidero += reinterpret_cast<std::uintptr_t>(o->getGlobalTransform());
+        }
+    }));
+    escena.registro.actualizarTransformsGlobales();
+    medidas.push_back(medir("getGlobalTransform tras la pasada (sin cambios)", "ns", reps, llamadas, [&] {
+        for (int p = 0; p < pu; ++p)
+            for (GameObject* o : objs) sumidero += reinterpret_cast<std::uintptr_t>(o->getGlobalTransform());
+    }));
     medidas.push_back(medir("GameObject::update (toda la escena)", "us", reps, pc, [&] {
         for (int p = 0; p < pc; ++p)
             escena.recorrerVista([](GameObject* o) { o->update(1.0f / 60.0f); });
@@ -297,6 +350,46 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
         for (int p = 0; p < pc; ++p) {
             sistemaLuces.collectLights(escena.registro.getGameObjects(), datosLuces, &duenosLuces);
             sumidero += datosLuces.size();
+        }
+    }));
+    if (static_cast<int>(datosLuces.size()) != escena.luces) {
+        std::fprintf(stderr, "collectLights devolvio %zu luces y la escena tiene %d\n",
+                     datosLuces.size(), escena.luces);
+        valido = false;
+    }
+    // Las mismas pasadas sobre la vista de luces del registro: solo visitan
+    // los objetos con Light.
+    medidas.push_back(medir("buscar luces (vista por tipo)", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            float suma = 0.f;
+            for (const ParComponente& par : escena.registro.vistaComponentes<Light>()) {
+                if (par.objeto->estaActivoEnJerarquia())
+                    suma += par.objeto->getComponent<Transform>()->getTranslatef()[0];
+            }
+            sumidero += static_cast<std::uintptr_t>(suma);
+        }
+    }));
+    medidas.push_back(medir("LightSystem::collectLights (registro)", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            sistemaLuces.collectLights(escena.registro, datosLuces, &duenosLuces);
+            sumidero += datosLuces.size();
+        }
+    }));
+    // Con la pasada de globales antes, como en el cuadro.
+    medidas.push_back(medir("pasada de globales + collectLights (registro)", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            escena.registro.actualizarTransformsGlobales();
+            sistemaLuces.collectLights(escena.registro, datosLuces, &duenosLuces);
+            sumidero += datosLuces.size();
+        }
+    }));
+    // Reconstruir la vista de luces: cada repeticion agrega y quita un
+    // componente de un objeto registrado (lo que invalida las vistas).
+    medidas.push_back(medir("alta y baja de componente + vista de luces", "us", reps, pc, [&] {
+        for (int p = 0; p < pc; ++p) {
+            objs.front()->addComponent(std::make_unique<SocketHueso>());
+            objs.front()->deleteComponent(objs.front()->getComponent<SocketHueso>());
+            sumidero += escena.registro.vistaComponentes<Light>().size();
         }
     }));
     if (static_cast<int>(datosLuces.size()) != escena.luces) {
@@ -357,6 +450,97 @@ std::vector<Medida> medirEscenario(const Opciones& opciones, int cantidad, int p
         if (!cargaOk || cargados != cantidad || lucesCargadas != escena.luces) {
             std::fprintf(stderr,
                          "la carga no reprodujo la escena: %d objetos (%d luces), "
+                         "se esperaban %d (%d)\n",
+                         cargados, lucesCargadas, cantidad, escena.luces);
+            valido = false;
+        }
+    }
+
+    // --- Snapshot de Play en disco (ms) -----------------------------------
+    // Reproduce lo que hace el editor al entrar en Play, al pulsar Stop o
+    // Reset y al terminar: guardar = crear la carpeta temporal, escribir el
+    // indice y un ObjectN<id>.db por objeto y validar el indice; restaurar =
+    // validar el indice y recargar la escena; retirar = borrar la carpeta.
+    if (opciones.disco) {
+        std::vector<double> tGuardar, tRestaurar, tRetirar;
+        SceneSerializer serializador(&escena.registro, &escena.editor, &escena.assets);
+        std::error_code ec;
+        fs::path base("/dev/shm");
+        if (!fs::is_directory(base, ec) || ec) base = fs::temp_directory_path(ec);
+        bool restauradoOk = true;
+        for (int r = 0; r < reps; ++r) {
+            const fs::path carpeta =
+                base / (".funshi-banco-snapshot-" + std::to_string(r));
+            fs::remove_all(carpeta, ec);
+            const std::string indice = (carpeta / "SceneBBDDObjetos.txt").string();
+            const std::string binarios = (carpeta / "Scene").string();
+
+            auto t0 = Reloj::now();
+            fs::create_directory(carpeta, ec);
+            fs::create_directory(carpeta / "Scene", ec);
+            serializador.save(binarios);
+            restauradoOk = GameScene::validarIndiceSnapshot(indice, binarios) && restauradoOk;
+            tGuardar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            restauradoOk = GameScene::validarIndiceSnapshot(indice, binarios) && restauradoOk;
+            restauradoOk = serializador.load(indice, binarios) && restauradoOk;
+            tRestaurar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            fs::remove_all(carpeta, ec);
+            tRetirar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+        }
+        medidas.push_back(medidaDe("snapshot de Play en disco: guardar", "ms", tGuardar));
+        medidas.push_back(medidaDe("snapshot de Play en disco: restaurar", "ms", tRestaurar));
+        medidas.push_back(medidaDe("snapshot de Play en disco: retirar", "ms", tRetirar));
+        objs.clear();
+        int cargados = 0;
+        int lucesCargadas = 0;
+        escena.contar(cargados, lucesCargadas);
+        if (!restauradoOk || cargados != cantidad || lucesCargadas != escena.luces) {
+            std::fprintf(stderr,
+                         "el snapshot en disco no reprodujo la escena: %d objetos (%d luces), "
+                         "se esperaban %d (%d)\n",
+                         cargados, lucesCargadas, cantidad, escena.luces);
+            valido = false;
+        }
+    }
+
+    // --- Snapshot de Play en memoria (ms) ---------------------------------
+    // Lo que hace el editor desde que el snapshot vive en memoria: guardar =
+    // escribir el indice y los FOB2 en memoria y validarlo; restaurar =
+    // recargar la escena desde memoria; retirar = soltar la memoria.
+    {
+        std::vector<double> tGuardar, tRestaurar, tRetirar;
+        SceneSerializer serializador(&escena.registro, &escena.editor, &escena.assets);
+        bool restauradoOk = true;
+        for (int r = 0; r < reps; ++r) {
+            SnapshotEscena snapshot;
+
+            auto t0 = Reloj::now();
+            serializador.save(snapshot);
+            restauradoOk = snapshot.valido() && restauradoOk;
+            tGuardar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            restauradoOk = serializador.load(snapshot) && restauradoOk;
+            tRestaurar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+
+            t0 = Reloj::now();
+            snapshot.clear();
+            tRetirar.push_back(std::chrono::duration<double, std::milli>(Reloj::now() - t0).count());
+        }
+        medidas.push_back(medidaDe("snapshot de Play en memoria: guardar", "ms", tGuardar));
+        medidas.push_back(medidaDe("snapshot de Play en memoria: restaurar", "ms", tRestaurar));
+        medidas.push_back(medidaDe("snapshot de Play en memoria: retirar", "ms", tRetirar));
+        objs.clear();
+        int cargados = 0;
+        int lucesCargadas = 0;
+        escena.contar(cargados, lucesCargadas);
+        if (!restauradoOk || cargados != cantidad || lucesCargadas != escena.luces) {
+            std::fprintf(stderr,
+                         "el snapshot en memoria no reprodujo la escena: %d objetos (%d luces), "
                          "se esperaban %d (%d)\n",
                          cargados, lucesCargadas, cantidad, escena.luces);
             valido = false;

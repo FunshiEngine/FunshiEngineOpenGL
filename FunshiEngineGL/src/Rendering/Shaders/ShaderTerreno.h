@@ -47,6 +47,10 @@ uniform vec3 uTamano;           // ancho, alto, largo (espacio local)
 uniform vec3 uNodo;             // x0, z0, lado (en celdas)
 uniform vec4 uMorph;            // x, y: distancia de inicio y fin del deslizamiento
 uniform vec3 uCamaraLocal;
+// Instanciado: con uInstanciado == 1 cada copia trae su nodo en la columna 0
+// y su deslizamiento en la columna 1 (atributos 7 a 10).
+layout(location = 7) in mat4 aNodoInstancia;
+uniform int uInstanciado;
 
 out vec3 vWorldPos;
 out vec3 vPosLocal;
@@ -65,13 +69,15 @@ vec3 posicionLocal(vec2 celda) {
 }
 
 void main() {
+    vec3 nodo = (uInstanciado == 1) ? aNodoInstancia[0].xyz : uNodo;
+    vec4 morph = (uInstanciado == 1) ? aNodoInstancia[1] : uMorph;
     vec2 grilla = aPosition.xz;
-    vec2 celda = uNodo.xy + grilla * uNodo.z;
+    vec2 celda = nodo.xy + grilla * nodo.z;
     float distancia = distance(posicionLocal(celda), uCamaraLocal);
-    float k = clamp((distancia - uMorph.x) / max(uMorph.y - uMorph.x, 1e-4), 0.0, 1.0);
+    float k = clamp((distancia - morph.x) / max(morph.y - morph.x, 1e-4), 0.0, 1.0);
     // 0 en los vertices pares, 1/kGrilla en los impares.
     vec2 impar = fract(grilla * kGrilla * 0.5) * 2.0 / kGrilla;
-    celda = uNodo.xy + (grilla - impar * k) * uNodo.z;
+    celda = nodo.xy + (grilla - impar * k) * nodo.z;
 
     vec3 local = posicionLocal(celda);
     vPosLocal = local;

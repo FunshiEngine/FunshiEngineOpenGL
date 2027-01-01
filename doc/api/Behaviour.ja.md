@@ -225,7 +225,8 @@ C++、Java、Kotlin スクリプト向けのグローバルイベントバス。
 | `bool desuscribir(std::int64_t id)` | その id の購読を取り除いて解放し、リスナーが実行中であれば解放を遅延させる。id が正でない場合や存在しない場合は `false` を返す。 |
 | `void quitarDe(Dueno dueno)` | `dueno` のすべてのサブスクリプションを取り除いて解放する。`nullptr` の場合はすべて取り除く。 |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | `dueno` のサブスクリプション数を返す。`nullptr` の場合は総数を返す。 |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | 指定したイベントのサブスクリプション数を返す。名前が空の場合は総数を返す。 |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | 指定したイベントのサブスクリプション数を返す。名前が空の場合は総数を返す。購読を走査せず、イベント名ごとの件数から読み取る。 |
+| `bool hayOyentesDeColision() const` | `ColisionInicio`、`ColisionPersistencia`、`ColisionFin` のいずれかを購読しているものがあれば `true` を返す。シーンは各衝突のデータを組み立てる前にこれを確認する。 |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | ペイロード `datos` と任意の送信者を伴うカスタムイベントを同期的に発行する。名前が空の場合やエンジンの予約イベントの場合は `false` を返す。 |
 | `void emitirMotor(const Datos & datos)` | 発行元を `Motor` にしたイベントのコピーを発行する。名前が空の場合は何もしない。エンジンのサブシステム専用である。 |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | 接触の種類（1〜3）に対応する衝突イベントを指定したデータで構築して発行する。未知の種類は無視する。 |
@@ -234,6 +235,8 @@ C++、Java、Kotlin スクリプト向けのグローバルイベントバス。
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | イベントがフィルターを満たす場合は `true` を返す。名前が同じで、フィルター対象のオブジェクト（ある場合）が送信元または衝突したオブジェクトのいずれかであり、フィルターのタグが順不同で衝突のタグと一致することが条件である。フィルターにタグがある場合、衝突以外のイベントは一致しない。 |
 | `void emitirInterno(const Datos & datos)` | イベントに一致するアクティブな購読を id 順に取得し、`TareasScript` の現在の所有者を設定して各リスナーを呼び出し、その例外を捕捉・記録して、呼び出し中に取り除かれたものを解放する。最大深度 16 に達した場合は、`std::cerr` にメッセージを出力して発行を破棄する。 |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | 購読を非アクティブとしてマークし、そのリスナーが実行中でなければ削除してその `liberar` を呼び出す。実行中の場合、解放は進行中の呼び出しの終了時に行われる。 |
+| `void sumarAlConteo(const std::string & nombreEvento)` | `oyentesDeEvento` と `hayOyentesDeColision` が使うイベント名ごとの件数に購読を 1 件加える。 |
+| `void restarDelConteo(const std::string & nombreEvento)` | イベントの件数から購読を 1 件引き、0 になったら項目を削除する。 |
 
 #### `enum EventosScript::Origen`
 
@@ -351,7 +354,6 @@ C++、Java、Kotlin スクリプト向けのグローバルイベントバス。
 | 関数 | 説明 |
 |---|---|
 | `std::string aMinusculas(std::string s)` | ASCII 文字を小文字に変換した文字列のコピーを返す。 |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | 2 つの相対パスを比較する。Windows では大文字と小文字を区別しない。他のシステムでは完全一致を要求するが、両方が大文字・小文字の任意の組み合わせで `scripts/` から始まり、残りが一致する場合は例外とする。 |
 | `std::string nombreArchivo(const std::string & ruta)` | `/` または `\` で区切って、パスの最後の要素を返す。 |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | 相対パスを検索キーとして使うために正規化する。Windows では小文字に変換し、その他のシステムでは `scripts/` プレフィックスのみを小文字に書き換える。 |
 | `std::mutex & mutexCacheManifiesto()` | マニフェストキャッシュのマップを保護する静的 mutex を返す。 |
@@ -502,7 +504,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `const ScriptServices * tablaServicios()` | エンジンがスクリプトに注入する静的テーブル `ScriptServices`（バージョン 32）を返す。ほぼすべての関数は `GuardiaHiloScript` でラップされメインスレッドからのみ動作するが、タスク関連の関数はどのスレッドからでも呼び出せる。 |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | スクリプトサービスをシーンのサブシステム（オーディオ、レジストリ、入力、物理、エディター、インターフェース、パーティクル、カメラのコールバック）に接続する。オーディオ、シーン、入力を null にして切断すると、スクリプトのサウンドを停止し画面エフェクトを取り除く。シーンがない場合は、オブジェクトの要求とナビゲーショングリッドを破棄する。 |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | スクリプトサービスが使用するシーンのコールバックをコピーする。`nullptr` を渡すと切断する。 |
-| `void procesarPeticionesObjetos()` | スクリプトが蓄積した要求をフレームの終わりに適用する。新しいオブジェクトを挿入し（その `RigidBody` を物理に登録する）、コライダーは 1 つだけでありボディにはコライダーが必要であることを守りながら保留中のコンポーネントを追加し、マークされたオブジェクトを破棄する。エディターまたはシーンがない場合はすべての要求を破棄する。 |
+| `void procesarPeticionesObjetos()` | スクリプトが蓄積した要求をフレームの終わりに適用する。新しいオブジェクトを挿入し（その `RigidBody` を物理に登録する）、コライダーは 1 つだけでありボディにはコライダーが必要であることを守りながら保留中のコンポーネントを追加し、マークされたオブジェクトを破棄する。エディターまたはシーンがない場合はすべての要求を破棄する。新しいオブジェクトはバッチモードで挿入され、シーンのフラットビューはコンポーネントと削除を適用する前に一度だけ再構築される。親、対象オブジェクト、破棄するオブジェクトは `ObjetoHandle` で解決される。オブジェクトが先に削除された要求は、別のオブジェクトがそのアドレスを占めていても適用されない。 |
 | `void esperarGuardadosUsuarioPendientes()` | 進行中の非同期保存のカウンターが 0 になるまで、呼び出し元のスレッドをブロックする。Play の停止時と、共有プールを停止する前に使われる。 |
 | `bool cierreJuegoSolicitado()` | スクリプトがゲームの終了を要求したかどうかを、要求を消費せずに返す。 |
 | `bool consumirSolicitudCierreJuego()` | ゲーム終了の要求があったかどうかを返し、同じアトミック操作でそれを消去する。 |
@@ -547,7 +549,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `void * objetoDeCollider(const void * collider)` | 指す先の `Collider` を所有する `GameObject` を返す。コライダーが null の場合は `nullptr` を返す。 |
 | `float rotacionEje(void * objeto,int indice)` | `Transform` の軸角度回転の成分 `indice` を返す。インデックス 0 はラジアンに変換した角度、1〜3 は軸の成分である。`Transform` がない場合は 0 を返す。 |
 | `float escalaEje(void * objeto,int indice)` | `Transform` のローカルスケールの成分 `indice` を返す。オブジェクトが `Transform` を持たない場合は 1 を返す。 |
-| `void imprimirConsola(const char * texto)` | テキストを `[script]` プレフィックス付きで `std::cout` に書き込み、モジュール `Script` の情報レベルの診断イベントとして記録する。null のテキストは無視する。 |
+| `void imprimirConsola(const char * texto)` | テキストを `[script]` プレフィックスと改行付きで、バッファをフラッシュせずに `std::cout` に書き込み、モジュール `Script` の情報レベルの診断イベントとして記録する。null のテキストは無視する。 |
 | `EmisorParticulas * emisorDe(const void * objeto)` | オブジェクトの `EmisorParticulas` コンポーネントを返す。持たない場合は `nullptr` を返す。 |
 | `bool emisorActivoObjeto(const void * objeto)` | オブジェクトのパーティクルエミッターがアクティブな場合は `true` を返す。エミッターを持たない場合は `false` を返す。 |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | オブジェクトのパーティクルエミッターを有効または無効にする。エミッターを持たない場合は `false` を返す。 |
@@ -651,11 +653,15 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 #### `struct MotorScript::ScriptGameObjectDetalle::AltaPendiente`
 
-スクリプトが作成し、フレームの終わりにシーンへ追加されるのを待っているオブジェクト。新しい `GameObject` を所有し、挿入先の親（null の場合はルート）を保持する。
+フレームの終わりにシーンへ入るのを待つ、スクリプトが作成したオブジェクト。新しい `GameObject` を所有し、挿入先の親(シーンのオブジェクト、または同じキューの先のエントリ)の `ObjetoHandle` を保持する。処理時に handle が解決できない場合はルートに入る。
 
 #### `struct MotorScript::ScriptGameObjectDetalle::ComponentePendiente`
 
-スクリプトが追加し、フレームの終わりに適用されるのを待っているコンポーネント。対象の `GameObject` と、それまで所有しているコンポーネントを持つ。
+フレームの終わりに適用されるのを待つ、スクリプトが追加したコンポーネント。対象の `GameObject`、その `ObjetoHandle`、それまで所有するコンポーネントを持つ。処理時は handle がまだ同じオブジェクトに解決される場合にのみ適用される。
+
+#### `struct MotorScript::ScriptGameObjectDetalle::BajaPendiente`
+
+スクリプトがフレームの終わりに破棄するようマークしたオブジェクト。アドレスと `ObjetoHandle` を持つ。処理時、その handle が解決するオブジェクトがまだシーンにあれば削除される。
 
 #### `struct MotorScript::GuardiaHiloScript`
 
@@ -670,6 +676,8 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | 関数 | 説明 |
 |---|---|
 | `const char * nombreDelObjeto(const void * objeto)` | 指す先の `GameObject` の名前（`inputName`）を返す。ポインターが null の場合は空文字列を返す。 |
+| `inline ObjetoHandle handleDe(const GameObject * objeto)` | オブジェクトの `ObjetoHandle` を返す。null の場合は無効な handle を返す。 |
+| `inline bool mismoObjeto(GameObject * guardado,ObjetoHandle handle,const GameObject * objeto)` | 生存中のオブジェクト `objeto` が要求の保持する内容と一致するか、つまりアドレスと handle が同じかどうかを示す。 |
 | `int serviciosReproducirSonido(const char * ruta,float volumen,bool bucle)` | `ruta`（相対パスの場合はプロジェクトの assets のルートに対して解決する）のオーディオファイルを指定された音量とループで再生し、handle をスクリプトのサウンドとして登録する。handle を返し、オーディオエンジンがない場合、パスが null の場合、または再生できなかった場合は -1 を返す。 |
 | `int serviciosReproducirSonidoEn(const char * ruta,float x,float y,float z,float volumen,bool bucle)` | オーディオファイルをワールドの位置 (x, y, z) で空間サウンドとして再生し、その handle を登録する。handle を返し、オーディオエンジンがない場合、パスが null の場合、または再生できなかった場合は -1 を返す。 |
 | `int serviciosReproducirSonidoEnConAtenuacion(const char * ruta,float x,float y,float z,float volumen,bool bucle,float distMin,float rolloff,float distMax)` | 最小距離、減衰係数、最大距離で設定した減衰を伴い、オーディオファイルを (x, y, z) で空間サウンドとして再生し、その handle を登録する。handle を返し、オーディオエンジンがない場合やパスが null の場合は -1 を返す。 |
@@ -718,7 +726,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | `void serviciosVolumenMusica(float volumen)` | オーディオエンジンがあれば、音楽バスの音量（0〜1）を設定する。 |
 | `void * serviciosObjetoPorNombre(const char * nombre)` | シーンレジストリのオブジェクトリストを先行順で走査し、その名前を持ち破棄マークの付いていない最初のオブジェクトを返す。シーンがない場合、名前が null の場合、または存在しない場合は `nullptr` を返す。 |
 | `void * serviciosObjetoActivoPorNombre(const char * nombre)` | その名前を持ち、階層内でアクティブで、破棄マークの付いていない最初のオブジェクトを先行順で返す。存在しない場合は `nullptr` を返す。 |
-| `void * serviciosObjetoPorId(int id)` | その id を持ち破棄マークの付いていないシーン内の最初のオブジェクトを返す。存在しない場合やシーンがない場合は `nullptr` を返す。 |
+| `void * serviciosObjetoPorId(int id)` | その id を持ち破棄マークの付いていない、シーンの線形ビュー内の最初のオブジェクトを返す。存在しない場合やシーンがない場合は `nullptr` を返す。`SceneRegistry::indicePorIdCoincideConVista()` が成り立つときはルートとマーク付きのオブジェクトを除いて `getObjectByID` で解決し、そうでなければ線形ビューを走査する。 |
 | `void * serviciosObjetoPorEtiqueta(const char * etiqueta)` | レジストリのタグインデックスに基づいて、そのタグを持つ最初のオブジェクトを、破棄マーク付きのものを除いて返す。1 つもない場合は `nullptr` を返す。 |
 | `bool serviciosTeclaSostiene(const char * tecla)` | キー（GLFW 名）が押し続けられているかどうかを返す。入力が注入されていない場合は `false` を返す。 |
 | `bool serviciosTeclaPresionada(const char * tecla)` | キーが現在のフレームで押されたかどうかを返す。入力が注入されていない場合は `false` を返す。 |
@@ -809,6 +817,17 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+`MotorScript::procesarPeticionesObjetos` のローカルガード。オブジェクトの追加を適用する間、シーンレジストリをバッチ読み込みにしておき、フラットビューはバッチを閉じるときに 1 回だけ再構築される。
+
+| 関数 | 説明 |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | レジストリを保持し、そのバッチ読み込みを開始する(`iniciarCargaLote`)。 |
+| `~LoteAltas()` | レジストリのバッチ読み込みを閉じる(`finalizarCargaLote`)。 |
+| `LoteAltas(const LoteAltas &) = delete` | 削除されたコピーコンストラクタ。`LoteAltas` はコピーできない。 |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | 削除されたコピー代入演算子。`LoteAltas` はコピーできない。 |
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
@@ -851,7 +870,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 | 関数 | 説明 |
 |---|---|
-| `bool estaEnBajasPendientes(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされたオブジェクトのリストに含まれる場合は `true` を返す。 |
+| `bool estaEnBajasPendientes(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされたオブジェクトのリストに含まれる場合は `true` を返す。アドレスと handle を比較する。 |
 
 ### [`Behaviour/ScriptGameObjectServiciosEscenas.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServiciosEscenas.cpp)
 
@@ -897,7 +916,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 | 関数 | 説明 |
 |---|---|
 | `InterfaceComponent * componenteInterfaz(const void * interfaz)` | Web インターフェースの不透明なハンドルを `InterfaceComponent` へのポインターとして再解釈する。 |
-| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされている場合は `true` を返す。 |
+| `bool estaEnBajasPendientesInterfaz(const GameObject * objeto)` | オブジェクトがフレームの終わりに破棄するようマークされている場合は `true` を返す。アドレスと handle を比較する。 |
 | `template<typename Extractor> decltype(extraer (* static_cast<GameObject * > (nullptr))) buscarInterfazPriorizandoActivo(const char * nombreObjeto,Extractor && extraer)` | シーンを前順で走査して、破棄対象としてマークされていないその名前のオブジェクトを探し、それぞれに `extraer` を適用する。階層内でアクティブなオブジェクトの最初の null でない結果を返し、ない場合は非アクティブなオブジェクトの最初の結果を返す。シーンがない場合、または一致がない場合は `nullptr` を返す。 |
 | `void sincronizarRigidBodiesSubarbol(GameObject * nodo)` | オブジェクトとその子を再帰的に走査し、各 `RigidBody` にその所有者が階層内でアクティブかどうかを伝える。 |
 | `GameObject * objetoCanvas(const void * interfaz)` | ネイティブインターフェースの不透明なハンドルを、`Canvas` を持つ `GameObject` として再解釈する。 |
@@ -912,7 +931,7 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 | 関数 | 説明 |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | `ClonadorObjetos::nombreLibre` を使って、`tomados` に含まれない `base` に基づく名前を返す。この関数は選んだ名前をリストにも追加する。 |
+| `std::string nombreLibrePara(const std::string & base)` | シーンのオブジェクトにもスクリプトの保留中の追加にも使われていなければ `base` を返し、そうでなければ最初に空いている N ≥ 1 の `base N` を返す（`ClonadorObjetos::nombreLibre` と同じ結果）。使用中の接尾辞は名前をコピーせずに記録する。 |
 | `std::vector<std::string> nombresTomados()` | シーンで使用中の名前と、スクリプトが作成しまだシーンへの追加を待っているオブジェクトの名前を返す。 |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | フレームの終わりにオブジェクトに追加するコンポーネントをキューに入れる。エディターやシーンがない場合、オブジェクトがシーンに属さない場合、またはコンポーネントが null の場合は `false` を返す。 |
 | `bool componentePendiente(GameObject * o,bool collider)` | オブジェクトに対してコライダー（`collider` が真の場合）または `RigidBody`（`collider` が偽の場合）がすでにキューに入っている場合は `true` を返す。 |
@@ -1095,7 +1114,7 @@ C++ スクリプトバックエンド。エンジンのコンパイラで `.cpp`
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | 例外から保護してインスタンスの `onStop` を呼び出す。 |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | `tipo` に応じて `onCollisionEnter`、`onCollisionStay`、または `onCollisionExit` を例外から保護して呼び出す。ビヘイビアが無効な場合やすでに失敗している場合は何もしない。 |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | ソースの正規パス、コンパイラー、そのフラグ、スクリプトランタイムのバージョンから計算した 64 ビット FNV-1a ハッシュを 16 進数で返す。 |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | `hashBase` と、ソースおよびそのエンジンのインクルードのバージョンフィンガープリントから構成され、プラットフォームのライブラリ拡張子を持つ、キャッシュフォルダ内の成果物のパスを返す。 |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | `hashBase` と、ソースおよびそのエンジンのインクルードのバージョンフィンガープリント（`huellaVersionFuenteMemo` で計算）から構成され、プラットフォームのライブラリ拡張子を持つ、キャッシュフォルダ内の成果物のパスを返す。 |
 | `static std::string compiladorRuta()` | エディターのステータスバーに表示するために、スクリプトに使用される C++ コンパイラを返す。 |
 | `static std::string cacheDir()` | スクリプトの成果物キャッシュのフォルダを返す。 |
 
@@ -1624,6 +1643,21 @@ Rust スクリプトバックエンド。埋め込みの `funshi_sdk` SDK とリ
 
 mutex で保護された C++ 成果物キャッシュのグローバル状態。成果物パスごとのコンパイル用 mutex、成果物ごとのアクティブな読み込み数、各ベースハッシュの最後の成果物、各成果物のベースハッシュを持つ。
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+mutex で保護された、読み込みセッションごとのバージョンフィンガープリントのメモ。開いているセッションの数、最初のセッションを開いたときと最後のセッションを閉じたときに変わる世代、ソースとインクルードディレクトリごとに計算済みのフィンガープリントを持つ。
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+構築時にフィンガープリントのメモのセッションを開き、破棄時に閉じる RAII ガード。セッションは入れ子にできる。
+
+| 関数 | 説明 |
+|---|---|
+| `SesionHuellas()` | コンストラクタ。`abrirSesionHuellas` でセッションを開く。 |
+| `~SesionHuellas()` | デストラクター。`cerrarSesionHuellas` でセッションを閉じる。 |
+| `SesionHuellas(const SesionHuellas &) = delete` | 削除されたコピーコンストラクタ。`SesionHuellas` はコピーできない。 |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | 削除されたコピー代入演算子。`SesionHuellas` はコピーできない。 |
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
@@ -1634,6 +1668,10 @@ mutex で保護された C++ 成果物キャッシュのグローバル状態。
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | 行が引用符または山括弧を使った `#include` ディレクティブであれば、インクルードされるパスを `rutaOut` に書き込み、引用符を使っているかどうかを `esComillasOut` に示して `true` を返す。それ以外の場合は `false` を返す。 |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | ファイルのサイズと内容、および再帰的に、そのフォルダ内（ダブルクォートのみ）または `dirsInclude` 内で解決される各インクルードのサイズと内容を `h` に蓄積する。各ファイルは 1 回だけ訪問し、32 レベルと 256 ファイルに制限される。 |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | ソースと、そこから解決できるすべてのインクルードのフィンガープリントを 16 進数で返す。これらのファイルのいずれかが変わると値が変わる。 |
+| `inline MemoHuellas & memoHuellas()` | `MemoHuellas` の唯一の（静的な）インスタンスを返す。 |
+| `inline void abrirSesionHuellas()` | メモのセッションを開く。最初のセッションを開くとメモを空にして世代を変える。 |
+| `inline void cerrarSesionHuellas()` | メモのセッションを閉じる。最後のセッションを閉じるとメモを空にして世代を変えるため、次の読み込みではファイルを読み直す。 |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | `huellaVersionFuente` と同じだが、セッションが開いている間は各ソースとインクルードディレクトリのフィンガープリントを一度だけ計算し、最後のセッションが閉じるまで再利用する。セッションがなければ毎回計算する。計算は mutex を保持せずに行う。 |
 | `inline EstadoRegistro & registro()` | `EstadoRegistro` の唯一の（静的な）インスタンスを返す。 |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | 同じアーティファクトのコンパイルをスレッド間で直列化するため、アーティファクトのパスに関連付けられた共有の mutex を返す。存在しない場合は作成する。 |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | 成果物のアクティブなロードを 1 つ数え、そのベースハッシュの最新の成果物として登録し、同じベースハッシュでロードされていない他の成果物をキャッシュフォルダから削除する。 |

@@ -241,8 +241,13 @@ Linked general tree over `TNodo<E>` nodes that implements `Tree<E>`; each node s
 | `E deleteNode(Position<E> * p) override` | Removes `p` by delegating to `deleteInternalNode` or `deleteExternalNode` depending on whether it has children, and returns the removed element. |
 | `Position<E> * whatIsPositionOf(E e) override` | Searches in preorder for the node whose element is equal to `e` and returns its position, or `nullptr` if it does not exist, the tree is empty or `e` is null. |
 | `virtual void positionToChildOf(Position<E> * dad,Position<E> * pChild)` | Moves `pChild` to the end of the child list of `dad`, removing it from its current parent; does nothing if `dad` is `pChild` itself or one of its descendants, so as not to form cycles. |
+| `template<typename Visitante> void recorrerDescendientesPreorden(Visitante && visitar)` | Walks in preorder the nodes below the root (the root is not visited) and calls `visitar(elementoPadre, elementoHijo)` for each one, with siblings in the order of their child list. It reads the nodes directly: it does not validate each position with `checkPosition`, creates no temporary child lists and uses its own stack instead of recursion. The visitor must not modify the tree. |
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Returns `true` if node `e` is `root` or one of its descendants, traversing the subtree in preorder. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Recursively searches in preorder from `root` for the node whose element is equal to `e` and returns its position, or `nullptr` if it does not appear. |
+
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Entry of the explicit stack of `recorrerDescendientesPreorden`: the parent node, its list of children and the position of the next child to visit.
 
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 

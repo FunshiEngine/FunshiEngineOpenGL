@@ -320,6 +320,10 @@ void SceneRenderer::dibujarViewportsPrevios(const FrameContext& ctx) {
             if (!camara || !camara->getPintar()) continue;
 
             camara->setUp(objeto);
+            // Sin interfaz del editor no hay ventana que muestre la vista
+            // previa: la camara queda vinculada a su objeto igual que con
+            // interfaz, pero la escena no se dibuja para ella.
+            if (!ctx.hayInterfazEditor) continue;
 
             // Reutilizar el FBO del frame anterior del mismo objeto en
             // lugar de recrearlo (evita churn de texturas en el GPU).
@@ -364,4 +368,13 @@ void SceneRenderer::dibujarViewportsPrevios(const FrameContext& ctx) {
     }
     viewportsCamaras_ = std::move(nuevos);
     viewportsObjetos_ = std::move(nuevosObjetos);
+
+    // Las vistas previas que no se dibujaron en este cuadro sueltan sus lotes
+    // estaticos (y su geometria en GPU): la camara se borro, dejo de pintar o
+    // no hay interfaz del editor que muestre la vista previa.
+    std::vector<Rendering::CacheLotesPorVista::IdVista> vivas(viewportsObjetos_.begin(),
+                                                              viewportsObjetos_.end());
+    lotesPorVista_.conservarVistas(vivas, [this](std::uint64_t idViejo) {
+        if (meshRenderer_) meshRenderer_->descartarMallaGpu(idViejo);
+    });
 }

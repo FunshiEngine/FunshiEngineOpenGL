@@ -194,6 +194,7 @@ void testViajeDeIdaYVuelta();
 void testLecturaAcotaValores();
 void testSeleccionDeProyectores();
 void testSeleccionSinCandidatos();
+void testAvisoLimiteProyectores();
 void testMapaDeSombras();
 void testMapaCubemap();
 void testElProyectorConservaElIndiceDeSuLuz();

@@ -72,7 +72,6 @@
 namespace fs = std::filesystem;
 
 static FILE* g_logSalida = nullptr;
-static int ventanaHeightEjeY, ventanaWidthEjeX;
 
 // Copiado de main.cpp: redirige stdout/stderr a log con timestamp UTC
 static std::string redirigirSalidaALog(char* argv0) {
@@ -365,6 +364,9 @@ int EjecutarJuego(int argc, char* argv[]) {
 
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        // ImGui cambia el estado de GL por su cuenta (programa, mezcla,
+        // texturas): el backend olvida lo que tenia anotado.
+        Rendering::Backend::activeBackend().invalidarEstadoCacheado();
 
         glfwSwapBuffers(window);
     }

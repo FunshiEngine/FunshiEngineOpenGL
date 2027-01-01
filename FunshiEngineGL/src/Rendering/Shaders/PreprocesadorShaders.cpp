@@ -52,14 +52,6 @@ std::string nombreDeInclude(const std::string& linea) {
     return linea.substr(comilla + 1, cierre - comilla - 1);
 }
 
-// Cuenta las lineas que produce el texto (para ajustar la numeracion).
-std::size_t contarLineas(const std::string& texto) {
-    std::size_t lineas = 0;
-    for (char c : texto)
-        if (c == '\n') ++lineas;
-    return lineas;
-}
-
 // Numero de fuente de cada fragmento para el #line: el shader es el 0 y cada
 // fragmento toma el siguiente la primera vez que aparece.
 using NumerosFuente = std::unordered_map<std::string, int>;

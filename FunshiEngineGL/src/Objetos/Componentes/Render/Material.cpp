@@ -19,6 +19,7 @@
 #include "Material.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -59,7 +60,18 @@ void escribirPath(std::ostream* file, const std::string& path) {
 }
 } // namespace
 
+namespace {
+// Contador global de revisiones: cada material y cada cambio toman un valor
+// distinto (los materiales se pueden crear en hilos de carga).
+std::atomic<std::uint64_t> siguienteRevision{1};
+}  // namespace
+
+void Material::tocar() noexcept {
+    revision_ = siguienteRevision.fetch_add(1, std::memory_order_relaxed);
+}
+
 Material::Material() {
+    tocar();
     ambient[0] = 0.25f; ambient[1] = 0.25f; ambient[2] = 0.25f; ambient[3] = 1.f;
     diffuse[0] = 1.f; diffuse[1] = 1.f; diffuse[2] = 1.f; diffuse[3] = 1.f;
     specular[0] = 0.5f; specular[1] = 0.5f; specular[2] = 0.5f; specular[3] = 1.f;
@@ -202,13 +214,16 @@ void Material::deserializeComponent(std::istream* file) {
         // v1: solo difusa al final del payload; el resto de slots vacio.
         leerPathTextura(file, diffuseMapPath_);
     }
+    tocar();
 }
 
 void Material::setAmbient(float r, float g, float b) {
     ambient[0] = r; ambient[1] = g; ambient[2] = b; ambient[3] = 1.f;
+    tocar();
 }
 void Material::setDiffuse(float r, float g, float b) {
     diffuse[0] = r; diffuse[1] = g; diffuse[2] = b;
+    tocar();
 }
 void Material::setDiffuseRgba(float r, float g, float b, float a) {
     diffuse[0] = r; diffuse[1] = g; diffuse[2] = b;
@@ -216,22 +231,31 @@ void Material::setDiffuseRgba(float r, float g, float b, float a) {
 }
 void Material::setOpacidad(float a) {
     diffuse[3] = std::isfinite(a) ? std::clamp(a, 0.0f, 1.0f) : 1.0f;
+    tocar();
 }
 void Material::setUmbralRecorteAlfa(float umbral) noexcept {
     umbralRecorteAlfa_ = std::isfinite(umbral) ? std::clamp(umbral, 0.01f, 0.99f) : 0.5f;
+    tocar();
 }
 void Material::setSpecular(float r, float g, float b) {
     specular[0] = r; specular[1] = g; specular[2] = b; specular[3] = 1.f;
+    tocar();
 }
 void Material::setEmission(float r, float g, float b) {
     emission[0] = r; emission[1] = g; emission[2] = b; emission[3] = 1.f;
+    tocar();
 }
-void Material::setShininess(float value) { shininess = value; }
+void Material::setShininess(float value) {
+    shininess = value;
+    tocar();
+}
 void Material::setUvScale(float u, float v) {
     uvScale[0] = (u != 0.f) ? u : 1.f;
     uvScale[1] = (v != 0.f) ? v : 1.f;
+    tocar();
 }
 void Material::setUvOffset(float u, float v) {
     uvOffset[0] = u;
     uvOffset[1] = v;
+    tocar();
 }

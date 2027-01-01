@@ -19,9 +19,15 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
+#include "../FunshiEngineGL/src/Hilos/MotorHilos.h"
+#include "../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h"
 #include "../FunshiEngineGL/src/Toolchains/GestorToolchains.h"
 
 namespace fs = std::filesystem;
@@ -244,6 +250,143 @@ void probarDescargasConcurrentes() {
     fs::remove_all(tmpRoot, ec);
 }
 
+#if !defined(_WIN32)
+// adb ficticio: un script que imprime la salida de "adb devices -l". El
+// listado corre el ejecutable, lo parsea y no deja temporales en logs/.
+fs::path prepararAdbFicticio(const fs::path& raiz) {
+    const fs::path adb = raiz / "android" / "platform-tools" / "adb";
+    std::error_code ec;
+    fs::create_directories(adb.parent_path(), ec);
+    {
+        std::ofstream f(adb);
+        f << "#!/bin/sh\n"
+             "echo 'List of devices attached'\n"
+             "echo 'emulator-5554          device product:sdk model:Pixel_7 device:emu64x'\n"
+             "echo 'R58M123ABC             unauthorized usb:1-1'\n";
+    }
+    fs::permissions(adb, fs::perms::owner_all | fs::perms::group_read | fs::perms::group_exec,
+                    fs::perm_options::replace, ec);
+    return adb;
+}
+
+bool sinTemporalesAdb(const fs::path& raiz) {
+    std::error_code ec;
+    for (fs::directory_iterator it(raiz / "logs", ec), fin; !ec && it != fin; it.increment(ec)) {
+        if (it->path().filename().string().rfind("adb_devices", 0) == 0) return false;
+    }
+    return true;
+}
+
+void probarListadoAdbFicticio() {
+    const fs::path tmpRoot = fs::temp_directory_path() / "funshi_test_toolchains_adb";
+    std::error_code ec;
+    fs::remove_all(tmpRoot, ec);
+    prepararAdbFicticio(tmpRoot);
+    GestorToolchains gestor(tmpRoot.string());
+    const auto devs = gestor.listarDispositivosAdb();
+    check(devs.size() == 2, "listarDispositivosAdb corre adb y devuelve los dos dispositivos");
+    check(devs.size() == 2 && devs[0].serial == "emulator-5554" && devs[0].esEmulador &&
+              devs[0].modelo == "Pixel_7" && devs[0].estadoAdb == "device" &&
+              devs[1].serial == "R58M123ABC" && devs[1].estadoAdb == "unauthorized",
+          "listarDispositivosAdb conserva serial, estado y modelo en orden");
+    check(sinTemporalesAdb(tmpRoot), "listarDispositivosAdb no deja temporales en logs/");
+
+    // La consulta asincrona muestra lo mismo que el listado directo.
+    {
+        MotorHilos hilos(1);
+        ConsultaDispositivosAdb consulta([&gestor] { return gestor.listarDispositivosAdb(); },
+                                         &hilos);
+        consulta.solicitar();
+        std::vector<DispositivoAndroid> recibidos;
+        const auto limite = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (!consulta.recoger(recibidos) && std::chrono::steady_clock::now() < limite)
+            std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        check(recibidos.size() == devs.size() && recibidos.size() == 2 &&
+                  recibidos[0].serial == devs[0].serial && recibidos[0].modelo == devs[0].modelo &&
+                  recibidos[1].serial == devs[1].serial &&
+                  recibidos[1].estadoAdb == devs[1].estadoAdb,
+              "la consulta asincrona de adb devuelve el mismo listado");
+        hilos.cerrar();
+        check(sinTemporalesAdb(tmpRoot), "la consulta asincrona no deja temporales en logs/");
+    }
+    fs::remove_all(tmpRoot, ec);
+}
+#endif
+
+DispositivoAndroid dispositivoNumero(int n) {
+    DispositivoAndroid d;
+    d.serial = "serie-" + std::to_string(n);
+    d.estadoAdb = "device";
+    d.modelo = "modelo-" + std::to_string(n);
+    return d;
+}
+
+// Contrato de ConsultaDispositivosAdb sin adb: el resultado llega en un
+// cuadro posterior, los pedidos hechos durante una consulta se juntan en una
+// sola repeticion y sin pool la consulta corre en el hilo que la pide.
+void probarConsultaAsincrona() {
+    std::mutex m;
+    std::condition_variable cv;
+    bool liberar = false;
+    int llamadas = 0;
+    auto consultaBloqueada = [&]() {
+        std::unique_lock<std::mutex> bloqueo(m);
+        const int numero = ++llamadas;
+        cv.wait(bloqueo, [&] { return liberar; });
+        return std::vector<DispositivoAndroid>{dispositivoNumero(numero)};
+    };
+    {
+        MotorHilos hilos(2);
+        ConsultaDispositivosAdb consulta(consultaBloqueada, &hilos);
+        std::vector<DispositivoAndroid> destino = {dispositivoNumero(99)};
+        check(!consulta.enCurso() && !consulta.huboResultado(),
+              "la consulta nueva no esta en curso ni tiene resultado");
+        consulta.solicitar();
+        check(consulta.enCurso(), "solicitar deja la consulta en curso");
+        check(!consulta.recoger(destino) && destino.size() == 1 &&
+                  destino[0].serial == "serie-99",
+              "sin resultado recoger no toca el destino");
+        // Tres pedidos mas mientras la primera corre: una sola repeticion.
+        consulta.solicitar();
+        consulta.solicitar();
+        consulta.solicitar();
+        {
+            std::lock_guard<std::mutex> bloqueo(m);
+            liberar = true;
+        }
+        cv.notify_all();
+        const auto limite = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (consulta.enCurso() && std::chrono::steady_clock::now() < limite)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        check(!consulta.enCurso(), "la consulta termina");
+        hilos.esperar();
+        check(llamadas == 2, "los pedidos durante una consulta se juntan en una repeticion");
+        check(consulta.recoger(destino) && destino.size() == 1 && destino[0].serial == "serie-2",
+              "se recoge el resultado de la ultima consulta");
+        check(consulta.huboResultado(), "tras recoger hay resultado");
+        check(!consulta.recoger(destino) && destino[0].serial == "serie-2",
+              "un resultado se recoge una sola vez");
+        hilos.cerrar();
+    }
+    {
+        // Pool cerrado: la consulta corre en el hilo que la pide.
+        MotorHilos hilos(1);
+        hilos.cerrar();
+        int sincronas = 0;
+        ConsultaDispositivosAdb consulta(
+            [&sincronas] {
+                ++sincronas;
+                return std::vector<DispositivoAndroid>{dispositivoNumero(7)};
+            },
+            &hilos);
+        consulta.solicitar();
+        std::vector<DispositivoAndroid> destino;
+        check(sincronas == 1 && !consulta.enCurso() && consulta.recoger(destino) &&
+                  destino.size() == 1 && destino[0].serial == "serie-7",
+              "sin pool la consulta corre al pedirla");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -252,6 +395,10 @@ int main() {
     probarDeteccionEnCarpetaToolchainsSimulada();
     probarVerificacionEspacioLibre();
     probarDescargasConcurrentes();
+#if !defined(_WIN32)
+    probarListadoAdbFicticio();
+#endif
+    probarConsultaAsincrona();
     if (fallos > 0) {
         std::cerr << fallos << " pruebas fallaron en toolchains-tests\n";
         return 1;

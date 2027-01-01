@@ -97,10 +97,6 @@ public:
 
 private:
     ApplicationStateMachine* maquina;  // no propietario; vive en la app
-    // Guardia de cambio double-consumo: la solicitud de cierre se marca al
-    // llamar iniciarEstudio() y se limpia al consultar (patron usado por la
-    // fachada del menu para no repetir la transicion el siguiente frame).
-    bool solicitudCierrePendiente = false;
     // Pausa de la simulacion (F6): solo tiene efecto mientras simula;
     // se limpia al entrar/salir de play para que nunca quede heredada.
     bool simulacionPausada_ = false;

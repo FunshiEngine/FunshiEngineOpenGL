@@ -18,7 +18,7 @@ Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und
 | `bool valida() const` | Gibt `true` zurück, wenn das Raster positive Abmessungen und geladene Zellen hat. |
 | `bool hornear(PhysicsEngine & fisica,float minX,float minZ,float maxX,float maxZ,float tamCelda=0.65f,float radioAgente=0.40f,float alturaReferencia=0.0f)` | Erstellt das Raster über dem angegebenen Rechteck (Zellengröße begrenzt auf [0,25, 4] und bis zu 256x256 Zellen): Für jede Zelle wird ein vertikaler Strahl geworfen, um die Bodenhöhe zu ermitteln, sowie kreuzförmige horizontale Strahlen in zwei Höhen im Abstand von `radioAgente`, um sie als blockiert oder als Tür zu markieren, wobei dynamische Agenten ignoriert werden. Gibt `false` zurück, wenn die Grenzen nicht endlich sind oder kein gültiges Rechteck bilden. |
 | `void configurarManual(float minX,float minZ,float tamCelda,int ancho,int alto,const std::vector<std::uint8_t> & estados,float altura=0.0f)` | Erstellt das Raster mit den angegebenen Zellzuständen, alle auf derselben Höhe, und berechnet die Kantenkosten. Lässt das Raster leer, wenn die Abmessungen oder die Zellgröße ungültig sind oder Zustände fehlen. |
-| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Berechnet einen Pfad zwischen zwei Weltpunkten mit A* in acht Richtungen, ohne Ecken abzuschneiden oder Höhenunterschiede von mehr als 1,15 m pro Zelle zu überwinden; erreicht er das Ziel nicht, verwendet er die ihm nächstgelegene Zelle. Glättet die Route über Sichtlinien und schreibt bis zu `maxPuntos` Punkte in `outPuntos`, ohne den Startpunkt; gibt die geschriebene Anzahl zurück, 0, wenn kein Pfad existiert. |
+| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Berechnet einen Pfad zwischen zwei Weltpunkten mit A* in acht Richtungen, ohne Ecken abzuschneiden oder Höhenunterschiede von mehr als 1,15 m pro Zelle zu überwinden; erreicht er das Ziel nicht, verwendet er die ihm nächstgelegene Zelle. Glättet die Route über Sichtlinien und schreibt bis zu `maxPuntos` Punkte in `outPuntos`, ohne den Startpunkt; gibt die geschriebene Anzahl zurück, 0, wenn kein Pfad existiert. Verwendet die Arbeitsvektoren der Instanz zwischen Abfragen wieder. |
 | `int ancho() const` | Gibt die Anzahl der Zellen in X zurück. |
 | `int alto() const` | Gibt die Anzahl der Zellen in Z zurück. |
 | `float tamCelda() const` | Gibt die Größe der Zelle in Welteinheiten zurück. |
@@ -36,15 +36,15 @@ Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und
 
 Zustand einer Gitterzelle: `Bloqueada`, `Libre` oder `Puerta` (begehbar mit Zusatzkosten).
 
-## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
+### `struct NavGrid2D::NodoAbierto`
 
-### `struct NavGrid2D::buscarCamino::NodoPQ`
-
-Knoten der A*-Prioritätswarteschlange in `buscarCamino`: geschätzte Gesamtkosten `f` und Zellindex.
+Knoten der offenen A*-Liste in `buscarCamino`: geschätzte Gesamtkosten `f` und Zellindex. Die Liste ist ein Vektor der Instanz, der mit `std::greater` als Heap geführt wird.
 
 | Funktion | Beschreibung |
 |---|---|
-| `bool operator >(const NodoPQ & o) const` | Vergleicht zwei Knoten anhand ihrer Kosten `f`; wird verwendet, damit die Prioritätswarteschlange zuerst den mit den geringsten Kosten liefert. |
+| `bool operator >(const NodoAbierto & o) const` | Vergleicht zwei Knoten anhand ihrer Kosten `f`; wird verwendet, damit der Heap zuerst den mit den geringsten Kosten liefert. |
+
+## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
 
 ### Freie und interne Funktionen
 

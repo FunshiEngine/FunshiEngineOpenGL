@@ -62,7 +62,8 @@ bool MeshRenderer::intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                                       const float view[16],
                                       const float projection[16],
                                       float deltaTime, float distanciaLejana,
-                                      int nivelDetalle) {
+                                      int nivelDetalle,
+                                      const IMaterial* const* materiales) {
     // El render NO simula: los scripts y la fisica se actualizan una sola vez
     // por frame en GameScene::update (y solo en play). Antes se llamaba aca a
     // objeto->update(), lo que corria los scripts tambien en el editor, los
@@ -77,7 +78,17 @@ bool MeshRenderer::intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                       [this, contexto](const std::string& nombreRegion) {
                           return materialDeRegion(contexto, nombreRegion);
                       },
-                      distanciaLejana, nullptr, 0, nivelDetalle);
+                      distanciaLejana, nullptr, 0, nivelDetalle, materiales);
+}
+
+void MeshRenderer::resolverMateriales(GameObject* contexto, const Mesh* mesh,
+                                      std::vector<const IMaterial*>& salida) const {
+    if (!mesh || mesh->subMallas.empty()) {
+        salida.push_back(materialDeRegion(contexto, ""));
+        return;
+    }
+    for (const SubMalla& region : mesh->subMallas)
+        salida.push_back(materialDeRegion(contexto, region.nombreMaterial));
 }
 
 const IMaterial* MeshRenderer::materialDeRegion(GameObject* contexto,
@@ -88,7 +99,9 @@ const IMaterial* MeshRenderer::materialDeRegion(GameObject* contexto,
 }
 
 const IMaterial* MeshRenderer::materialPrincipal(GameObject* contexto,
-                                                 const Mesh* mesh) const {
+                                                 const Mesh* mesh,
+                                                 const IMaterial* const* materiales) const {
+    if (materiales) return materiales[0];
     if (!mesh || mesh->subMallas.empty()) return materialDeRegion(contexto, "");
     return materialDeRegion(contexto, mesh->subMallas.front().nombreMaterial);
 }
@@ -101,7 +114,8 @@ bool MeshRenderer::puedeInstanciar(const Mesh* mesh) const {
 bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
                                          const float* modelos, unsigned int cantidad,
                                          const float view[16], const float projection[16],
-                                         float distanciaLejana, int nivelDetalle) {
+                                         float distanciaLejana, int nivelDetalle,
+                                         const IMaterial* const* materiales) {
     if (!puedeInstanciar(mesh) || !modelos || cantidad == 0) return false;
     // La primera matriz decide el frente (todas las copias tienen el mismo
     // signo de determinante: el agrupado las separa).
@@ -109,13 +123,18 @@ bool MeshRenderer::renderMeshInstanciada(GameObject* contexto, const Mesh* mesh,
                       [this, contexto](const std::string& nombreRegion) {
                           return materialDeRegion(contexto, nombreRegion);
                       },
-                      distanciaLejana, modelos, cantidad, nivelDetalle);
+                      distanciaLejana, modelos, cantidad, nivelDetalle, materiales);
 }
 
 std::size_t MeshRenderer::firmaMaterialRegion(GameObject* contexto,
                                               const std::string& nombreRegion) const {
+    return firmaMaterialResuelto(contexto, materialDeRegion(contexto, nombreRegion));
+}
+
+std::size_t MeshRenderer::firmaMaterialResuelto(GameObject* contexto,
+                                                const IMaterial* material) const {
     std::size_t firma = static_cast<std::size_t>(1469598103934665603ull);
-    if (const IMaterial* m = materialDeRegion(contexto, nombreRegion)) {
+    if (const IMaterial* m = material) {
         Rendering::mezclarFirma(firma, 1u);
         Rendering::mezclarFirmaMaterial(firma, *m);
     } else if (Color* color = contexto ? contexto->getComponent<Color>() : nullptr) {
@@ -133,10 +152,13 @@ std::size_t MeshRenderer::firmaMaterialRegion(GameObject* contexto,
     return firma;
 }
 
-std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh) const {
+std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh,
+                                          const IMaterial* const* materiales) const {
     std::size_t firma = static_cast<std::size_t>(1469598103934665603ull);
-    auto region = [&](const std::string& nombre) {
-        if (const IMaterial* m = materialDeRegion(contexto, nombre)) {
+    auto region = [&](std::size_t indice, const std::string& nombre) {
+        const IMaterial* resuelto =
+            materiales ? materiales[indice] : materialDeRegion(contexto, nombre);
+        if (const IMaterial* m = resuelto) {
             Rendering::mezclarFirma(firma, 1u);
             Rendering::mezclarFirmaMaterial(firma, *m);
         } else if (Color* color = contexto ? contexto->getComponent<Color>() : nullptr) {
@@ -147,11 +169,12 @@ std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh
         }
     };
     if (!mesh || mesh->subMallas.empty()) {
-        region("");
+        region(0, "");
     } else {
-        for (const SubMalla& r : mesh->subMallas) {
+        for (std::size_t i = 0; i < mesh->subMallas.size(); ++i) {
+            const SubMalla& r = mesh->subMallas[i];
             if (r.indiceCantidad == 0) continue;
-            region(r.nombreMaterial);
+            region(i, r.nombreMaterial);
         }
     }
     if (contexto) {
@@ -163,13 +186,17 @@ std::size_t MeshRenderer::firmaMateriales(GameObject* contexto, const Mesh* mesh
     return firma;
 }
 
-bool MeshRenderer::esTransparente(GameObject* contexto, const Mesh* mesh) const {
+bool MeshRenderer::esTransparente(GameObject* contexto, const Mesh* mesh,
+                                  const IMaterial* const* materiales) const {
     if (!mesh || mesh->subMallas.empty())
-        return regionEsTransparente(contexto, materialDeRegion(contexto, ""));
-    for (const SubMalla& region : mesh->subMallas) {
+        return regionEsTransparente(contexto,
+                                    materiales ? materiales[0] : materialDeRegion(contexto, ""));
+    for (std::size_t i = 0; i < mesh->subMallas.size(); ++i) {
+        const SubMalla& region = mesh->subMallas[i];
         if (region.indiceCantidad == 0) continue;
-        if (regionEsTransparente(contexto, materialDeRegion(contexto, region.nombreMaterial)))
-            return true;
+        const IMaterial* material =
+            materiales ? materiales[i] : materialDeRegion(contexto, region.nombreMaterial);
+        if (regionEsTransparente(contexto, material)) return true;
     }
     return false;
 }
@@ -190,7 +217,8 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                               const float projection[16],
                               const ProveedorMaterial& proveedor,
                               float distanciaLejana, const float* modelosInstancias,
-                              unsigned int cantidadInstancias, int nivelDetalle) {
+                              unsigned int cantidadInstancias, int nivelDetalle,
+                              const IMaterial* const* materialesRegion) {
     const bool instanciado = modelosInstancias && cantidadInstancias > 0;
     if (!inicializar()) return false;
 
@@ -364,7 +392,7 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
     // material, en el rango de indices que le corresponde. Sin regiones, la
     // malla entera se dibuja de una vez con el material del objeto.
     if (mesh->subMallas.empty()) {
-        const IMaterial* material = proveedor("");
+        const IMaterial* material = materialesRegion ? materialesRegion[0] : proveedor("");
         ShaderProgram* prog = activarProgramaRegion(material);
         aplicarMaterial(contexto, material, prog);
         aplicarTexturas(material, mesh, prog);
@@ -394,7 +422,8 @@ bool MeshRenderer::renderMesh(GameObject* contexto, const Mesh* mesh,
                     ? (*rangos)[i]
                     : Rendering::RangoIndices{subMalla.indiceInicio, subMalla.indiceCantidad};
             if (region.cantidad == 0) continue;
-            const IMaterial* material = proveedor(subMalla.nombreMaterial);
+            const IMaterial* material =
+                materialesRegion ? materialesRegion[i] : proveedor(subMalla.nombreMaterial);
             ShaderProgram* prog = activarProgramaRegion(material);
             aplicarMaterial(contexto, material, prog);
             aplicarTexturas(material, mesh, prog);

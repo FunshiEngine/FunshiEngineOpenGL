@@ -19,6 +19,7 @@
 #ifndef PARTICULA_H
 #define PARTICULA_H
 
+#include <cstdint>
 #include <memory>
 
 #include "Perfil/PerfilParticula.h"
@@ -31,6 +32,9 @@
 // que la creo (un emisor puede desaparecer de la escena sin arrastrar a sus
 // particulas).
 struct Particula {
+    // Indice que no apunta a ninguna entrada de las tablas del sistema.
+    static constexpr std::uint32_t kSinIndice = 0xFFFFFFFFu;
+
     // Posicion en el mundo.
     float posicion[3] = {0.0f, 0.0f, 0.0f};
     // Velocidad en unidades de mundo por segundo.
@@ -53,13 +57,16 @@ struct Particula {
     // Rotacion del quad y su velocidad (radianes por segundo).
     float rotacion = 0.0f;
     float velocidadRotacion = 0.0f;
-    // Perfil de efecto que la creo (nulo si el emisor no tenia perfil). Se
-    // comparte con el emisor: si el emisor desaparece, la particula sigue
-    // viva con su perfil.
-    std::shared_ptr<const PerfilParticula> perfil;
-    // Ruta opcional de la textura de particula que sobreescribe la del perfil.
-    // Vacia = usar la del perfil.
-    std::string texturaOverride;
+    // Perfil de efecto que la creo: indice en la tabla de perfiles del
+    // SistemaParticulas (SistemaParticulas::perfil). kSinIndice si el emisor
+    // no tenia perfil. La tabla guarda el perfil mientras quede alguna
+    // particula suya: si el emisor desaparece, la particula sigue viva con
+    // su perfil.
+    std::uint32_t indicePerfil = kSinIndice;
+    // Ruta opcional de la textura de particula que sobreescribe la del
+    // perfil: id en la tabla de rutas del SistemaParticulas
+    // (SistemaParticulas::texturaOverride). kSinIndice = usar la del perfil.
+    std::uint32_t idTexturaOverride = kSinIndice;
     // Cuadro del atlas con el que nacio (modos Azar y Bucle del perfil).
     int cuadroInicial = 0;
 

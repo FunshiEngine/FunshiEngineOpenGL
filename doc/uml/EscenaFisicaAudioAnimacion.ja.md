@@ -18,12 +18,18 @@ classDiagram
         -ownedGameObjects: vector~unique_ptr~GameObject~~
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
-        -indicePorHandle_: unordered_map~uint64_t, GameObject*~
+        -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
+        -pasadaTransforms_: uint64_t
+        -slotsLibres_: vector~uint32_t~
+        -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
         -indicePorId_: unordered_map~int, GameObject*~
         -indicePorEtiqueta_: unordered_map (タグ → オブジェクト)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +40,10 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #pasadaGlobal_: uint64_t
+        #globalDePasada_: Transform*
+        #consultasPorTipo_: vector~ConsultaPorTipo~
+        #contadorCambiosComponentes_: uint64_t*
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -42,6 +52,12 @@ classDiagram
         -tag_: string
         -state: bool
         -dirty_: bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class SimpleObject
     class ObjetoEscena
@@ -69,6 +85,7 @@ classDiagram
     GameObject <|-- SimpleObject
     SimpleObject <|-- ObjetoEscena
     SceneRegistry *-- GameObject : ownedGameObjects
+    SceneRegistry *-- VistasComponentes
     SceneRegistry *-- ObjetoEscena : ルート
     ObjetoEscena *-- PropiedadesEscena
     Entity *-- Component : componentOwners
@@ -80,17 +97,21 @@ classDiagram
     EditorController --> EventBus : 変更を発行
 ```
 
-- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。
+- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`slotPorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。`cambiarId()` は登録済みオブジェクトの ID を変更し、`indicePorId_`、`idsLibres_`、これまでに見た最大 ID を最新に保ち、別のオブジェクトがすでに使っている ID は拒否します。`indicePorIdCoincideConVista()` は線形ビューが最新で ID の重複がない（`idsRepetidos_`）ことを示します。そのときスクリプトの `objetoPorId` は `getObjectByID` で、ビューを走査した場合と同じオブジェクトを解決します。
+- **密なスロットと同一性**: 登録された各オブジェクトは `slots_` のスロット（オブジェクトと `ObjetoHandle`）を占める。`slotPorHandle_` は handle からスロットへ導き、`slotsLibres_` は削除されたオブジェクトや `takeSubtree()` で取り出されたオブジェクトが残したスロットを保持し、ベクターを拡張する前に再利用する。`ObjetoHandle` は決して繰り返されないため世代として機能する。`resolver()`/`contiene()` はスロットに保存された handle を比較するので、削除されたオブジェクトのアドレスに作られた新しいオブジェクトは、`contains()`（アドレスによる判定）では受け入れられても、削除されたオブジェクトの handle では通らない。`restoreSubtree()` で復元されたオブジェクトは handle を保持し、空きスロットを使う。`slotDe()`、`objetoEnSlot()`、`handleEnSlot()`、`capacidadSlots()` がスロットを公開する。フレームをまたいでオブジェクトを保持するコード（スクリプトの遅延要求、要求カメラ、シーン間で永続するオブジェクト、ツリーのアンカーとクリップボード）は handle も保存し、それで検証する。
+- **コンポーネント型ごとのビュー**: `VistasComponentes` (`SceneRegistry` が所有) は、`vistaComponentes<T>()` で要求された型ごとに、`ParComponente` (オブジェクト, コンポーネント) を線形ビューの順序で、オブジェクト内では挿入順で並べた密なリストをルートなしで保持する。登録された各オブジェクトは `revisionComponentes_` のアドレスを受け取り (`Entity::fijarContadorCambiosComponentes`)、コンポーネントの追加・削除・取り出しのたびにそれを増やす。構造リビジョンと合わせてビューを再構築する時期が決まり、再構築は 1 回の走査ですべてのビューに対して行う。`recorrerConComponente<T>()` はレジストリの線形ビューを受け取ったときはビューで、それ以外はリストで `T` を持つオブジェクトを訪れ、ライト、地形、タイルマップ、スプライト、キャンバス、スクリプト、エミッタ、剛体が使う。メインの描画パスと `GameObject::update` は引き続きすべてのオブジェクトを走査する。
 - **`ObjetoEscena`**: レジストリのルート（`id = 0`、名前 `Scene`）で、`PropiedadesEscena` とともに生成されます。
 - **`GameObject`**: `ObjetoHandle`（`handleRuntime_`、アトミックカウンター `gSiguienteHandleRuntime` から割り当て）、`id`、`inputName[256]`（`kMaxNombre`）、`tag_`、`state`、`dirty_`。
 - **`CatalogoComponentes`**（シングルトン）: 42 の `DescriptorComponente`。`ComponentFactory` は永続化された名前から各コンポーネントを生成します。
 - **`EventBus`**（`GameScene` が所有）: `ObjetoHandle` を伴うイベント、最大発行深度 16（`kMaxProfundidadEmision`）。
 
 ### `Entity`、`GameObject` および `SceneRegistry` の技術ルール
-- **所有権とビュー**: `SceneRegistry::ownedGameObjects` がすべての `GameObject` の唯一の所有者です。`ArbolEnlazado<GameObject*>` と `ListaDE<GameObject*>` はオンデマンドで再構築される非所有ビュー（`viewDirty`）であり、一括読み込み時にまとめられます（`iniciarCargaLote()`/`finalizarCargaLote()`）。
+- **所有権とビュー**: `SceneRegistry::ownedGameObjects` がすべての `GameObject` の唯一の所有者です。`ArbolEnlazado<GameObject*>` と `ListaDE<GameObject*>` はオンデマンドで再構築される非所有ビュー（`viewDirty`）であり、一括読み込み時にまとめられます（`iniciarCargaLote()`/`finalizarCargaLote()`）。線形ビューは、各位置を兄弟の中で検証しない前順走査 `ArbolEnlazado::recorrerDescendientesPreorden` で再構築されます。
 - **グローバル Transform（`Entity::getGlobalTransform()`）**:
   1. エンティティに有効な `SocketHueso` があり親に `AnimadorEsqueletico` がある場合は、`obtenerMatrizHueso()` を照会して `mGlobal = mParent * mHueso * mLocal` を合成します。
-  2. 親が単位変換の場合は O(1) 高速パスを適用します。それ以外はローカルと親の 10 個の float を `cacheGlobal_` と比較（`memcmp`）し、変化があった場合のみ `mParent * mLocal` を再計算・分解します。
+  2. 親が単位変換の場合は O(1) 高速パスを適用してローカルの `Transform` を返します。それ以外は使用したローカルの `Transform` と親のグローバル Transform を、それぞれのリビジョン（`Transform::getRevision()`）とともに `cacheGlobal_` と比較し、いずれかが変化した場合のみ `mParent * mLocal` を再計算・分解します。`Transform` はセッターかバイナリの読み込みでのみ書き込まれ、値が変わるとそれらが新しいリビジョンを取ります。ゲッターは `const float*` を返します。
+  3. `SceneRegistry::actualizarTransformsGlobales()`（`GameScene::update` ではパーティクルの放出前、`GameScene::gameScene` ではライトの収集前）は、線形ビュー上で前順にグローバル Transform を計算し（各オブジェクトは計算済みの親のグローバルから）、固定します。`Transform` のリビジョンも階層（親、原点 Transform、コンポーネント）も変わらない間、`getGlobalTransform()` は親をたどらずに固定された結果を返します。`SocketHueso` を持つオブジェクトとその子孫は固定されません。
+- **型による問い合わせ（`Entity::getComponent<T>`）**: 挿入順で最初の、`T` であるか `T` から派生したコンポーネントを返します（`getComponent<Collider>()` は任意のコライダーを見つけます）。結果は見つからなかった場合も `consultasPorTipo_` に保持され、コンポーネントの追加、削除、取り出しのたびと `clearComponents` で破棄されます。
 - **コンポーネントの一意性（`Entity::addComponent`）**:
   - 1 エンティティあたり `Collider` 派生は 1 つのみ（`esCollider == true`）。
   - 複数インスタンスの追加が許可されるのは `permiteMultiples == true` のものに限られます: `Script`、`EfectoPantalla`、`InterfaceComponent`、`InterfazGrafica`。
@@ -118,7 +139,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>src&lt;Proyecto&gt;/ からの相対パス (メッシュ, 4 テクスチャ, scripts[],<br/>スカイボックス 6 面, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["BBDDObjetos.txt を std::ios::binary で開く (厳密な先読み)<br/>GuardCargaLote + ObjectN&lt;int&gt;.db を検証"]
-    L1 --> L2["loadEntity(): FOB2 v2 形式か v1 形式かを判別<br/>ComponentFactory::create(nombreSimpleTipo) + 未知項目は payloadLen でスキップ<br/>登録完了後に全コンポーネントで onLoaded(owner) を呼び出し"]
+    L1 --> L2["loadEntity(): FOB2 v2 形式か v1 形式かを判別<br/>ComponentFactory::create(nombreSimpleTipo) + 未知項目は payloadLen でスキップ<br/>v2: 各コンポーネントの読み込みを payloadLen に制限 (AdaptadorFlujo::LimitePayload)<br/>登録完了後に全コンポーネントで onLoaded(owner) を呼び出し"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (.db より優先)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + キャッシュ消去"]
 ```
@@ -144,8 +165,8 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (スクリプトより前に実行: 同フレームのクリックが同フレーム内でスクリプトに届く)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. リセットまたは start の状態遷移エッジ?"}
-    R_RST["リセット (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (Undo 切り詰め)<br/>-> inputScripts.avanzarFrame() して return"]
-    R_IN["Play 開始 (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm または tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
+    R_RST["リセット (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (Undo 切り詰め)<br/>-> inputScripts.avanzarFrame() して return"]
+    R_IN["Play 開始 (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (メモリ内)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Play 終了 (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (Undo 切り詰め)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (変更があれば環境光 + 重力を反映)"]
     U8["8. start && !gizmoInUse && !simulacionPausada の場合:<br/>phisics->stepSimulation(dtJuego) + detectorColisionesSinCuerpo_->detectar()<br/>onCollision* および EventosScript::emitirColision() をディスパッチ"]
@@ -185,7 +206,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>静的/キネマティック同士のペアは除外
     Note over PE: 3. マニフォールドを抽出 (dist <= 0.01f)、enSuelo (|normal.y|>0.5) を判定、<br/>   正規化ペア (min, max) へ整列して最大インパルスを採用、<br/>   contactosAnteriores_ との差分で Inicio / Persistencia / Fin を生成
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: X 軸 sweep-and-prune + レイヤーマスク + btCollisionWorld::contactPairTest<br/>(少なくとも片方の Collider に RigidBody がないペア向け、esSensor=true)
     GS->>EVT: 両所有者の notificarContacto() + EventosScript::emitirColision()
@@ -232,7 +253,7 @@ flowchart LR
 配置場所: `src/Particulas/{ParametrosEmisor,Particula}.h`、`src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`、`src/Particulas/Perfil/`。
 
 - `SistemaParticulas`: `std::mt19937` と有界 FIFO キュー（`kPresupuestoPorDefecto = 4000`、満杯時は最古を破棄）による純粋 CPU の決定論的シミュレーションです。
-- 各ステップ `actualizar(dt)` で抵抗 `v /= (1 + rozamiento * dt)`、重力 `v += g * dt`、位置および回転を積分し、`shared_ptr<const PerfilParticula>` のサイズ・カラーカーブを評価します（`Vida`/`Azar`/`Bucle` アトラスおよびアルファ／加算ブレンド対応）。
+- 各ステップ `actualizar(dt)` で抵抗 `v /= (1 + rozamiento * dt)`、重力 `v += g * dt`、位置および回転を積分し、各パーティクルのプロファイル（`SistemaParticulas` のプロファイルテーブルがそのパーティクルが残る間保持し、パーティクルは `indicePerfil` と専用テクスチャの id を持つ）のサイズ・カラーカーブを評価します（`Vida`/`Azar`/`Bucle` アトラスおよびアルファ／加算ブレンド対応）。
 
 ---
 

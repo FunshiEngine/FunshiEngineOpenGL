@@ -24,6 +24,7 @@
 #include <deque>
 #include <memory>
 #include <random>
+#include <string>
 #include <vector>
 
 #include "ParametrosEmisor.h"
@@ -50,8 +51,9 @@ public:
     //
     // 'perfil' es opcional: es el efecto del que sale la particula y el que
     // manda sobre su tamano y su color a lo largo de la vida.
-    // 'texturaOverride', si no esta vacia, se guarda en cada particula y el
-    // renderer la usa en vez de la textura del perfil.
+    // 'texturaOverride', si no esta vacia, la usa el renderer en vez de la
+    // textura del perfil. El perfil y la ruta se guardan una vez en las
+    // tablas del sistema y la particula guarda su indice.
     void emitir(const ParametrosEmisor& parametros, const float origen[3],
                 const std::shared_ptr<const PerfilParticula>& perfil = nullptr,
                 const std::string& texturaOverride = std::string());
@@ -65,6 +67,20 @@ public:
 
     const std::deque<Particula>& particulas() const noexcept { return particulas_; }
     std::size_t cantidad() const noexcept { return particulas_.size(); }
+
+    // Perfil de una particula (Particula::indicePerfil); nullptr sin perfil.
+    const PerfilParticula* perfil(std::uint32_t indice) const noexcept {
+        return indice < perfiles_.size() ? perfiles_[indice].perfil.get() : nullptr;
+    }
+    // Ruta de textura propia de una particula (Particula::idTexturaOverride);
+    // vacia si no tiene.
+    const std::string& texturaOverride(std::uint32_t id) const noexcept {
+        static const std::string kVacia;
+        return id < rutas_.size() ? rutas_[id].ruta : kVacia;
+    }
+    // Perfiles y rutas distintos que tienen particulas vivas.
+    std::size_t perfilesEnUso() const noexcept { return perfiles_.size() - perfilesLibres_.size(); }
+    std::size_t rutasEnUso() const noexcept { return rutas_.size() - rutasLibres_.size(); }
     std::size_t presupuesto() const noexcept { return presupuesto_; }
 
     // Cambia el presupuesto. Si baja por debajo de las particulas vivas, se
@@ -85,9 +101,34 @@ private:
     void direccionAleatoria(const float direccion[3], float dispersion,
                              float salida[3]);
 
+    // Tablas de perfiles y de rutas de textura propias: una entrada por
+    // perfil o ruta distintos con particulas vivas, con la cantidad de
+    // particulas que la usan. Al quedar sin usos la entrada suelta el perfil
+    // y queda libre para otro.
+    struct EntradaPerfil {
+        std::shared_ptr<const PerfilParticula> perfil;
+        std::size_t usos = 0;
+    };
+    struct EntradaRuta {
+        std::string ruta;
+        std::size_t usos = 0;
+    };
+    std::uint32_t registrarPerfil(const std::shared_ptr<const PerfilParticula>& perfil);
+    std::uint32_t registrarRuta(const std::string& ruta);
+    // Descuenta el uso del perfil y de la ruta de una particula que se va.
+    void soltar(const Particula& particula) noexcept;
+
     std::deque<Particula> particulas_;
     std::size_t presupuesto_;
     std::mt19937 generador_;
+    std::vector<EntradaPerfil> perfiles_;
+    std::vector<std::uint32_t> perfilesLibres_;
+    std::vector<EntradaRuta> rutas_;
+    std::vector<std::uint32_t> rutasLibres_;
+    // Ultimas entradas registradas: un emisor suelta muchas particulas
+    // seguidas con el mismo perfil y la misma ruta.
+    std::uint32_t ultimoPerfil_ = Particula::kSinIndice;
+    std::uint32_t ultimaRuta_ = Particula::kSinIndice;
 };
 
 #endif

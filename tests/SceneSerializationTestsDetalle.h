@@ -45,6 +45,7 @@
 #include <array>
 #include <cmath>
 #include <filesystem>
+#include <mutex>
 #include <set>
 #include <fstream>
 #include <iostream>
@@ -62,6 +63,7 @@
 #include <glm/gtc/type_ptr.hpp>
 #include "TempPruebas.h"
 #include "../FunshiEngineGL/src/Audio/AudioEngine.h"
+#include "../FunshiEngineGL/src/Audio/NullAudioBackend.h"
 #include "../FunshiEngineGL/src/Assets/AssetException.h"
 #include "../FunshiEngineGL/src/Assets/Mallas/AssetManager.h"
 #include "../FunshiEngineGL/src/Assets/Mallas/Mesh.h"
@@ -237,6 +239,8 @@ void propiedadesFisicasDesdeScripts();
 void rigidBodySerializaPropiedadesNuevas();
 void sensorDetectaSinRespuestaYPlano2D();
 void gestionDeObjetosDesdeScripts();
+void nombresDeObjetosDesdeScripts();
+void posicionDeFuenteEspacial();
 void siembraPorDimension();
 void proyeccionDeCamara();
 void spriteRendererSerializaRoundTrip();
@@ -270,5 +274,24 @@ void colaboradoresGameSceneHeadless();
 void nivelesDetalleAutomaticos();
 void clusteresDeMallasGrandes();
 void uvLightmapConXatlas();
+void reparentarActualizaElOrdenPorEtiqueta();
+void cambiarIdMantieneElIndicePorId();
+void transformsDerivadosYActivoEnJerarquia();
+void dibujoDepuracionMallaCollider();
+void cargaFob2ConComponentesDesconocidos();
+void validacionDelIndiceDeSnapshot();
+void editorPorCuadroSinDibujar();
+void busquedaPorIdIgualQueLaVista();
+void getComponentPorBaseYOrdenDeInsercion();
+void vistaPlanaConMuchosHermanos();
+void identidadDeObjetosEnLaEscena();
+void listasLargasDelEditor();
+void snapshotDePlayConBytesFijos();
+void binarioDeObjetoEnFlujoIgualQueEnArchivo();
+void snapshotDePlayEnMemoriaIgualQueEnDisco();
+void validacionDelSnapshotEnMemoria();
+void undoSobreviveSnapshotEnMemoria();
+void recorridosPorTipoEnPreorden();
+void transformGlobalEscritoPorSetters();
 
 #endif

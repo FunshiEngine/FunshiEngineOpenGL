@@ -18,7 +18,7 @@ Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions a
 | `bool valida() const` | Returns `true` if the grid has positive dimensions and loaded cells. |
 | `bool hornear(PhysicsEngine & fisica,float minX,float minZ,float maxX,float maxZ,float tamCelda=0.65f,float radioAgente=0.40f,float alturaReferencia=0.0f)` | Builds the grid over the given rectangle (cell size limited to [0,25, 4] and up to 256x256 cells): for each cell it casts a vertical ray to find the ground height and horizontal rays in a cross at two heights, separated by `radioAgente`, to mark it as blocked or door, ignoring dynamic agents. Returns `false` if the bounds are not finite or do not form a valid rectangle. |
 | `void configurarManual(float minX,float minZ,float tamCelda,int ancho,int alto,const std::vector<std::uint8_t> & estados,float altura=0.0f)` | Builds the grid with the given cell states, all at the same height, and computes the edge costs. Leaves the grid empty if the dimensions or the cell size are not valid or states are missing. |
-| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Computes a path between two world points with eight-direction A*, without cutting corners or climbing height differences greater than 1.15 m per cell; if it does not reach the goal it uses the cell closest to it. Smooths the route by line of sight and writes up to `maxPuntos` points into `outPuntos` excluding the starting one; returns the number written, 0 if there is no path. |
+| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Computes a path between two world points with eight-direction A*, without cutting corners or climbing height differences greater than 1.15 m per cell; if it does not reach the goal it uses the cell closest to it. Smooths the route by line of sight and writes up to `maxPuntos` points into `outPuntos` excluding the starting one; returns the number written, 0 if there is no path. It reuses the instance's working vectors between queries. |
 | `int ancho() const` | Returns the number of cells in X. |
 | `int alto() const` | Returns the number of cells in Z. |
 | `float tamCelda() const` | Returns the cell size in world units. |
@@ -36,15 +36,15 @@ Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions a
 
 State of a grid cell: `Bloqueada`, `Libre` or `Puerta` (walkable with extra cost).
 
-## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
+### `struct NavGrid2D::NodoAbierto`
 
-### `struct NavGrid2D::buscarCamino::NodoPQ`
-
-Node of the A* priority queue in `buscarCamino`: total estimated cost `f` and cell index.
+Node of the A* open list in `buscarCamino`: total estimated cost `f` and cell index. The list is a vector of the instance kept as a heap with `std::greater`.
 
 | Function | Description |
 |---|---|
-| `bool operator >(const NodoPQ & o) const` | Compares two nodes by their cost `f`; used so that the priority queue delivers the one with the lowest cost first. |
+| `bool operator >(const NodoAbierto & o) const` | Compares two nodes by their cost `f`; used so that the heap delivers the one with the lowest cost first. |
+
+## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
 
 ### Free and internal functions
 

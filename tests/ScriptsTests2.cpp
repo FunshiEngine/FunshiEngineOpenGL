@@ -429,6 +429,41 @@ CHECK(RutaCabecerasScript::resolver(relativaSoloJuntoAlExe, "",
         CHECK(h3 == h1,
               "huellaVersionFuente no depende del mtime cuando el contenido vuelve a ser igual");
 
+        // Memo por sesion de carga: sin sesion la huella se recalcula siempre;
+        // dentro de una sesion se calcula una vez por fuente; al cerrar la
+        // ultima sesion se olvida y la carga siguiente ve las ediciones.
+        CHECK(CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string()) == h1,
+              "sin sesion huellaVersionFuenteMemo da la misma huella");
+        escribir(hB, "#pragma once\n#include \"../a.h\"\nconstexpr int kVal = 7;\n");
+        const std::string h7 = CacheArtefactosCpp::huellaVersionFuente(cpp.string());
+        CHECK(h7 != h1 && CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string()) == h7,
+              "sin sesion huellaVersionFuenteMemo ve la edicion al instante");
+        {
+            CacheArtefactosCpp::SesionHuellas carga;
+            const std::string enCarga = CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string());
+            CHECK(enCarga == h7, "la primera huella de una sesion se calcula del disco");
+            escribir(hB, "#pragma once\n#include \"../a.h\"\nconstexpr int kVal = 8;\n");
+            CHECK(CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string()) == h7,
+                  "dentro de la sesion la huella del mismo fuente se reutiliza");
+            CHECK(CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string(), {base.string()}) !=
+                      h7,
+                  "la clave del memo incluye los directorios de include");
+            {
+                CacheArtefactosCpp::SesionHuellas anidada;
+                CHECK(CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string()) == h7,
+                      "una sesion anidada comparte el memo");
+            }
+            CHECK(CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string()) == h7,
+                  "cerrar una sesion anidada no vacia el memo");
+        }
+        const std::string h8 = CacheArtefactosCpp::huellaVersionFuente(cpp.string());
+        CHECK(h8 != h7, "la edicion durante la sesion cambia la huella del disco");
+        {
+            CacheArtefactosCpp::SesionHuellas siguiente;
+            CHECK(CacheArtefactosCpp::huellaVersionFuenteMemo(cpp.string()) == h8,
+                  "la carga siguiente ve el header editado entre cargas");
+        }
+
         fs::remove_all(base, ec);
     }
 }

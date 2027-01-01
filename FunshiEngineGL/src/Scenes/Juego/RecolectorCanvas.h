@@ -27,6 +27,7 @@
 #include "../../UI/SistemaUI.h"
 
 class GameObject;
+class SceneRegistry;
 
 // Pasa los Canvas de la escena a widgets que el UIRenderer sabe dibujar.
 //
@@ -43,8 +44,11 @@ namespace RecolectorCanvas {
 
 // Objetos con Canvas activos en la jerarquia y que no estan dentro de otro
 // Canvas (uno anidado se dibuja como parte del de fuera). Ordenados por el
-// orden del Canvas; con el mismo orden se conserva el de la escena.
-std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos);
+// orden del Canvas; con el mismo orden se conserva el de la escena. Si
+// `registro` es el dueno de `objetos` (su vista plana) recorre su vista de
+// Canvas en lugar de la lista entera, con el mismo resultado.
+std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos,
+                                    SceneRegistry* registro = nullptr);
 
 // Widgets de los elementos del Canvas de `canvas` para una pantalla de
 // `ancho` x `alto` pixeles. Reemplaza los widgets de `salida`. El id de cada

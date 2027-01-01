@@ -78,8 +78,8 @@ protected:
     PanelEscenas* panelEscenas_ = nullptr;
     std::map<std::string, bool> ventanas_;
     // Paneles que aportan los mods cargados: clave de la ventana y etiqueta
-    // visible en el menu. La lista cambia con los mods que se cargan, asi que
-    // se refresca cada frame.
+    // visible en el menu. La lista cambia con los mods que se cargan; el
+    // gestor la compara cada frame y la reemplaza solo cuando cambio.
     std::vector<std::pair<std::string, std::string>> panelesMods_;
     std::unique_ptr<ExportDialog> exportDialog_;
     bool mostrarExportDialog_ = false;
@@ -146,8 +146,14 @@ public:
     // nombre ("Demo · 3D").
     void setDimensionProyecto(bool dosD) noexcept;
     void setVentanas(const std::map<std::string, bool>& estados);
+    // Cambia el estado de una ventana que el menu ya conoce, sin rearmar el
+    // mapa. Devuelve false si la ventana no esta en el mapa.
+    bool actualizarVentana(const std::string& nombre, bool abierta);
     void setPanelesMods(
         const std::vector<std::pair<std::string, std::string>>& paneles);
+    const std::vector<std::pair<std::string, std::string>>& panelesMods() const noexcept {
+        return panelesMods_;
+    }
     void setProyectoActual(const std::string& proyecto);
     void setEspacioActivo(EspacioTrabajoEditor espacio) noexcept {
         espacioActivo_ = espacio;

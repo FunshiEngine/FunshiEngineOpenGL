@@ -478,6 +478,7 @@ void EditorAnimaciones::asignarAObjetoVinculado() {
 
 void EditorAnimaciones::refrescarArchivosProyecto() {
     archivosGrafo_.clear();
+    formasGrafo_.clear();
     archivosTextura_.clear();
     archivosClip_.clear();
     archivosEscaneados_ = true;
@@ -508,6 +509,7 @@ void EditorAnimaciones::refrescarArchivosProyecto() {
         }
     }
     std::sort(archivosGrafo_.begin(), archivosGrafo_.end());
+    RutasAbiertas::calcularFormas(archivosGrafo_, formasGrafo_);
     std::sort(archivosTextura_.begin(), archivosTextura_.end());
     std::sort(archivosClip_.begin(), archivosClip_.end());
 }
@@ -520,6 +522,9 @@ void EditorAnimaciones::actualizarPreview(float dt) {
         previewMaquina_.reiniciarConGrafo(&grafo_);
     }
 
+    // El editor modifica grafo_ en el lugar: la vista previa vuelve a resolver
+    // parametros y transiciones en cada cuadro.
+    previewMaquina_.invalidarIndices();
     if (previewMaquina_.evaluarTransiciones(previewClipFin_)) {
         previewFrame_ = 0;
         previewAcumulador_ = 0.0f;
@@ -815,11 +820,11 @@ void EditorAnimaciones::dibujarPanelIzquierdo(float /*ancho*/) {
                 const std::string nombre = fs::path(ruta).filename().string();
                 if (!Busqueda::coincide(nombre, filtroGrafos_)) continue;
                 ++visibles;
-                std::error_code ecEq;
-                const bool sel = !rutaAbierta_.empty() &&
-                                 (ruta == rutaAbierta_ ||
-                                  fs::weakly_canonical(ruta, ecEq) ==
-                                      fs::weakly_canonical(rutaAbierta_, ecEq));
+                const bool sel =
+                    static_cast<std::size_t>(i) < formasGrafo_.size()
+                        ? RutasAbiertas::coinciden(ruta, formasGrafo_[static_cast<std::size_t>(i)],
+                                                   rutaAbierta_, formaAbierta_)
+                        : RutasAbiertas::coinciden(ruta, rutaAbierta_);
                 ImGui::PushID(i);
                 const ImVec2 ini = ImGui::GetCursorScreenPos();
                 const float anchoFila = ImGui::GetContentRegionAvail().x;

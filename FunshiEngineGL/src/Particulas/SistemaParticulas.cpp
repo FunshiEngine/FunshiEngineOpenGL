@@ -51,7 +51,86 @@ SistemaParticulas::SistemaParticulas(std::size_t presupuesto)
 
 void SistemaParticulas::fijarPresupuesto(std::size_t nuevo) {
     presupuesto_ = nuevo;
-    while (particulas_.size() > presupuesto_) particulas_.pop_front();
+    while (particulas_.size() > presupuesto_) {
+        soltar(particulas_.front());
+        particulas_.pop_front();
+    }
+}
+
+std::uint32_t SistemaParticulas::registrarPerfil(
+    const std::shared_ptr<const PerfilParticula>& perfil) {
+    if (!perfil) return Particula::kSinIndice;
+    std::uint32_t indice = Particula::kSinIndice;
+    if (ultimoPerfil_ < perfiles_.size() && perfiles_[ultimoPerfil_].usos > 0 &&
+        perfiles_[ultimoPerfil_].perfil == perfil) {
+        indice = ultimoPerfil_;
+    } else {
+        for (std::uint32_t i = 0; i < perfiles_.size(); ++i) {
+            if (perfiles_[i].usos > 0 && perfiles_[i].perfil == perfil) {
+                indice = i;
+                break;
+            }
+        }
+    }
+    if (indice == Particula::kSinIndice) {
+        if (!perfilesLibres_.empty()) {
+            indice = perfilesLibres_.back();
+            perfilesLibres_.pop_back();
+        } else {
+            indice = static_cast<std::uint32_t>(perfiles_.size());
+            perfiles_.emplace_back();
+        }
+        perfiles_[indice].perfil = perfil;
+    }
+    ++perfiles_[indice].usos;
+    ultimoPerfil_ = indice;
+    return indice;
+}
+
+std::uint32_t SistemaParticulas::registrarRuta(const std::string& ruta) {
+    if (ruta.empty()) return Particula::kSinIndice;
+    std::uint32_t id = Particula::kSinIndice;
+    if (ultimaRuta_ < rutas_.size() && rutas_[ultimaRuta_].usos > 0 &&
+        rutas_[ultimaRuta_].ruta == ruta) {
+        id = ultimaRuta_;
+    } else {
+        for (std::uint32_t i = 0; i < rutas_.size(); ++i) {
+            if (rutas_[i].usos > 0 && rutas_[i].ruta == ruta) {
+                id = i;
+                break;
+            }
+        }
+    }
+    if (id == Particula::kSinIndice) {
+        if (!rutasLibres_.empty()) {
+            id = rutasLibres_.back();
+            rutasLibres_.pop_back();
+        } else {
+            id = static_cast<std::uint32_t>(rutas_.size());
+            rutas_.emplace_back();
+        }
+        rutas_[id].ruta = ruta;
+    }
+    ++rutas_[id].usos;
+    ultimaRuta_ = id;
+    return id;
+}
+
+void SistemaParticulas::soltar(const Particula& particula) noexcept {
+    if (particula.indicePerfil < perfiles_.size()) {
+        EntradaPerfil& entrada = perfiles_[particula.indicePerfil];
+        if (entrada.usos > 0 && --entrada.usos == 0) {
+            entrada.perfil.reset();
+            perfilesLibres_.push_back(particula.indicePerfil);
+        }
+    }
+    if (particula.idTexturaOverride < rutas_.size()) {
+        EntradaRuta& entrada = rutas_[particula.idTexturaOverride];
+        if (entrada.usos > 0 && --entrada.usos == 0) {
+            entrada.ruta.clear();
+            rutasLibres_.push_back(particula.idTexturaOverride);
+        }
+    }
 }
 
 float SistemaParticulas::uniforme(float minimo, float maximo) {
@@ -111,7 +190,10 @@ void SistemaParticulas::emitir(const ParametrosEmisor& parametros,
                                const std::shared_ptr<const PerfilParticula>& perfil,
                                const std::string& texturaOverride) {
     if (presupuesto_ == 0) return;
-    if (particulas_.size() >= presupuesto_) particulas_.pop_front();
+    if (particulas_.size() >= presupuesto_) {
+        soltar(particulas_.front());
+        particulas_.pop_front();
+    }
 
     Particula nueva;
     for (int i = 0; i < 3; ++i) {
@@ -126,8 +208,8 @@ void SistemaParticulas::emitir(const ParametrosEmisor& parametros,
     nueva.tamanoBase = uniforme(parametros.tamanoMinimo, parametros.tamanoMaximo);
     nueva.tamano = nueva.tamanoBase;
     nueva.rozamiento = parametros.rozamiento;
-    nueva.perfil = perfil;
-    nueva.texturaOverride = texturaOverride;
+    nueva.indicePerfil = registrarPerfil(perfil);
+    nueva.idTexturaOverride = registrarRuta(texturaOverride);
     nueva.rotacion = parametros.rotacionInicial;
     nueva.velocidadRotacion = parametros.velocidadRotacion;
 
@@ -165,7 +247,11 @@ void SistemaParticulas::actualizar(float deltaTime) {
     if (deltaTime <= 0.0f) return;
     for (Particula& particula : particulas_) {
         particula.vida -= deltaTime;
-        if (particula.vida <= 0.0f) continue;
+        if (particula.vida <= 0.0f) {
+            // Se retira abajo: suelta su perfil y su ruta.
+            soltar(particula);
+            continue;
+        }
         // Rozamiento: la velocidad se divide por (1 + rozamiento * dt), que
         // aproxima una perdida proporcional sin depender del paso.
         const float factor = 1.0f / (1.0f + particula.rozamiento * deltaTime);
@@ -177,11 +263,11 @@ void SistemaParticulas::actualizar(float deltaTime) {
         particula.rotacion += particula.velocidadRotacion * deltaTime;
         // Las curvas del perfil mandan sobre el tamano y el color mientras la
         // particula vive: asi un efecto crece y se apaga solo.
-        if (particula.perfil) {
+        if (const PerfilParticula* perfilParticula = perfil(particula.indicePerfil)) {
             const float fraccion = particula.fraccionVida();
             particula.tamano =
-                particula.tamanoBase * particula.perfil->multiplicadorTamano(fraccion);
-            particula.perfil->colorEn(fraccion, particula.color);
+                particula.tamanoBase * perfilParticula->multiplicadorTamano(fraccion);
+            perfilParticula->colorEn(fraccion, particula.color);
         }
     }
     particulas_.erase(
@@ -192,4 +278,10 @@ void SistemaParticulas::actualizar(float deltaTime) {
 
 void SistemaParticulas::limpiar() noexcept {
     particulas_.clear();
+    perfiles_.clear();
+    perfilesLibres_.clear();
+    rutas_.clear();
+    rutasLibres_.clear();
+    ultimoPerfil_ = Particula::kSinIndice;
+    ultimaRuta_ = Particula::kSinIndice;
 }
