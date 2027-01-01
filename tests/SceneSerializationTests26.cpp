@@ -22,10 +22,14 @@
 // siguiente, al bit y en la misma direccion. Cubre la escritura desde la API
 // de scripts en el mismo cuadro, la lectura del binario (del propio Transform
 // y del Transform del dueno que escribe un collider) y el SocketHueso, que se
-// recalcula en cada consulta aunque ningun Transform cambie.
+// recalcula en cada consulta aunque ningun Transform cambie. La pasada en
+// preorden de SceneRegistry da los mismos globales que la consulta objeto por
+// objeto, y lo que cambia despues de la pasada (setters, scripts, lectura del
+// binario, reparentados, componentes, poses) se ve en la consulta siguiente.
 #include "SceneSerializationTestsDetalle.h"
 
 #include <cstring>
+#include <random>
 
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.h"
 #include "../FunshiEngineGL/src/Objetos/Componentes/Efectos/SocketHueso.h"
@@ -279,6 +283,290 @@ void socketHuesoSeRecalculaSiempre() {
     arma.setParentEntity(nullptr);
 }
 
+bool esIdentidad(const Transform& t) {
+    const float* p = t.getTranslatef();
+    const float* r = t.getRotatef();
+    const float* e = t.getScalef();
+    return std::fabs(p[0]) < 1e-6f && std::fabs(p[1]) < 1e-6f && std::fabs(p[2]) < 1e-6f &&
+           std::fabs(r[0]) < 1e-6f && std::fabs(e[0] - 1.0f) < 1e-6f &&
+           std::fabs(e[1] - 1.0f) < 1e-6f && std::fabs(e[2] - 1.0f) < 1e-6f;
+}
+
+// Global de referencia calculado desde cero subiendo por los padres: sin
+// padre, o con un padre cuyo global es la identidad, el local; si no, el
+// global del padre compuesto con el local.
+Transform globalDeReferencia(GameObject* o) {
+    const Transform& local = *o->getComponent<Transform>();
+    Entity* padre = o->getParentEntity();
+    if (!padre) return local;
+    const Transform globalPadre = globalDeReferencia(static_cast<GameObject*>(padre));
+    if (esIdentidad(globalPadre)) return local;
+    return componer(globalPadre, local);
+}
+
+std::vector<GameObject*> objetosDe(SceneRegistry& reg) {
+    std::vector<GameObject*> salida;
+    ListaDE<GameObject*>* lista = reg.getGameObjects();
+    if (!lista || lista->isEmpty()) return salida;
+    Position<GameObject*>* pos = lista->first();
+    while (pos) {
+        salida.push_back(pos->getElement());
+        pos = (pos != lista->last()) ? lista->next(pos) : nullptr;
+    }
+    return salida;
+}
+
+// Cada objeto de la escena devuelve el global de referencia, y la direccion
+// es su Transform local o su cache segun el padre. Primero se leen todos los
+// globales y despues se calculan las referencias: calcularlas escribe
+// Transforms nuevos, y eso ya dejaria sin efecto una pasada vigente.
+bool escenaCoincide(SceneRegistry& reg) {
+    reg.refreshGameObjectView();
+    const std::vector<GameObject*> objetos = objetosDe(reg);
+    std::vector<Transform*> direcciones;
+    std::vector<Transform> leidos;
+    for (GameObject* o : objetos) {
+        Transform* global = o->getGlobalTransform();
+        if (!global) return false;
+        direcciones.push_back(global);
+        leidos.push_back(*global);
+    }
+    for (std::size_t i = 0; i < objetos.size(); ++i) {
+        GameObject* o = objetos[i];
+        if (!mismosValores(leidos[i], globalDeReferencia(o))) return false;
+        Entity* padre = o->getParentEntity();
+        const bool esperaLocal =
+            !padre || esIdentidad(globalDeReferencia(static_cast<GameObject*>(padre)));
+        if ((direcciones[i] == o->getComponent<Transform>()) != esperaLocal) return false;
+    }
+    return true;
+}
+
+void pasadaEnPreordenIgualQueLaConsulta() {
+    SceneRegistry reg;
+    GameObject* raiz = reg.getRoot();
+    GameObject* a = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "A"), raiz);
+    GameObject* b = reg.createObject(GameObjectFactory::createSimpleObject(a, "B"), a);
+    GameObject* c = reg.createObject(GameObjectFactory::createSimpleObject(b, "C"), b);
+    GameObject* d = reg.createObject(GameObjectFactory::createSimpleObject(a, "D"), a);
+    GameObject* e = reg.createObject(GameObjectFactory::createSimpleObject(raiz, "E"), raiz);
+    a->getComponent<Transform>()->setTranslatef(1.0f, 2.0f, 3.0f);
+    a->getComponent<Transform>()->setRotatef(25.0f, 0.0f, 1.0f, 0.0f);
+    b->getComponent<Transform>()->setTranslatef(0.0f, 1.0f, 0.0f);
+    b->getComponent<Transform>()->setScalef(2.0f, 1.0f, 1.0f);
+    c->getComponent<Transform>()->setTranslatef(0.5f, 0.0f, -2.0f);
+    d->getComponent<Transform>()->setRotatef(90.0f, 1.0f, 0.0f, 0.0f);
+    e->getComponent<Transform>()->setTranslatef(-4.0f, 0.0f, 0.0f);
+
+    // Consulta objeto por objeto antes de cualquier pasada.
+    std::vector<Transform*> direcciones;
+    std::vector<Transform> valores;
+    for (GameObject* o : {a, b, c, d, e}) {
+        direcciones.push_back(o->getGlobalTransform());
+        valores.push_back(*o->getGlobalTransform());
+    }
+    reg.actualizarTransformsGlobales();
+    bool iguales = true;
+    int i = 0;
+    for (GameObject* o : {a, b, c, d, e}) {
+        iguales = iguales && o->getGlobalTransform() == direcciones[i] &&
+                  mismosValores(*o->getGlobalTransform(), valores[i]);
+        ++i;
+    }
+    CHECK(iguales, "la pasada en preorden da las mismas direcciones y valores que la consulta");
+    CHECK(escenaCoincide(reg), "tras la pasada la escena coincide con la referencia");
+    reg.actualizarTransformsGlobales();
+    CHECK(c->getGlobalTransform() == direcciones[2] &&
+              mismosValores(*c->getGlobalTransform(), valores[2]),
+          "una segunda pasada sin cambios deja los mismos globales");
+
+    // Setter despues de la pasada: la consulta siguiente lo ve sin otra pasada.
+    reg.actualizarTransformsGlobales();
+    a->getComponent<Transform>()->setTranslatef(7.0f, 2.0f, 3.0f);
+    CHECK(!mismosValores(*c->getGlobalTransform(), valores[2]) && escenaCoincide(reg),
+          "un setter despues de la pasada se ve en el nieto sin otra pasada");
+    reg.actualizarTransformsGlobales();
+    CHECK(escenaCoincide(reg) && c->getGlobalTransform() == direcciones[2],
+          "la pasada siguiente recalcula lo que cambio en la misma direccion");
+
+    // Script en el mismo cuadro despues de la pasada.
+    const auto* api = MotorScript::tablaApi();
+    if (api && api->fijarPosicion && api->posicionGlobalX) {
+        reg.actualizarTransformsGlobales();
+        const float antes = api->posicionGlobalX(e);
+        api->fijarPosicion(e, antes + 3.0f, 0.0f, 0.0f);
+        CHECK(std::fabs(api->posicionGlobalX(e) - (antes + 3.0f)) < 1e-5f,
+              "un script que escribe despues de la pasada lee el valor nuevo");
+    }
+
+    // Lectura del binario despues de la pasada.
+    reg.actualizarTransformsGlobales();
+    Transform fuente;
+    fuente.setTranslatef(0.0f, -3.0f, 1.0f);
+    fuente.setScalef(0.5f, 0.5f, 0.5f);
+    std::stringstream flujo;
+    fuente.saveComponent(&flujo);
+    reg.actualizarTransformsGlobales();
+    b->getComponent<Transform>()->loadComponent(&flujo);
+    CHECK(escenaCoincide(reg), "leer un Transform del binario despues de la pasada se ve");
+
+    // Reparentado despues de la pasada, sin conservar la pose.
+    reg.actualizarTransformsGlobales();
+    CHECK(reg.reparent(c, e, false) && escenaCoincide(reg),
+          "un reparentado despues de la pasada se ve sin otra pasada");
+    reg.actualizarTransformsGlobales();
+    CHECK(reg.reparent(c, d, true) && escenaCoincide(reg),
+          "un reparentado que conserva la pose despues de la pasada se ve");
+
+    // Un hijo nuevo despues de la pasada.
+    reg.actualizarTransformsGlobales();
+    GameObject* f = reg.createObject(GameObjectFactory::createSimpleObject(c, "F"), c);
+    f->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 5.0f);
+    CHECK(escenaCoincide(reg), "un objeto creado despues de la pasada compone con su padre");
+    reg.actualizarTransformsGlobales();
+    CHECK(escenaCoincide(reg), "la pasada siguiente incluye al objeto nuevo");
+
+    // Padre en identidad despues de la pasada: el hijo pasa a su local.
+    reg.actualizarTransformsGlobales();
+    a->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, 0.0f);
+    a->getComponent<Transform>()->setRotatef(0.0f, 0.0f, 1.0f, 0.0f);
+    CHECK(b->getGlobalTransform() == b->getComponent<Transform>() && escenaCoincide(reg),
+          "un padre que queda en identidad despues de la pasada devuelve el local del hijo");
+}
+
+void pasadaConSocketHueso() {
+    SceneRegistry reg;
+    GameObject* raiz = reg.getRoot();
+    GameObject* personaje =
+        reg.createObject(GameObjectFactory::createSimpleObject(raiz, "Personaje"), raiz);
+    GameObject* arma = reg.createObject(GameObjectFactory::createSimpleObject(personaje, "Arma"),
+                                        personaje);
+    GameObject* mira =
+        reg.createObject(GameObjectFactory::createSimpleObject(arma, "Mira"), arma);
+    personaje->getComponent<Transform>()->setTranslatef(4.0f, 0.0f, 2.0f);
+    arma->getComponent<Transform>()->setTranslatef(0.0f, 0.1f, 0.0f);
+    mira->getComponent<Transform>()->setTranslatef(0.0f, 0.0f, -1.0f);
+    auto anim = std::make_unique<AnimadorEsqueletico>();
+    AnimadorEsqueletico* pAnim = anim.get();
+    personaje->addComponent(std::move(anim));
+    DatosEsqueleto esq;
+    Hueso h;
+    h.nombre = "mano_der";
+    h.offsetMatrix = glm::mat4(1.0f);
+    esq.huesos.push_back(h);
+    esq.mapaHuesos["mano_der"] = 0;
+    NodoEsqueleto nodo;
+    nodo.nombre = "mano_der";
+    nodo.indicePadre = -1;
+    nodo.indiceHueso = 0;
+    nodo.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(0.5f, 1.4f, -0.3f));
+    esq.nodos.push_back(nodo);
+    pAnim->evaluar(esq, 0.0f);
+
+    auto esperadoArma = [&]() {
+        glm::mat4 hueso(1.0f);
+        pAnim->obtenerMatrizHueso("mano_der", hueso);
+        return componer(*personaje->getComponent<Transform>(), hueso,
+                        *arma->getComponent<Transform>());
+    };
+    auto esperadoMira = [&]() { return componer(esperadoArma(), *mira->getComponent<Transform>()); };
+
+    reg.actualizarTransformsGlobales();
+    const Transform sinSocket = *arma->getGlobalTransform();
+    CHECK(mismosValores(sinSocket,
+                        componer(*personaje->getComponent<Transform>(),
+                                 *arma->getComponent<Transform>())),
+          "sin SocketHueso la pasada compone padre y local");
+
+    // Alta del SocketHueso despues de la pasada.
+    auto socket = std::make_unique<SocketHueso>();
+    socket->setNombreHueso("mano_der");
+    SocketHueso* pSocket = socket.get();
+    reg.actualizarTransformsGlobales();
+    arma->addComponent(std::move(socket));
+    Transform leidoMira = *mira->getGlobalTransform();
+    Transform leidoArma = *arma->getGlobalTransform();
+    CHECK(mismosValores(leidoArma, esperadoArma()) && mismosValores(leidoMira, esperadoMira()),
+          "un SocketHueso agregado despues de la pasada se ve en el objeto y en su hijo");
+
+    // La pose cambia despues de la pasada sin escribir ningun Transform.
+    reg.actualizarTransformsGlobales();
+    leidoMira = *mira->getGlobalTransform();
+    CHECK(mismosValores(leidoMira, esperadoMira()),
+          "la pasada compone el hijo con el global que pasa por el hueso");
+    reg.actualizarTransformsGlobales();
+    esq.nodos[0].transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(-1.0f, 2.0f, 0.0f));
+    pAnim->evaluar(esq, 0.0f);
+    leidoMira = *mira->getGlobalTransform();
+    leidoArma = *arma->getGlobalTransform();
+    CHECK(mismosValores(leidoMira, esperadoMira()) && mismosValores(leidoArma, esperadoArma()),
+          "una pose nueva despues de la pasada se ve en el hijo consultado primero");
+
+    // Socket desactivado y borrado despues de la pasada.
+    reg.actualizarTransformsGlobales();
+    pSocket->setActivo(false);
+    leidoArma = *arma->getGlobalTransform();
+    CHECK(mismosValores(leidoArma, sinSocket),
+          "un SocketHueso desactivado despues de la pasada deja de aplicar el hueso");
+    pSocket->setActivo(true);
+    reg.actualizarTransformsGlobales();
+    arma->deleteComponent(pSocket);
+    leidoMira = *mira->getGlobalTransform();
+    leidoArma = *arma->getGlobalTransform();
+    CHECK(mismosValores(leidoArma, sinSocket) &&
+              mismosValores(leidoMira, componer(sinSocket, *mira->getComponent<Transform>())),
+          "un SocketHueso borrado despues de la pasada deja de aplicar el hueso");
+}
+
+// Escenas al azar: setters, reparentados, altas y pasadas intercaladas; en
+// cada paso todos los globales coinciden con la referencia.
+void pasadaEnEscenasAlAzar() {
+    bool todoCoincide = true;
+    for (unsigned semilla = 1; semilla <= 6 && todoCoincide; ++semilla) {
+        std::mt19937 azar(semilla);
+        auto numero = [&](int hasta) { return static_cast<int>(azar() % static_cast<unsigned>(hasta)); };
+        auto valor = [&]() { return static_cast<float>(numero(9) - 4) * 0.5f; };
+        SceneRegistry reg;
+        GameObject* raiz = reg.getRoot();
+        std::vector<GameObject*> objetos;
+        for (int i = 0; i < 12; ++i) {
+            GameObject* padre = objetos.empty() || numero(3) == 0
+                                    ? raiz
+                                    : objetos[static_cast<std::size_t>(numero(static_cast<int>(objetos.size())))];
+            objetos.push_back(reg.createObject(
+                GameObjectFactory::createSimpleObject(padre, ("Obj" + std::to_string(i)).c_str()),
+                padre));
+        }
+        for (int paso = 0; paso < 200 && todoCoincide; ++paso) {
+            GameObject* o = objetos[static_cast<std::size_t>(numero(static_cast<int>(objetos.size())))];
+            Transform* t = o->getComponent<Transform>();
+            switch (numero(7)) {
+                case 0: t->setTranslatef(valor(), valor(), valor()); break;
+                case 1: t->setRotatef(static_cast<float>(numero(4) * 30), 0.0f, 1.0f, 0.0f); break;
+                case 2: t->setScalef(1.0f + 0.5f * static_cast<float>(numero(3)), 1.0f, 1.0f); break;
+                case 3:
+                    // Vuelve a la identidad.
+                    t->setTranslatef(0.0f, 0.0f, 0.0f);
+                    t->setRotatef(0.0f, 0.0f, 1.0f, 0.0f);
+                    t->setScalef(1.0f, 1.0f, 1.0f);
+                    break;
+                case 4: {
+                    GameObject* nuevoPadre =
+                        numero(3) == 0 ? raiz
+                                       : objetos[static_cast<std::size_t>(numero(static_cast<int>(objetos.size())))];
+                    reg.reparent(o, nuevoPadre, numero(2) == 0);
+                    break;
+                }
+                default: reg.actualizarTransformsGlobales(); break;
+            }
+            // Algunas consultas antes de comprobar toda la escena.
+            if (numero(2) == 0) objetos[static_cast<std::size_t>(numero(static_cast<int>(objetos.size())))]->getGlobalTransform();
+            todoCoincide = escenaCoincide(reg);
+        }
+    }
+    CHECK(todoCoincide, "con pasadas intercaladas al azar todos los globales coinciden con la referencia");
+}
+
 }  // namespace
 
 void transformGlobalEscritoPorSetters() {
@@ -286,4 +574,7 @@ void transformGlobalEscritoPorSetters() {
     scriptEscribeYLeeEnElMismoCuadro();
     deserializarInvalida();
     socketHuesoSeRecalculaSiempre();
+    pasadaEnPreordenIgualQueLaConsulta();
+    pasadaConSocketHueso();
+    pasadaEnEscenasAlAzar();
 }
