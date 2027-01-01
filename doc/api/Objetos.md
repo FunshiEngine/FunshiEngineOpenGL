@@ -528,6 +528,7 @@ Conjunto de formas recolectadas de un tilemap: las cajas (`Tramo`) y los polígo
 | Función | Descripción |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Recorre las capas con colisión del tilemap aplicando su posición, rotación y escala, y devuelve las cajas (fusionando en tramos los tiles de caja completa contiguos de cada fila y agregando los rectángulos) y los polígonos de los tiles. Devuelve un conjunto vacío si el tileset no es válido. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Vacía `builder` y le agrega, con el color `trazo`, las aristas de las formas de colisión del tilemap en su espacio local: cada caja como prisma de 12 aristas rotado en Z y cada polígono extruido en Z con sus aristas superiores, inferiores y verticales. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -947,6 +948,14 @@ Componente de transformación local de un objeto: traslación, rotación como á
 |---|---|
 | `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Escribe en `outMatrix` la matriz traslación por rotación eje-ángulo (si el eje no es casi nulo) por escala del `Transform`, en orden de columnas de 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Descompone la matriz en traslación, rotación eje-ángulo y escala y las escribe en el `Transform`. No modifica nada si la matriz o el resultado tienen valores no finitos; si una columna tiene escala casi nula fija traslación, rotación nula y esa escala en 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Funciones libres e internas
+
+| Función | Descripción |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Devuelve `true` si los `n` floats de `a` y `b` difieren en algún bit (comparación con `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 

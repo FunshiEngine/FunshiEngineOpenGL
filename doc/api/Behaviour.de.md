@@ -818,6 +818,17 @@ Template-Wrapper für eine Funktion der Skripttabellen: sein `llamar` ruft sie n
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Lokaler Wächter von `MotorScript::procesarPeticionesObjetos`, der das Szenenregister im Stapelladen hält, während die hinzugefügten Objekte angewendet werden, sodass die flache Ansicht beim Schließen des Stapels nur einmal neu aufgebaut wird.
+
+| Funktion | Beschreibung |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Speichert das Register und startet darin das Stapelladen (`iniciarCargaLote`). |
+| `~LoteAltas()` | Beendet das Stapelladen des Registers (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Gelöschter Kopierkonstruktor: `LoteAltas` kann nicht kopiert werden. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Gelöschter Kopierzuweisungsoperator: `LoteAltas` kann nicht kopiert werden. |
+
 #### Freie und interne Funktionen
 
 | Funktion | Beschreibung |

@@ -94,4 +94,5 @@ mutex で保護された構造化診断のストア。最新のイベントを�
 |---|---|
 | `std::string fechaUtcAhora()` | 現在の UTC の日時をミリ秒付きの ISO 8601 形式（`AAAA-MM-DDTHH:MM:SS.mmmZ`）で返す。時刻を UTC に変換できない場合は空文字列を返す。 |
 | `json serializar(const EventoDiagnostico & evento)` | `EventoDiagnostico` を、キー `timestamp`、`level`、`module`、`message`、`project`、`exception`、`stack` を持つ JSON オブジェクトに変換する。 |
+| `std::deque<EventoDiagnostico> aCola(std::vector<EventoDiagnostico> eventos)` | ベクターのイベントを同じ順序で `std::deque` にムーブして返す。 |
 | `EventoDiagnostico deserializar(const json & valor)` | `serializar` のキーを持つ JSON オブジェクトから `EventoDiagnostico` を構築する。欠けているキーは空のままにし、未知のレベルは `Informacion` として解釈する。 |

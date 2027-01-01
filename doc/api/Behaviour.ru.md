@@ -818,6 +818,17 @@ C++-обёртка для скриптов над сетевыми сервис�
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Локальный страж `MotorScript::procesarPeticionesObjetos`, который держит реестр сцены в режиме пакетной загрузки, пока применяются добавления объектов, так что плоское представление перестраивается один раз при закрытии пакета.
+
+| Функция | Описание |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Сохраняет реестр и запускает в нём пакетную загрузку (`iniciarCargaLote`). |
+| `~LoteAltas()` | Завершает пакетную загрузку реестра (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Копирующий конструктор удалён: `LoteAltas` не копируется. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Удалённый оператор копирующего присваивания: `LoteAltas` нельзя копировать. |
+
 #### Свободные и внутренние функции
 
 | Функция | Описание |

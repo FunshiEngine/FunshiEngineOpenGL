@@ -151,6 +151,7 @@ Espacio de tarea por toolchain: su estado, la bandera atómica de cancelación, 
 
 | Función | Descripción |
 |---|---|
+| `long pidActualToolchains()` | Devuelve el identificador del proceso actual (`_getpid` en Windows, `getpid` en los demás sistemas). |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | Busca en cada directorio de la variable `PATH` el primer archivo con alguno de los nombres dados y devuelve su ruta, o una cadena vacía si no lo encuentra. |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | Busca un archivo con alguno de los nombres en `raiz` o en su carpeta `bin`, y si no recursivamente en sus subcarpetas hasta `maxProfundidad` niveles; devuelve la ruta o una cadena vacía. |
 | `std::string leerTextoArchivo(const fs::path & p)` | Devuelve el contenido completo de un archivo de texto, o una cadena vacía si no se puede abrir. |

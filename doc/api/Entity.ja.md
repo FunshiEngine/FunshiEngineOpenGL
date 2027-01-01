@@ -72,6 +72,14 @@
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 
+### `struct Entity::deserializeTransformOrigin::AvisoAlSalir`
+
+`Entity::deserializeTransformOrigin` のローカルガード。どの経路で関数を抜けても階層の変更を通知する。
+
+| 関数 | 説明 |
+|---|---|
+| `~AvisoAlSalir()` | `Entity::avisarCambioJerarquia` を呼ぶ。 |
+
 ### フリー関数と内部関数
 
 | 関数 | 説明 |

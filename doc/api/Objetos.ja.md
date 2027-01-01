@@ -528,6 +528,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | 関数 | 説明 |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | タイルマップの衝突を持つレイヤーを、その位置、回転、スケールを適用しながら走査し、ボックス（各行で連続する完全ボックスのタイルを区間にまとめ、矩形を追加したもの）とタイルの多角形を返す。タイルセットが有効でない場合は空の集合を返す。 |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | `builder` を空にし、タイルマップのローカル空間における衝突形状の辺を色 `trazo` で追加する。各ボックスは Z 回転した 12 辺の角柱、各ポリゴンは Z 方向に押し出して上面・下面・垂直の辺を持つ。 |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -947,6 +948,14 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 |---|---|
 | `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | `Transform` の平行移動 × 軸角度による回転（軸がほぼ 0 でない場合）× スケールの行列を、16 個の float の列優先で `outMatrix` に書き込む。 |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | 行列を平行移動、軸・角度による回転、スケールに分解し、`Transform` に書き込む。行列または結果に有限でない値がある場合は何も変更しない。いずれかの列のスケールがほぼゼロの場合は、平行移動、ゼロ回転を設定し、そのスケールを 0 にする。 |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | `a` と `b` の `n` 個の float がいずれかのビットで異なれば `true` を返す(`memcmp` で比較)。 |
 
 ## Objetos/Componentes/Interfaz
 

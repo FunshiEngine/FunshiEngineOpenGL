@@ -1305,6 +1305,10 @@ Ansichten pro Komponententyp einer Szene, die `SceneRegistry` besitzt. Für jede
 
 Szenenrevision, mit der eine Ansicht aufgebaut wird: die strukturelle der Registry (Hinzufügen, Entfernen und Umhängen) und die der Komponenten der registrierten Objekte; zwei Revisionen sind gleich, wenn beide übereinstimmen.
 
+| Funktion | Beschreibung |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Gibt `true` zurück, wenn beide Revisionen in der strukturellen und in der Komponentenrevision übereinstimmen. |
+
 #### `struct VistasComponentes::Vista`
 
 Ansicht eines Typs: die `type_info` des angeforderten Typs, sein Filter und die Liste der Paare.

@@ -818,6 +818,17 @@ Envoltorio de plantilla para una función de las tablas de scripts: su `llamar` 
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Guarda local de `MotorScript::procesarPeticionesObjetos` que mantiene el registro de la escena en carga por lotes mientras se aplican las altas de objetos, de modo que la vista plana se reconstruye una sola vez al cerrar el lote.
+
+| Función | Descripción |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Guarda el registro e inicia en él la carga por lotes (`iniciarCargaLote`). |
+| `~LoteAltas()` | Cierra la carga por lotes del registro (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Constructor de copia eliminado: `LoteAltas` no se puede copiar. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Operador de asignación por copia eliminado: `LoteAltas` no se puede copiar. |
+
 #### Funciones libres e internas
 
 | Función | Descripción |

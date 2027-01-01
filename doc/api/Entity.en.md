@@ -72,6 +72,14 @@ Entry of the type index of `getComponent`: the address of the `std::type_info` o
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 
+### `struct Entity::deserializeTransformOrigin::AvisoAlSalir`
+
+Local guard of `Entity::deserializeTransformOrigin` that reports the hierarchy change when the function exits by any path.
+
+| Function | Description |
+|---|---|
+| `~AvisoAlSalir()` | Calls `Entity::avisarCambioJerarquia`. |
+
 ### Free and internal functions
 
 | Function | Description |

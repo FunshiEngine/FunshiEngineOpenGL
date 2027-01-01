@@ -528,6 +528,7 @@ Set of shapes collected from a tilemap: the boxes (`Tramo`) and the polygons (`P
 | Function | Description |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Traverses the tilemap's layers with collision applying their position, rotation and scale, and returns the boxes (merging into spans the contiguous full-box tiles of each row and adding the rectangles) and the polygons of the tiles. Returns an empty set if the tileset is not valid. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Clears `builder` and adds to it, with color `trazo`, the edges of the tilemap collision shapes in its local space: each box as a 12-edge prism rotated in Z and each polygon extruded in Z with its top, bottom and vertical edges. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -947,6 +948,14 @@ Local transformation component of an object: translation, rotation as an angle i
 |---|---|
 | `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Writes into `outMatrix` the matrix translation times axis-angle rotation (if the axis is not nearly zero) times scale of the `Transform`, in column order as 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Decomposes the matrix into translation, axis-angle rotation and scale and writes them to the `Transform`. Modifies nothing if the matrix or the result have non-finite values; if a column has an almost-zero scale it sets the translation, a null rotation and that scale to 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Free and internal functions
+
+| Function | Description |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Returns `true` if the `n` floats of `a` and `b` differ in any bit (compared with `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 

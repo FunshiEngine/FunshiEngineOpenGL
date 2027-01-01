@@ -1305,6 +1305,10 @@ Vistas por tipo de componente de una escena, que posee `SceneRegistry`. Para cad
 
 Revisión de la escena con la que se arma una vista: la estructural del registro (altas, bajas y reparentados) y la de componentes de los objetos registrados; dos revisiones son iguales si coinciden ambas.
 
+| Función | Descripción |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Devuelve `true` si las dos revisiones coinciden en la estructural y en la de componentes. |
+
 #### `struct VistasComponentes::Vista`
 
 Vista de un tipo: el `type_info` del tipo pedido, su filtro y la lista de pares.

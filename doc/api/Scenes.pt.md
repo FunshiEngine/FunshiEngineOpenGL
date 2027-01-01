@@ -1305,6 +1305,10 @@ Vistas por tipo de componente de uma cena, que pertencem a `SceneRegistry`. Para
 
 Revisão da cena com que uma vista é montada: a estrutural do registro (adições, remoções e trocas de pai) e a de componentes dos objetos registrados; duas revisões são iguais se ambas coincidem.
 
+| Função | Descrição |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Devolve `true` se as duas revisões coincidem na estrutural e na de componentes. |
+
 #### `struct VistasComponentes::Vista`
 
 Vista de um tipo: o `type_info` do tipo pedido, seu filtro e a lista de pares.

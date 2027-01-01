@@ -72,6 +72,14 @@
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 
+### `struct Entity::deserializeTransformOrigin::AvisoAlSalir`
+
+Локальный страж `Entity::deserializeTransformOrigin`, который при выходе из функции любым путём сообщает об изменении иерархии.
+
+| Функция | Описание |
+|---|---|
+| `~AvisoAlSalir()` | Вызывает `Entity::avisarCambioJerarquia`. |
+
 ### Свободные и внутренние функции
 
 | Функция | Описание |

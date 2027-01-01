@@ -72,6 +72,14 @@ Entrada del índice por tipo de `getComponent`: la dirección del `std::type_inf
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 
+### `struct Entity::deserializeTransformOrigin::AvisoAlSalir`
+
+Guarda local de `Entity::deserializeTransformOrigin` que, al salir de la función por cualquier camino, avisa del cambio de jerarquía.
+
+| Función | Descripción |
+|---|---|
+| `~AvisoAlSalir()` | Llama a `Entity::avisarCambioJerarquia`. |
+
 ### Funciones libres e internas
 
 | Función | Descripción |

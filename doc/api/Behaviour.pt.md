@@ -818,6 +818,17 @@ Wrapper de template para uma função das tabelas de scripts: seu `llamar` a inv
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+Guarda local de `MotorScript::procesarPeticionesObjetos` que mantém o registro da cena em carga por lotes enquanto as inclusões de objetos são aplicadas, de modo que a visão plana é reconstruída uma única vez ao fechar o lote.
+
+| Função | Descrição |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | Guarda o registro e inicia nele a carga por lotes (`iniciarCargaLote`). |
+| `~LoteAltas()` | Fecha a carga por lotes do registro (`finalizarCargaLote`). |
+| `LoteAltas(const LoteAltas &) = delete` | Construtor de cópia excluído: `LoteAltas` não pode ser copiado. |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | Operador de atribuição por cópia excluído: `LoteAltas` não pode ser copiado. |
+
 #### Funções livres e internas
 
 | Função | Descrição |

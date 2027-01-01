@@ -94,4 +94,5 @@ Summary of the registry contents: number of errors (including critical ones), nu
 |---|---|
 | `std::string fechaUtcAhora()` | Returns the current UTC date and time in ISO 8601 format with milliseconds (`AAAA-MM-DDTHH:MM:SS.mmmZ`); returns an empty string if it cannot convert the time to UTC. |
 | `json serializar(const EventoDiagnostico & evento)` | Converts an `EventoDiagnostico` into a JSON object with the keys `timestamp`, `level`, `module`, `message`, `project`, `exception` and `stack`. |
+| `std::deque<EventoDiagnostico> aCola(std::vector<EventoDiagnostico> eventos)` | Moves the events from the vector into a `std::deque` in the same order and returns it. |
 | `EventoDiagnostico deserializar(const json & valor)` | Builds an `EventoDiagnostico` from a JSON object with the keys of `serializar`; missing keys are left empty and an unknown level is interpreted as `Informacion`. |

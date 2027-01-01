@@ -94,4 +94,5 @@ Zusammenfassung des Registerinhalts: Anzahl der Fehler (einschließlich kritisch
 |---|---|
 | `std::string fechaUtcAhora()` | Gibt das aktuelle UTC-Datum und die aktuelle UTC-Uhrzeit im ISO-8601-Format mit Millisekunden zurück (`AAAA-MM-DDTHH:MM:SS.mmmZ`); gibt eine leere Zeichenkette zurück, wenn die Uhrzeit nicht in UTC umgewandelt werden kann. |
 | `json serializar(const EventoDiagnostico & evento)` | Wandelt ein `EventoDiagnostico` in ein JSON-Objekt mit den Schlüsseln `timestamp`, `level`, `module`, `message`, `project`, `exception` und `stack` um. |
+| `std::deque<EventoDiagnostico> aCola(std::vector<EventoDiagnostico> eventos)` | Verschiebt die Ereignisse des Vektors in derselben Reihenfolge in eine `std::deque` und gibt sie zurück. |
 | `EventoDiagnostico deserializar(const json & valor)` | Erstellt ein `EventoDiagnostico` aus einem JSON-Objekt mit den Schlüsseln von `serializar`; fehlende Schlüssel bleiben leer und eine unbekannte Stufe wird als `Informacion` interpretiert. |

@@ -245,6 +245,10 @@ Interface mínima de posição em uma estrutura encadeada: permite ler o element
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Retorna `true` se o nó `e` for `root` ou um descendente dele, percorrendo a subárvore em pré-ordem. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Busca recursivamente em pré-ordem a partir de `root` o nó cujo elemento é igual a `e` e retorna sua posição, ou `nullptr` se ele não aparecer. |
 
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Elemento da pilha explícita de `recorrerDescendientesPreorden`: o nó pai, a lista de seus filhos e a posição do próximo filho a visitar.
+
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 
 ### `class Heap`

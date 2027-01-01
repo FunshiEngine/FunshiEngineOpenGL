@@ -245,6 +245,10 @@ Linked general tree over `TNodo<E>` nodes that implements `Tree<E>`; each node s
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Returns `true` if node `e` is `root` or one of its descendants, traversing the subtree in preorder. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Recursively searches in preorder from `root` for the node whose element is equal to `e` and returns its position, or `nullptr` if it does not appear. |
 
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Entry of the explicit stack of `recorrerDescendientesPreorden`: the parent node, its list of children and the position of the next child to visit.
+
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 
 ### `class Heap`

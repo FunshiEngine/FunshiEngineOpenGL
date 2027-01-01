@@ -1305,6 +1305,10 @@ Per-component-type views of a scene, owned by `SceneRegistry`. For each requeste
 
 Scene revision a view is built with: the registry's structural one (additions, removals and reparenting) and the component one of the registered objects; two revisions are equal if both match.
 
+| Function | Description |
+|---|---|
+| `bool operator ==(const Revision & otra) const` | Returns `true` if both revisions match in the structural and in the component revision. |
+
 #### `struct VistasComponentes::Vista`
 
 View of a type: the `type_info` of the requested type, its filter and the list of pairs.

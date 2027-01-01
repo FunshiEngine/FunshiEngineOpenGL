@@ -818,6 +818,17 @@ Play に入る際に `GameScene` が提供する、不透明な `contexto` を�
 
 ### [`Behaviour/ScriptGameObjectServicios.cpp`](../../FunshiEngineGL/src/Behaviour/ScriptGameObjectServicios.cpp)
 
+#### `struct MotorScript::procesarPeticionesObjetos::LoteAltas`
+
+`MotorScript::procesarPeticionesObjetos` のローカルガード。オブジェクトの追加を適用する間、シーンレジストリをバッチ読み込みにしておき、フラットビューはバッチを閉じるときに 1 回だけ再構築される。
+
+| 関数 | 説明 |
+|---|---|
+| `explicit LoteAltas(SceneRegistry * e)` | レジストリを保持し、そのバッチ読み込みを開始する(`iniciarCargaLote`)。 |
+| `~LoteAltas()` | レジストリのバッチ読み込みを閉じる(`finalizarCargaLote`)。 |
+| `LoteAltas(const LoteAltas &) = delete` | 削除されたコピーコンストラクタ。`LoteAltas` はコピーできない。 |
+| `LoteAltas & operator =(const LoteAltas &) = delete` | 削除されたコピー代入演算子。`LoteAltas` はコピーできない。 |
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
