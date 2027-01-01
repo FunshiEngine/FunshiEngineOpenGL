@@ -6,7 +6,34 @@ Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions a
 
 ## Rendering/Backend
 
-The engine's graphics abstraction layer. `IRenderBackend` defines the contract through opaque handles for meshes, line and particle batches, 2D textures, arrays and cubemaps, shader programs and uniforms, render targets, shadow maps, pixel readback and pipeline state; `OpenGL3Backend` implements it on OpenGL 3.3 core or OpenGL ES 3 with functions loaded by pointer, and `CapacidadesGrafico` describes the optional features of the actual context.
+The engine's graphics abstraction layer. `IRenderBackend` defines the contract through opaque handles for meshes, line and particle batches, 2D textures, arrays and cubemaps, shader programs and uniforms, render targets, shadow maps, pixel readback and pipeline state; `OpenGL3Backend` implements it on OpenGL 3.3 core or OpenGL ES 3 with functions loaded by pointer, `CapacidadesGrafico` describes the optional features of the actual context, and `CacheEstadoGL` records the GL state that changes on every draw to avoid repeated calls.
+
+### [`Rendering/Backend/CacheEstadoGL.h`](../../FunshiEngineGL/src/Rendering/Backend/CacheEstadoGL.h)
+
+#### `class Rendering::Backend::CacheEstadoGL`
+
+Copy of the OpenGL state that the backend changes on every draw: program in use, blending and its function, depth test and mask, polygon offset, active texture unit and the texture bound to each (unit, target) of the first 32 units. It does not call GL: each method receives the value to set, records it and returns `true` only if it differs from the recorded one or that one is unknown, i.e. when the GL call is needed. It is only valid if every change of that state goes through it; it is invalidated after code that touches GL on its own or on a new context.
+
+| Function | Description |
+|---|---|
+| `CacheEstadoGL()` | Builds the copy with all state unknown. |
+| `void invalidar()` | Forgets all recorded state, including the active unit and the textures: the next call for each state returns `true`. |
+| `bool programa(std::uint32_t nombre)` | Records the program in use (`glUseProgram`); returns `true` if it changed. |
+| `void programaBorrado(std::uint32_t nombre)` | If `nombre` is the recorded program, makes it unknown (GL may reuse the name). |
+| `bool mezcla(bool activa)` | Records whether `GL_BLEND` is enabled; returns `true` if it changed. |
+| `bool funcionMezcla(int modo)` | Records the blend function, identified by the backend blend mode; returns `true` if it changed. |
+| `bool pruebaProfundidad(bool activa)` | Records whether `GL_DEPTH_TEST` is enabled; returns `true` if it changed. |
+| `bool mascaraProfundidad(bool escribe)` | Records the `glDepthMask` value; returns `true` if it changed. |
+| `bool desplazamiento(bool activo)` | Records whether `GL_POLYGON_OFFSET_FILL` is enabled; returns `true` if it changed. |
+| `bool valoresDesplazamiento(float factor,float unidades)` | Records the `glPolygonOffset` factor and units; returns `true` if either changed. |
+| `bool unidadActiva(int unidad)` | Records the active texture unit (`glActiveTexture`); returns `true` if it changed. |
+| `bool textura(ObjetivoTextura objetivo,std::uint32_t nombre)` | Records the texture bound to the target of the active unit (`glBindTexture`), also for the creations and uploads that bind on it; returns `true` if it changed. With the active unit unknown or outside the recorded ones it returns `true` without recording. |
+| `void texturaBorrada(std::uint32_t nombre)` | Makes unknown the units and targets that had texture `nombre` bound. |
+| `static bool cambiarBool(int & anotado,bool valor)` | Records a boolean state and returns `true` if it differed from the recorded one. |
+
+#### `enum Rendering::Backend::CacheEstadoGL::ObjetivoTextura`
+
+Binding target of a texture inside a unit: `Textura2D`, `Cubo` or `Arreglo2D`; each one is recorded separately.
 
 ### [`Rendering/Backend/CapacidadesGrafico.h`](../../FunshiEngineGL/src/Rendering/Backend/CapacidadesGrafico.h)
 
@@ -124,6 +151,7 @@ Graphics backend contract: creates and destroys GPU resources through opaque han
 | `virtual void clearScreenRgba(const float color[4])` | Clears the framebuffer with an RGBA color; the default implementation delegates to `clearScreen`. |
 | `virtual void clearDepth()` | Clears only the depth buffer; the default implementation does nothing. |
 | `virtual void applyBaseState() = 0` | Pure virtual method: applies the base state of the newly created context (depth testing and multisampling). |
+| `virtual void invalidarEstadoCacheado()` | Forgets the state the backend has recorded to avoid repeated calls (program, blending, depth, textures per unit); called after code that changes the state without going through the backend, such as ImGui drawing. The default implementation does nothing. |
 | `virtual void setClearColor(const float color[3]) = 0` | Pure virtual method: sets the framebuffer clear color. |
 | `virtual const char * diagnosticoGPU() const = 0` | Pure virtual method: returns a text with the GPU and context information for the startup logs. |
 | `virtual void setBlendEnabled(bool enabled) = 0` | Pure virtual method: enables or disables framebuffer blending. |
@@ -159,11 +187,11 @@ RGBA8 images of the six faces of a cubemap (+X, -X, +Y, -Y, +Z, -Z) with common 
 
 #### `class Rendering::Backend::OpenGL3Backend`
 
-`IRenderBackend` implementation on top of OpenGL 3.3 core or OpenGL ES 3. Translates handles into the actual GL names, keeps tables of meshes, batches, render targets, depth targets, textures and arrays with their sizes, caches face culling and blend state, and manages the instance VBO, the fullscreen VAO and the asynchronous color readbacks.
+`IRenderBackend` implementation on top of OpenGL 3.3 core or OpenGL ES 3. Translates handles into the actual GL names, keeps tables of meshes, batches, render targets, depth targets, textures and arrays with their sizes, records in a `CacheEstadoGL` the program, blending, depth, polygon offset and textures per unit (in addition to the face state) so that it calls GL only when they change, and manages the instance VBO, the fullscreen VAO and the asynchronous color readbacks.
 
 | Function | Description |
 |---|---|
-| `bool init() override` | Loads the OpenGL functions with `GLFuncs::init` and, if it succeeded, also the framebuffer ones; returns the result of the main load. |
+| `bool init() override` | Invalidates the recorded state, loads the OpenGL functions with `GLFuncs::init` and, if it succeeded, the framebuffer ones too; returns the result of the main load. |
 | `bool available() const override` | Returns `GLFuncs::available()`. |
 | `void shutdown() override` | Releases the instance VBO and the fullscreen VAO if they exist. |
 | `Handle createMesh(const MeshData & data) override` | Creates a VAO with up to eight buffers: positions (attribute 0, mandatory), normals (1), UV (2), tangents and bitangents (3 and 4), bone identifiers and weights (5 and 6) and indices. Optional attributes are uploaded only if there is one per vertex; returns the VAO as a handle, or `kInvalidHandle` if data is missing or the upload fails. |
@@ -184,21 +212,21 @@ RGBA8 images of the six faces of a cubemap (+X, -X, +Y, -Y, +Z, -Z) with common 
 | `void updateParticulasBatch(Handle batch,const float * vertices,std::size_t vertexCount) override` | Re-uploads the particle batch vertices with `glBufferData` in dynamic mode; ignores unknown handles or empty data. |
 | `void drawParticulasBatch(Handle batch,unsigned int vertexCount) override` | Draws `vertexCount` vertices of the particle batch as triangles and records the draw in the statistics. |
 | `Handle createTexture2D(const Image2D & image) override` | Creates a 2D texture with the image's format, filter and wrap mode (nearest filtering forces clamp to edge), generates mipmaps if requested and available, and records its size (on OpenGL ES it converts `R16` to floats). Returns the texture name as a handle, or `kInvalidHandle` if the image is not valid. |
-| `void destroyTexture2D(Handle texture) override` | Deletes the 2D texture and its size record. |
-| `void bindTexture2D(Handle texture,int unit) override` | Activates unit `unit` and binds the 2D texture (or unbinds it if the handle is invalid). |
+| `void destroyTexture2D(Handle texture) override` | Deletes the 2D texture and its size record; the units that had it bound become unknown in the state cache. |
+| `void bindTexture2D(Handle texture,int unit) override` | Activates unit `unit` and binds the 2D texture (or unbinds it if the handle is invalid); each GL call is made only if the active unit or the texture recorded on that unit changes. |
 | `void updateTexture2D(Handle texture,const Image2D & image) override` | Rewrites the whole texture with `glTexSubImage2D` if the registered size and format match; otherwise, reallocates the storage with `glTexImage2D` and updates the record. Ignores invalid handles or images. |
 | `Handle createTexture2DArray(const DescArregloTexturas2D & desc) override` | Creates an empty `GL_TEXTURE_2D_ARRAY` with the descriptor's dimensions, layers, format, filter and wrap mode and records its data. Returns `kInvalidHandle` if the descriptor is not valid, 3D functions are missing or GL reports an error. |
-| `void destroyTexture2DArray(Handle texture) override` | Deletes the texture array and its record. |
-| `void bindTexture2DArray(Handle texture,int unit) override` | Activates unit `unit` and binds the texture array (or unbinds it if the handle is invalid). |
+| `void destroyTexture2DArray(Handle texture) override` | Deletes the texture array and its record; the units that had it bound become unknown in the state cache. |
+| `void bindTexture2DArray(Handle texture,int unit) override` | Activates unit `unit` and binds the texture array (or unbinds it if the handle is invalid); each GL call is made only if the active unit or the array recorded on that unit changes. |
 | `void updateTexture2DArray(Handle texture,int capa,int x,int y,const Image2D & image) override` | Writes a rectangle of layer `capa` of the array with `glTexSubImage3D`; does nothing if the region or the layer falls outside the array, the format does not match or functions are missing. |
 | `void generateMipmaps2DArray(Handle texture) override` | Regenerates the array's mipmaps if it was created with mipmaps and the function is available. |
 | `void updateTexture2DRegion(Handle texture,int x,int y,const Image2D & image) override` | Writes a rectangle of the 2D texture with `glTexSubImage2D`; does nothing if the region does not fit in the registered texture or the format does not match. |
 | `Handle createTextureCube(const ImageCube & image) override` | Creates an RGBA8 cubemap texture with the six faces, linear filtering, clamp to edge and optional mipmaps. Returns `kInvalidHandle` if the dimensions are not valid or any face is missing. |
-| `void destroyTextureCube(Handle texture) override` | Deletes the cubemap texture. |
-| `void bindTextureCube(Handle texture,int unit) override` | Activates unit `unit` and binds the cubemap texture (or unbinds it if the handle is invalid). |
+| `void destroyTextureCube(Handle texture) override` | Deletes the cubemap texture; the units that had it bound become unknown in the state cache. |
+| `void bindTextureCube(Handle texture,int unit) override` | Activates unit `unit` and binds the cubemap texture (or unbinds it if the handle is invalid); each GL call is made only if the active unit or the cubemap recorded on that unit changes. |
 | `Handle createProgram(const char * vertexSource,const char * fragmentSource) override` | Compiles the vertex and fragment stages, links them into a program and returns its handle. Throws `ShaderUnavailableException` if GL is not available, `ShaderCompileException` if a compilation fails and `ShaderLinkException` with the log if linking fails. |
-| `void destroyProgram(Handle program) override` | Deletes the shader program if the handle is valid. |
-| `void useProgram(Handle program) override` | Activates the program with `glUseProgram`. |
+| `void destroyProgram(Handle program) override` | Deletes the shader program if the handle is valid; if it was the program recorded as in use, it becomes unknown. |
+| `void useProgram(Handle program) override` | Activates the program with `glUseProgram` only if it is not the one recorded as in use. |
 | `int uniformLocation(Handle program,const char * name) override` | Returns the location of the uniform in the program, or -1 if the handle is not valid or the function is missing. |
 | `void setUniformMat4(int location,const glm::mat4 & value) override` | Uploads a 4x4 matrix to the uniform; ignores negative locations. |
 | `void setUniformMat4Array(int location,const glm::mat4 * values,int count) override` | Uploads `count` contiguous 4x4 matrices to the uniform; ignores negative locations, null pointers or non-positive counts. |
@@ -227,23 +255,27 @@ RGBA8 images of the six faces of a cubemap (+X, -X, +Y, -Y, +Z, -Z) with common 
 | `void clearScreen(const float color[3]) override` | If `color` is not null, sets the clear color with alpha 1 and clears the color and depth buffers. |
 | `void clearScreenRgba(const float color[4]) override` | If `color` is not null, sets the RGBA clear color and clears the color and depth buffers. |
 | `void clearDepth() override` | Clears only the depth buffer. |
-| `void applyBaseState() override` | Enables depth testing with the `Less` comparison, disables face culling with counter-clockwise front faces resetting its cache and, on desktop, enables multisampling. |
+| `void applyBaseState() override` | Invalidates the recorded state, enables depth testing with the `Less` comparison, disables face culling with counter-clockwise front faces resetting its cache and, on desktop, enables multisampling. |
+| `void invalidarEstadoCacheado() override` | Invalidates the `CacheEstadoGL` and the recorded face state: the next call for each state goes to GL. |
 | `void setClearColor(const float color[3]) override` | Sets the clear color with alpha 1, or black if `color` is null. |
 | `const char * diagnosticoGPU() const override` | Returns a text in a per-thread static buffer with the renderer, the GL version, the GLSL version and the context profile. |
-| `void setBlendEnabled(bool enabled) override` | Enables blending by applying the current mode, or disables it. |
+| `void setBlendEnabled(bool enabled) override` | Enables blending applying the current mode, or disables it; `glEnable`/`glDisable` are only called if the recorded value changes. |
 | `void setDescarteCarasTraseras(bool activo) override` | Enables or disables `GL_CULL_FACE` only if the cached value changes. |
 | `void setFrenteHorario(bool horario) override` | Sets the triangle front face as clockwise (`GL_CW`) or counterclockwise (`GL_CCW`) only if the cached value changes. |
-| `void setBlendMode(BlendMode mode) override` | Stores the blend mode and applies it to GL. |
-| `void setDepthTestEnabled(bool enabled) override` | Enables or disables `GL_DEPTH_TEST`. |
-| `void setDepthMask(bool enabled) override` | Enables or disables writing to the depth buffer with `glDepthMask`. |
-| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | Enables `GL_POLYGON_OFFSET_FILL` with the given factor and units, or disables it. |
+| `void setBlendMode(BlendMode mode) override` | Stores the blend mode and sets its function in GL if it is not the current one. |
+| `void setDepthTestEnabled(bool enabled) override` | Enables or disables `GL_DEPTH_TEST` only if the recorded value changes. |
+| `void setDepthMask(bool enabled) override` | Enables or disables writing to the depth buffer with `glDepthMask` only if the recorded value changes. |
+| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | Enables `GL_POLYGON_OFFSET_FILL` with the given factor and units, or disables it; the enable state and the values go to GL only if they differ from the recorded ones. |
 | `bool supportsWireframe() const override` | Returns `true` on desktop OpenGL and `false` on OpenGL ES. |
 | `void setWireframeEnabled(bool enabled) override` | On desktop it draws polygons in line or fill mode with `glPolygonMode`; on OpenGL ES it does nothing. |
 | `bool readWindowPixels(int width,int height,std::vector<unsigned char> & rgba) override` | Reads the back buffer of the default framebuffer in RGBA8 with 1-byte alignment and restores it afterwards. Returns `false` if the dimensions are not valid or GL reports an error. |
 | `void setDepthFunc(DepthFunc func) override` | Sets `glDepthFunc` to `GL_LEQUAL` or `GL_LESS` according to `func`. |
 | `void drawFullscreenTriangle() override` | Binds its own empty VAO (created on first use) and draws three vertices as a triangle covering the viewport, recording the draw in the statistics. |
 | `bool fboFuncionesCargadas()` | Loads the framebuffer functions only once (and on OpenGL ES also the mipmap and 3D texture functions) and returns whether the mandatory ones are available. |
-| `void aplicarBlend()` | Translates the current blend mode into the GL function: additive (`SRC_ALPHA`, `ONE`) or alpha (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), using `glBlendFuncSeparate` when available to preserve the destination alpha. |
+| `void aplicarBlend()` | If the function of the current blend mode is already set it does nothing; otherwise it translates it to GL: additive (`SRC_ALPHA`, `ONE`) or alpha (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), using `glBlendFuncSeparate` when available to preserve the destination alpha. |
+| `void enlazarEnActiva(CacheEstadoGL::ObjetivoTextura objetivo,unsigned int nombre)` | Binds the texture to the target of the active unit with `glBindTexture` if it differs from the recorded one. Used by the per-unit binds and by the creations and uploads of textures, render targets, depth maps and arrays. |
+| `void enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura objetivo,Handle textura,int unidad)` | Activates the unit if it is not the active one and binds the texture on it (0 if the handle is invalid) through the cache; does nothing if `glActiveTexture` is missing. |
+| `void borrarTextura(unsigned int nombre)` | Deletes the texture with `glDeleteTextures` and makes unknown in the cache the units that had it bound; ignores name 0. |
 
 #### `struct Rendering::Backend::OpenGL3Backend::GpuMesh`
 
@@ -604,6 +636,7 @@ Per-scene cache of baked static batches. Groups the pieces by cell, material, pr
 | `Resultado construir(const std::vector<PiezaLoteEstatico> & piezas,const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Groups the pieces, splits each group into chunks that respect the vertex maximum, reuses or rebakes the mesh of each chunk of two or more pieces and evicts entries unused for more than 120 frames, calling `alDescartarMalla` with the id of each discarded mesh. Returns the batches and the ungrouped pieces. |
 | `void limpiar(const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Empties the cache by calling `alDescartarMalla`, if it was passed, with the id of each stored mesh. |
 | `std::size_t cantidadEnCache() const` | Returns the number of batches stored in the cache. |
+| `std::size_t bytesEnCache() const` | Returns the bytes of geometry of the cached batches as uploaded to the GPU: positions, normals, UVs, second UV set, tangents, bitangents and indices. |
 
 #### `struct Rendering::CacheLotesEstaticos::Resultado`
 
@@ -612,6 +645,19 @@ Result of `construir`: batches to draw, source indices of the pieces drawn on th
 #### `struct Rendering::CacheLotesEstaticos::Entrada`
 
 Cache entry: fingerprint of the pieces, baked mesh and last frame of use.
+
+#### `class Rendering::CacheLotesPorVista`
+
+Static batch caches per view: the main pass and the preview of each camera have their own, because each view culls with its camera and sees a different set of pieces, so two views of the same cell and material do not re-bake the batch every frame. The extra memory is the baked geometry of each live preview.
+
+| Function | Description |
+|---|---|
+| `CacheLotesEstaticos & vista(IdVista id)` | Returns the cache of the view (`nullptr` is the main pass; a preview is identified by its camera object) and creates it the first time. The reference stays valid while the view is not evicted. |
+| `void conservarVistas(const std::vector<IdVista> & vivas,const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Evicts the caches of the previews that are not in `vivas` (the camera was deleted, stopped painting or there is no editor interface), calling `alDescartarMalla` with the id of each discarded mesh. The main pass cache is never evicted. |
+| `void limpiar(const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Empties all caches, including the main pass one, reporting each discarded mesh. |
+| `std::size_t cantidadVistasPrevias() const` | Returns the number of previews with a cache, not counting the main pass. |
+| `std::size_t cantidadEnCache() const` | Returns the number of batches stored across all views. |
+| `std::size_t bytesEnCache() const` | Returns the bytes of cached geometry across all views. |
 
 #### Free and internal functions
 
@@ -666,6 +712,14 @@ Data of a visible mesh for sorting: whether it is transparent, distance from the
 
 Data of a visible mesh for instancing: whether it can be grouped, the mesh, the material signature, whether its matrix is mirrored, and the level of detail.
 
+#### `struct Rendering::TramoDibujo`
+
+Run of consecutive draws in a sequence: start position and count.
+
+#### `struct Rendering::ClaveSprite`
+
+Data of an already sorted sprite that the sprites of one instanced draw share: texture path (null or empty for flat color), nearest-neighbor filter, UV region and tint.
+
 #### Free and internal functions
 
 | Function | Description |
@@ -675,6 +729,8 @@ Data of a visible mesh for instancing: whether it can be grouped, the mesh, the 
 | `void mezclarFirma(std::size_t & firma,std::size_t valor)` | Combines `valor` into `firma` with the `hash_combine`-style hash mix. |
 | `void mezclarFirma(std::size_t & firma,const float * valores,int cantidad)` | Combines into `firma` the bits of each of the `cantidad` floats. |
 | `std::vector<std::vector<std::size_t>> agruparInstancias(const std::vector<ClaveInstancia> & claves)` | Groups the candidate meshes with the same mesh, signature, mirroring and level of detail. Returns the groups as positions in `claves`, in the order of their first member; non-candidates are placed in groups of their own. |
+| `std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite> & claves)` | Splits the sprite sequence into runs of consecutive sprites with the same texture path, filter, region and tint, without reordering: the runs cover the sequence in order, so drawing each run in one call rasterizes the same thing in the same order. |
+| `std::vector<TramoDibujo> agruparTramosIguales(const std::vector<int> & clases)` | Splits a sequence of classes into consecutive runs of the same class, without reordering; the terrain uses it with the index range of each node. |
 
 ### [`Rendering/Escena/OrdenDibujo.cpp`](../../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.cpp)
 
@@ -683,6 +739,8 @@ Data of a visible mesh for instancing: whether it can be grouped, the mesh, the 
 | Function | Description |
 |---|---|
 | `int tramo(float distancia)` | Returns the distance bracket: 0 up to 1 unit and then one per power of 2. |
+| `bool mismaRuta(const char * a,const char * b)` | Tells whether two texture paths are the same; a null and an empty one count as the same (flat color). |
+| `bool spritesCompatibles(const ClaveSprite & a,const ClaveSprite & b)` | Tells whether two sprites can go in the same draw: same path, filter, region and tint, with exact values. |
 
 ### [`Rendering/Escena/PiramideProfundidad.h`](../../FunshiEngineGL/src/Rendering/Escena/PiramideProfundidad.h)
 
@@ -716,23 +774,29 @@ CPU depth pyramid for Hi-Z occlusion: half-size levels where each pixel stores t
 
 #### `class RenderTarget`
 
-RAII wrapper of a backend render-to-texture target (an FBO in OpenGL) with color and depth textures. It is used by the camera previews, the highlight and the Hi-Z occlusion.
+RAII wrapper of a backend render-to-texture target (an FBO in OpenGL) with color and depth textures. It is used by the camera previews, the highlight and the Hi-Z occlusion. The size in use matches the texture size except with `resizeReservando`, which leaves the textures larger and draws into the sub-rectangle (0, 0, width, height); the scene panel uses it during the viewport transition.
 
 | Function | Description |
 |---|---|
-| `void destroy()` | Destroys the target in the backend if it exists and leaves the handles invalid and the size at 0. |
+| `void destroy()` | Destroys the target in the backend if it exists and leaves the handles invalid and both the size in use and the texture size at 0. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Destroys the current target, creates one with textures of `anchoTexturas` by `altoTexturas` and takes its color and depth textures; if creation fails it stays empty. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Constructs an empty target associated with the backend with which it will create its resources. |
 | `~RenderTarget()` | Destructor: destroys the target in the backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Deleted copy constructor: `RenderTarget` cannot be copied. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Deleted copy assignment operator: `RenderTarget` cannot be copied. |
-| `void resize(int w,int h)` | Recreates the target with the given size and obtains its color and depth textures. Does nothing if the size is not positive or has not changed; if creation fails it is left empty. |
+| `void resize(int w,int h)` | Leaves the target with textures of exactly the given size and gets its color and depth textures: it recreates it if the size in use or the texture size differs. Does nothing if the size is not positive or already exactly that; if creation fails it stays empty. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Sets the size in use to `w` by `h` without recreating the target while its textures are large enough; otherwise it recreates them with `max(w, reservaAncho)` by `max(h, reservaAlto)`. Drawing goes to the rectangle (0, 0, `w`, `h`) and it is shown with the UVs from `getUvMaxU` and `getUvMaxV`. Does nothing if the size is not positive; if creation fails it stays empty. |
 | `void bind()` | Binds the target as the draw framebuffer if it exists. |
 | `void unbind()` | Binds the window's default framebuffer again. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Returns the handle of the target in the backend. |
 | `Rendering::Backend::Handle getColorTexture() const` | Returns the color texture handle. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Returns the depth texture handle, or `kInvalidHandle` if the backend does not expose it. |
-| `int getWidth() const` | Returns the current width in pixels. |
-| `int getHeight() const` | Returns the current height in pixels. |
+| `int getWidth() const` | Returns the width in use in pixels. |
+| `int getHeight() const` | Returns the height in use in pixels. |
+| `int getAllocatedWidth() const` | Returns the texture width in pixels; it matches the width in use except with `resizeReservando`. |
+| `int getAllocatedHeight() const` | Returns the texture height in pixels; it matches the height in use except with `resizeReservando`. |
+| `float getUvMaxU() const` | Returns the U coordinate where the width in use ends (the width in use divided by the texture width), or 1 if there are no textures. |
+| `float getUvMaxV() const` | Returns the V coordinate where the height in use ends (the height in use divided by the texture height), or 1 if there are no textures. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,24 +838,25 @@ Scene render pass that consumes the `GameObject` instances only as data through 
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Injects into the `MeshRenderer` the resolver that decides the material of each region of a mesh. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Stores the shader manager and distributes it to the effects pass, the `MeshRenderer`, the impostors, the global line renderer and the sprite, tilemap, terrain, particle and 3D canvas renderers. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Returns the internal `TerrenoRenderer`, which the brush tool uses to upload the modified area and draw the brush ring. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renders the frame from the active camera: prepares the shadows, draws the previews, gathers the highlight and resolves the screen effects, and then draws the main pass to the panel target or to the window, going through its own target when there are effects, highlight or occlusion. |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Returns the render targets of the camera previews generated in the last frame. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renders the frame from the active camera: prepares the shadows, draws the previews, gathers the highlight and resolves the screen effects, and then draws the main pass to the panel target or to the window, going through its own target when there are effects, highlight or occlusion. If the context carries a reservation for the panel target, it reserves it with `resizeReservando` and draws into the sub-rectangle of the requested size. |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Returns the render targets of the camera previews generated in the last frame; empty when the frame has no editor interface. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Returns the camera objects that generated each preview, in the same order as `viewportTargets()`. |
+| `const Rendering::CacheLotesPorVista & lotesEstaticos() const` | Returns the static batch caches of the main pass and of each preview. |
 | `void limpiarCachesEscena()` | Releases the GPU caches tied to the current scene (static batches, impostors, tilemap and `MeshRenderer` meshes, particles, canvases and terrains) without discarding shared shaders or textures. |
 | `void purgarTexturasExpiradas()` | Asks the `MeshRenderer` to release the expired shared textures. |
 | `void destruir()` | Releases, with the graphics context active, all of the renderer's GPU resources: batches, impostors, grid, effects, skybox cubemap and cube, sprites, particles, canvases, tilemaps, terrains, the line renderer's shader and the highlight targets and programs. |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | Writes to `out` the frame's clear color: the context's color if it provides one, or the effective background of the appearance profile (black if there is no profile either). |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | For each camera with an active preview, draws the scene into a 400x250 target, reusing the previous frame's target for the same object, and replaces the lists of targets and objects. Does nothing if the backend is not available. |
-| `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Draws the scene with the given view and projection: configures the line renderer and the horizon, draws the sky (outside 2D) and the grid, sets the fog and the lights, and draws objects, terrains, tilemaps, sprites (in mesh mode if applicable), particles, 3D canvases and, in the main pass, the axis guide. |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | For each camera with an active preview, draws the scene into a 400x250 target, reusing the previous frame's target for the same object, and replaces the lists of targets and objects. Does nothing if the backend is not available. Without an editor interface (`hayInterfazEditor` false) it links each preview camera to its object, but draws nothing, creates no targets and leaves the lists empty. At the end it evicts the static batch caches of the previews that were not drawn in the frame. |
+| `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Draws the scene with the given view and projection: configures the line renderer and the horizon, draws the sky (outside 2D) and the grid, sets the fog and the lights, and draws objects, terrains, tilemaps, sprites (in mesh mode if applicable), particles, 3D canvases and, in the main pass, the axis guide. The objects use the static batch cache of the view: the main one or that of the preview camera. |
 | `void prepararLucesFrame(const FrameContext & ctx)` | Passes the frame's lights and the global ambient light to the `MeshRenderer`. |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | Builds the `PasadaSombras` input with the lights and their owners, the objects, the terrains (outside 2D), the framebuffer size and the camera's position and forward direction, and runs the pass that generates the frame's depth maps. |
-| `void dibujarGameObjectsConOjo(const FrameContext & ctx,GameObject * camaraOjo,const float view[16],const float projection[16],int anchoPx,int altoPx)` | Draws the objects' meshes applying the culling rules of `ConfigRendimiento`, cluster culling, Hi-Z occlusion, draw order, instancing, static batches and impostors according to the configuration; then draws the debug markers and finally the foreground and overlay layers with the foreground projection after clearing the depth. |
+| `void dibujarGameObjectsConOjo(const FrameContext & ctx,GameObject * camaraOjo,const float view[16],const float projection[16],int anchoPx,int altoPx)` | Draws the objects' meshes applying the culling rules of `ConfigRendimiento`, cluster culling, Hi-Z occlusion, draw order, instancing, static batches and impostors according to the configuration; then draws the debug markers and finally the foreground and overlay layers with the foreground projection after clearing the depth. With sorting, instancing or batching enabled it resolves the material of each region of each visible mesh only once and uses it for sorting, instancing, batching and drawing. |
 | `void dibujarObjectConOjo(const FrameContext & ctx,GameObject * object,GameObject * camaraOjo,const float view[16],const float projection[16],bool mallas=true,bool marcadores=true)` | Processes an active object: if `mallas` is true it resolves its mesh, culls it or sends it to the impostor list, to its layer's pending list or draws it directly with the chosen level of detail; if `marcadores` is true it draws the light and camera markers and the visible collider. |
 | `bool cajaMalla(const Mesh * malla,const float modelo[16],glm::vec3 & minimo,glm::vec3 & maximo)` | Computes the world box of the mesh with the given matrix, caching the local box per mesh according to its vertex count and geometry revision. Returns `false` if the mesh is null, has bones, or its bounds cannot be computed. |
 | `bool descartarMalla(const FrameContext & ctx,GameObject * object,const glm::vec3 & minimo,const glm::vec3 & maximo)` | Indicates whether the object with that box is not drawn due to frustum, distance, size or occlusion, recording the reason in the statistics. The selected object is never culled. |
 | `void dibujarCanvas3D(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Draws the canvases in camera mode (only from their camera or in the editor view) and in world mode, sorted from farthest to nearest; in the editor's main pass it adds the outline of the selected canvas and of the selected element. |
 | `void dibujarParticulas(const FrameContext & ctx,const float view[16],const float projection[16])` | Draws the particles of the scene's system if it exists and has particles. |
-| `void dibujarSprites(const FrameContext & ctx,const float view[16],const float projection[16])` | Collects the active objects with a `SpriteRenderer`, stably sorts them by the Z of their world matrix (back to front) and draws each sprite with its texture, tint, size, UV rectangle (flipped if it has horizontal flipping) and filter. |
+| `void dibujarSprites(const FrameContext & ctx,const float view[16],const float projection[16])` | Collects the active objects with a `SpriteRenderer`, stably sorts them by the Z of their world matrix (back to front) and draws each sprite with its texture, tint, size, UV rectangle (flipped if it has horizontal flipping) and filter. It draws them in runs of consecutive sprites with the same texture, filter, region and tint (`agruparSpritesContiguos`), each run with `SpriteRenderer::dibujarLote`, without changing the order. |
 | `void dibujarTilemaps(const FrameContext & ctx,const float view[16],const float projection[16])` | Collects the active objects with a `Tilemap` and a baked mesh, stably sorts them by the Z of their world matrix and draws each mesh with its tileset image. |
 | `void dibujarTerrenos(const FrameContext & ctx,const float view[16],const float projection[16])` | Starts the `TerrenoRenderer` frame and draws each active `Terreno` component with data using its object's world matrix and the `MeshRenderer` light environment. |
 | `bool recogerResaltado(const FrameContext & ctx)` | Gathers the meshes (with their bones if there is a pose), sprites and tilemaps of the selected object and its active descendants. Returns `true` if there is something to highlight; `false` if there is no selection, debug visuals are not shown or the shaders failed. |
@@ -813,7 +878,7 @@ Scene render pass that consumes the `GameObject` instances only as data through 
 
 #### `struct SceneRenderer::FrameContext`
 
-Scene data for a render frame, valid only during `render`: object list, appearance profile, `AssetManager`, time delta, selection, lights and their owners, framebuffer size and optional panel target, axis guide, 2D mode, particle system, scene properties, background color, game camera, editor view flags, grid and wireframe mode, and interface scale.
+Scene data for a render frame, valid only during `render`: object list, appearance profile, `AssetManager`, time delta, selection, lights and their owners, framebuffer size and optional panel target, axis guide, 2D mode, particle system, scene properties, background color, game camera, editor view flags, grid and wireframe mode, interface scale, and whether there is an editor interface that shows the camera previews. Optionally it carries the registry that owns the list: with it, the terrain, tilemap, sprite and 3D canvas passes traverse its per-type views instead of the whole list.
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1359,7 +1424,7 @@ Mesh renderer on top of the shader-based graphics backend: caches the `MeshGPU` 
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Assigns the engine's shader manager and propagates it to the material shader cache. |
 | `void avanzarTiempo(float deltaTime)` | Adds `deltaTime` to the accumulated clock uploaded as `uTime`, if it is positive and finite. |
 | `float tiempoAcumulado() const` | Returns the renderer's accumulated time in seconds. |
-| `void setTextureManager(TextureManager * textureManager)` | Assigns the shared image manager; without it, materials are drawn without textures. |
+| `void setTextureManager(TextureManager * textureManager)` | Assigns the shared image manager; without it, materials are drawn without textures. It renews the texture generation of the per-material cache. |
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Assigns the resolver that decides the material of each region; without it, the regions are drawn without material. |
 | `void setLuces(const LightData * luces,int lucesCount,const float * globalAmbient)` | Stores the pass lights and the global ambient (0.15 if `nullptr`), adds each light's ambient to the total ambient and, if the program exists, uploads the lights. |
 | `void setHorizonteVisual(float inicio,float fin)` | Assigns the start and end distances of the horizon fade, beyond which pixels are discarded. |
@@ -1367,13 +1432,15 @@ Mesh renderer on top of the shader-based graphics backend: caches the `MeshGPU` 
 | `float horizonteFin() const` | Returns the end distance of the horizon fade. |
 | `void setNiebla(bool activa,const float color[3],float inicio,float fin)` | Configures the fog: enabled flag, color (if not `nullptr`) and start and end distances. |
 | `void fijarVistaClusteres(const Rendering::VistaClusteres * vista)` | Assigns the main pass's camera view for culling large meshes by clusters, or `nullptr` outside it; the view must remain alive while it is assigned. |
-| `bool intentarRenderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],float deltaTime,float distanciaLejana=-1.0f,int nivelDetalle=0)` | Draws the object's mesh with the given world matrix and each region's material resolved with the object as context, using the given level of detail. `deltaTime` is not used. Returns `false` if `contexto` is null or the mesh cannot be drawn. |
-| `const IMaterial * materialPrincipal(GameObject * contexto,const Mesh * mesh) const` | Returns the material of the mesh's first region, or that of the whole mesh if it has no regions. |
-| `bool esTransparente(GameObject * contexto,const Mesh * mesh) const` | Returns `true` if any non-empty region of the mesh is drawn with transparency, due to the `Transparente` mode or to a diffuse alpha less than 1 without cutout mode. |
+| `bool intentarRenderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],float deltaTime,float distanciaLejana=-1.0f,int nivelDetalle=0,const IMaterial * const * materiales=nullptr)` | Draws the object's mesh with the given world matrix and each region's material resolved with the object as context, using the given level of detail. `deltaTime` is not used. Returns `false` if `contexto` is null or the mesh cannot be drawn. With `materiales` it uses the material of each region already resolved with `resolverMateriales`. |
+| `void resolverMateriales(GameObject * contexto,const Mesh * mesh,std::vector<const IMaterial * > & salida) const` | Appends to `salida` the material of each region resolved with the object as context: one per submesh, or a single one if the mesh has no regions. The object pass calls it once per object and passes the list to `materialPrincipal`, `esTransparente`, `firmaMateriales` and to the draw; the pointers are valid within the pass. |
+| `const IMaterial * materialPrincipal(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | Returns the material of the mesh's first region, or that of the whole mesh if it has no regions. With `materiales` it uses the material of each region already resolved with `resolverMateriales`. |
+| `bool esTransparente(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | Returns `true` if any non-empty region of the mesh is drawn with transparency, due to the `Transparente` mode or to a diffuse alpha less than 1 without cutout mode. With `materiales` it uses the material of each region already resolved with `resolverMateriales`. |
 | `bool puedeInstanciar(const Mesh * mesh) const` | Returns `true` if the backend supports instancing and the mesh exists, has no bones and is not dynamic. |
-| `bool renderMeshInstanciada(GameObject * contexto,const Mesh * mesh,const float * modelos,unsigned int cantidad,const float view[16],const float projection[16],float distanciaLejana,int nivelDetalle=0)` | Draws the mesh once for each of the `cantidad` matrices in `modelos` with one call per region, using the materials of the `contexto` object. Returns `false` if it cannot be instanced or there are no matrices. |
-| `std::size_t firmaMateriales(GameObject * contexto,const Mesh * mesh) const` | Returns a hash of the values with which each non-empty region is drawn (material, object color or default values) and of the model's render priority; objects with the same signature can be drawn together. |
+| `bool renderMeshInstanciada(GameObject * contexto,const Mesh * mesh,const float * modelos,unsigned int cantidad,const float view[16],const float projection[16],float distanciaLejana,int nivelDetalle=0,const IMaterial * const * materiales=nullptr)` | Draws the mesh once for each of the `cantidad` matrices in `modelos` with one call per region, using the materials of the `contexto` object. Returns `false` if it cannot be instanced or there are no matrices. With `materiales` it uses the material of each region already resolved with `resolverMateriales`. |
+| `std::size_t firmaMateriales(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | Returns a hash of the values with which each non-empty region is drawn (material, object color or default values) and of the model's render priority; objects with the same signature can be drawn together. With `materiales` it uses the material of each region already resolved with `resolverMateriales`. |
 | `std::size_t firmaMaterialRegion(GameObject * contexto,const std::string & nombreRegion) const` | Returns the hash of the drawing values of a single region and of the model's render priority. |
+| `std::size_t firmaMaterialResuelto(GameObject * contexto,const IMaterial * material) const` | Returns the same signature as `firmaMaterialRegion` for a region whose material is already resolved. |
 | `bool renderMeshConMaterial(const Mesh * mesh,const IMaterial * material,const float modelo[16],const float view[16],const float projection[16])` | Draws the whole mesh with a single given material, without a context object or regions; used in the material preview. |
 | `bool intentarRenderSombra(const Mesh * mesh,const float modelo[16],const ParametrosProfundidad & pase,int nivelDetalle=0)` | Draws the mesh in the depth pass with the directional or cubemap shadow program, with bones if any and with the given level of detail when it has no bones, merging contiguous ranges. Disables blending. Returns `false` if there is no program, the matrix is not finite or the mesh is not drawable. |
 | `bool intentarRenderSombraInstanciada(const Mesh * mesh,const float * modelos,unsigned int cantidad,const ParametrosProfundidad & pase,int nivelDetalle=0)` | Draws in an instanced way several boneless copies of the mesh in the depth pass, passing the light's matrix and using the given level of detail. Returns `false` if it cannot be instanced, there is no program or the mesh is not drawable. |
@@ -1384,17 +1451,17 @@ Mesh renderer on top of the shader-based graphics backend: caches the `MeshGPU` 
 | `void aplicarLucesPara(ShaderProgram & programa,const float centro[3],float radio,LucesSubidas & subidas) const` | With per-draw selection, chooses the lights that most reach the given sphere and uploads them to the program only if they differ from those recorded in `subidas`. Without per-draw selection it does nothing. |
 | `void setSombras(const Rendering::ProyectorSombra * proyectores,int cantidad)` | Stores the pass's shadow projectors, skipping those without a valid texture, and uploads them to the program if it exists. |
 | `void aplicarEntorno(ShaderProgram & programa)` | Activates the program and uploads to it the lights, the shadow samplers and uniforms and the fog, and binds the shadow map textures; leaves it in use. |
-| `void clearCache()` | Releases all meshes and textures on the GPU, the levels of detail, clusters, local boxes and failure records, and clears the material shader cache. |
-| `void limpiarMallas()` | Releases the GPU meshes with their levels of detail, clusters and local boxes, keeping the GPU textures. |
+| `void clearCache()` | Releases all meshes and textures on the GPU, the levels of detail, clusters, local boxes and failure records, and clears the material shader cache. It also forgets the per-material textures and renews the texture generation. |
+| `void limpiarMallas()` | Releases the GPU meshes with their levels of detail, clusters and local boxes, keeping the GPU textures. It also forgets the per-material textures. |
 | `void descartarMallaGpu(std::uint64_t idInstancia)` | Releases the GPU mesh and the associated data of the mesh with identifier `idInstancia`. |
-| `void purgarTexturasExpiradas()` | Deletes the GPU textures whose image was released, forgets the paths that failed and synchronizes the version of the texture manager. |
+| `void purgarTexturasExpiradas()` | Deletes the GPU textures whose image was released, forgets the paths that failed and synchronizes the version of the texture manager. It renews the texture generation, so the per-material textures are resolved again. |
 | `bool inicializar()` | Gets the `malla` program from the manager and, optionally, the depth ones, and configures samplers, lights and shadows. If the main program fails it logs the error and does not try again. Returns `true` if the program is available. |
-| `bool renderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],const ProveedorMaterial & proveedor,float distanciaLejana=-1.0f,const float * modelosInstancias=nullptr,unsigned int cantidadInstancias=0,int nivelDetalle=0)` | Draws the mesh region by region with the provider's material: chooses the standard or custom program, uploads matrices, camera, time, bones and lights, and configures blending, depth, faces and polygon offset; uses level of detail, instancing or cluster culling as appropriate. Restores the GL state when done. Returns `false` if the mesh has no normals or cannot be uploaded. |
+| `bool renderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],const ProveedorMaterial & proveedor,float distanciaLejana=-1.0f,const float * modelosInstancias=nullptr,unsigned int cantidadInstancias=0,int nivelDetalle=0,const IMaterial * const * materialesRegion=nullptr)` | Draws the mesh region by region with the provider's material: chooses the standard or custom program, uploads matrices, camera, time, bones and lights, and configures blending, depth, faces and polygon offset; uses level of detail, instancing or cluster culling as appropriate. Restores the GL state when done. Returns `false` if the mesh has no normals or cannot be uploaded. With `materialesRegion` it takes the material of each region from that list instead of the provider. |
 | `const IMaterial * materialDeRegion(GameObject * contexto,const std::string & nombreRegion) const` | Returns the region's material resolved by the resolver with the object as context, or `nullptr` if there is no resolver. |
 | `void configurarSamplers(ShaderProgram * programa=nullptr)` | Activates the given program (or the standard one) and assigns the texture units of the diffuse, specular, emission, normal and shadow map samplers. |
 | `void aplicarLuces()` | Activates the standard program, uploads the lights to it and flags that the per-draw selection must be uploaded again. |
 | `void subirLuces(ShaderProgram & programa) const` | Uploads the total ambient and, if all lights fit, uploads them to their slots; with per-draw selection it sets the light count to 0. |
-| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | Uploads to the program the lights at the given indices (type, position, direction, diffuse, specular, attenuation and cone cosine, without ambient) in the first slots, and assigns to each shadow map the slot of its light or -1. |
+| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | Uploads to the program the lights at the given indices (type, position, direction, diffuse, specular, attenuation and cone cosine, without ambient) in the first slots, and assigns to each shadow map the slot of its light or -1. It uses the program per-slot location tables, without building the names on every upload. |
 | `bool esferaDibujo(const Mesh * mesh,const float * modelos,unsigned int cantidad,float centro[3],float & radio)` | Computes the world sphere enclosing all copies of the mesh according to their matrices, using the cached local box enlarged by 25 % if the mesh has bones. Returns `false` if data is missing or the mesh has no bounds. |
 | `void aplicarMaterial(GameObject * objeto,const IMaterial * material,ShaderProgram * programa=nullptr)` | Uploads the material uniforms: colors, shininess, UV transformation, use of texture alpha and cutoff threshold. Without a material it uses the object's `Color` with dim ambient and no specular, or the default values of `Material`. |
 | `void aplicarSombras()` | Uploads the shadow map uniforms to the standard program and flags that the light selection must be uploaded again. |
@@ -1402,8 +1469,13 @@ Mesh renderer on top of the shader-based graphics backend: caches the `MeshGPU` 
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | Returns the cached `MeshGPU` of the mesh or creates it: builds clusters and levels of detail according to the configuration (except for dynamic meshes), converts the bone identifiers and uploads all the buffers. Uploads it again if the revision changed, the levels were enabled or the cluster threshold changed. Returns `nullptr` without a mesh or without a backend. |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | Returns the region's clusters if a cluster view is assigned, culling is enabled in the configuration and the mesh has them; otherwise, `nullptr`. |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | Determines which clusters of the region are visible by frustum with margin, normal cone (with uniform scale and back faces culled) and Hi-Z occlusion outside the near zone, records the statistics and draws only their ranges. Draws the entire region if all are visible or the ranges cover 95 %. |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Disables the four texture slots and, if there is a manager and a material and the mesh has UVs, binds the diffuse, specular and emission textures, and the normal map if the mesh has tangents, enabling each use according to the result. |
-| `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Obtains the image at `path` from the manager, uploads it to the GPU if it is not cached, binds it to `unit` and assigns the sampler. If loading throws an exception, records the path as failed so it is not retried. Returns `true` if it ended up bound. |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Uploads the use flag of each of the four texture slots once per draw, with its final value: if there is a manager and a material and the mesh has UVs, binds the diffuse, specular and emission textures, and the normal map if the mesh has tangents, enabling each use according to the result; otherwise leaves them disabled. If the material has a revision, it stores per material the GPU texture of each slot resolved the first time and reuses it while neither the revision nor the texture generation changes; before that it purges if the manager version changed. |
+| `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Obtains the image at `path` from the manager, uploads it to the GPU if it is not cached, binds it to `unit` and assigns the sampler. If loading throws an exception, records the path as failed so it is not retried. Returns `true` if it ended up bound. The texture comes from `texturaGpu`. |
+| `TextureGL * texturaGpu(const std::string & path)` | Returns the GPU texture of the image at `path`, uploading it the first time and purging first if the manager version changed; if loading throws an exception it records the path as failed so it is not retried. Returns `nullptr` if the path is empty, there is no manager or backend, or loading fails. |
+
+#### `struct MeshRenderer::TexturasMaterial`
+
+GPU textures of the four slots of a material (diffuse, specular, emission and normal), resolved the first time they are drawn, with the material revision and the texture generation for which they are valid. The map key is the material address and is only compared: a new material at the same address has another revision.
 
 #### `struct MeshRenderer::ParametrosProfundidad`
 
@@ -1526,13 +1598,18 @@ Particle render pass: receives a `SistemaParticulas`, groups the live particles 
 | `void setBackend(Backend::IRenderBackend * backend)` | Assigns the render backend with which the batches are created and drawn. |
 | `void setGestorShaders(GestorShaders * gestor)` | Assigns the shader manager from which the particle program is obtained. |
 | `void setTextureManager(TextureManager * manager)` | Assigns the image manager used to load the profiles' textures. |
-| `void dibujar(const SistemaParticulas & sistema,const float view[16],const float projection[16])` | Draws the live particles: groups them by profile and texture, sorts the alpha-blended ones by depth, generates the camera-facing quads (with the atlas region if the profile has several frames), creates or updates the profile's batch and draws it with alpha or additive blending, depth test and no depth writes; then restores the blending state. |
-| `void limpiarEscena()` | Destroys the particle batches in the backend and empties the caches of batches, textures and failed paths, keeping the shader. |
+| `void dibujar(const SistemaParticulas & sistema,const float view[16],const float projection[16])` | Draws the live particles: groups them by profile and texture, sorts the alpha-blended ones by depth, generates the camera-facing quads (with the atlas region if the profile has several frames), creates or updates the profile's batch and draws it with alpha or additive blending, depth test and no depth writes; then restores the blending state. The groups are built with the (profile index, path id) key of each particle, without copying the path, and are drawn in `grupoAntes` order. |
+| `static bool grupoAntes(const PerfilParticula * perfilA,const std::string & rutaA,const PerfilParticula * perfilB,const std::string & rutaB)` | Tells whether group A is drawn before group B within a pass: by profile address (null first) and then by own texture path (empty first). It is the order in which groups blend with each other. |
+| `void limpiarEscena()` | Destroys the particle batches in the backend and empties the caches of batches, textures and failed paths, keeping the shader. It also empties the frame groups. |
 | `void destruir()` | Releases batches and textures with `limpiarEscena()` and releases the shader. |
 
 #### `struct Rendering::ParticulasRenderer::Lote`
 
 Geometry batch of a particle profile: the buffer handle in the backend and the number of vertices uploaded.
+
+#### `struct Rendering::ParticulasRenderer::Grupo`
+
+Group of particles of the frame with the same profile and the same own texture: the profile, the path and the particles. Groups are reused between frames.
 
 ### [`Rendering/Render2D/SpriteRenderer.h`](../../FunshiEngineGL/src/Rendering/Render2D/SpriteRenderer.h)
 
@@ -1554,6 +1631,7 @@ Plain data of a sprite to draw: pointers to the model, view and projection matri
 | `void setBackend(Rendering::Backend::IRenderBackend & backend)` | Assigns the render backend with which GPU resources are created, drawn and destroyed. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Assigns the shader manager; without it, the renderer obtains no program and does not draw. |
 | `bool dibujar(const SpriteDraw & sprite)` | Draws the sprite: initializes the pipeline if needed, binds its texture (or uses a flat color if there is none or it does not load), scales the model by the size and sets matrices, UV region and tint; draws the quad with alpha blending and without writing depth. Returns `false` if matrices are missing or the pipeline is not available. |
+| `bool dibujarLote(const SpriteDraw * sprites,std::size_t cantidad)` | Draws `cantidad` consecutive sprites that share texture path, filter, region and tint, and the same view and projection. With instancing in the backend they go in a single draw, with the matrix of each sprite (with its size) as an instance attribute and `uInstanciado` set to 1; the copies are rasterized in array order. Without instancing, or with a single sprite, it draws them one by one with `dibujar`. It leaves `uInstanciado` at 0 and returns `false` if it drew none. |
 | `bool dibujarSilueta(const SpriteDraw & sprite,ShaderProgram & programa)` | Draws the same sprite quad with its region, tint and texture on unit 0, but with the received program, for the selection highlight. Returns `false` if matrices are missing or the pipeline is not available. |
 | `void destruir()` | Destroys the quad mesh in the backend, releases the cached textures and releases the shader. |
 | `bool inicializar()` | Initializes the backend, gets the `sprite` shader and creates the 2D quad mesh, only once. Returns `false` if the backend or the manager is missing, if the shader is not available (it is not retried) or if the mesh could not be created. |
@@ -1669,7 +1747,6 @@ Static GLSL preprocessor that resolves on the CPU the `#include "nombre"` direct
 |---|---|
 | `std::string recortar(const std::string & texto)` | Returns `texto` without spaces, tabs or line breaks at the beginning and end; returns an empty string if it only contains those characters. |
 | `std::string nombreDeInclude(const std::string & linea)` | If `linea` starts with `#include` followed by a name in double quotes, returns that name; otherwise, including `#include <...>`, returns an empty string. |
-| `std::size_t contarLineas(const std::string & texto)` | Returns the number of `\n` characters in `texto`. |
 | `std::string preprocesarInterno(const std::string & fuente,const PreprocesadorShaders::Fragmentos & fragmentos,std::unordered_set<std::string> & enCurso,NumerosFuente & numeros,int profundidad,const std::string & nombreOrigen)` | Recursively replaces each `#include "nombre"` of `fuente` with the corresponding fragment, surrounded by a comment with its source number and `#line` directives that preserve the original numbering. Throws `ShaderIncludeException` if the fragment does not exist, if there is an include cycle or if the maximum depth of 16 is exceeded. |
 
 ### [`Rendering/Shaders/ShaderException.h`](../../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h)
@@ -1710,24 +1787,29 @@ Exception derived from `RuntimeException` for errors while assembling a shader's
 
 #### `class ShaderProgram`
 
-RAII shader program: it is created with `fromSource` through an injected `IRenderBackend` and releases the handle in the destructor. It is move-only; its uniform setters cache the locations and skip the backend call when the value is already loaded in the active program.
+RAII shader program: it is created with `fromSource` through an injected `IRenderBackend` and releases the handle in the destructor. It is move-only; its uniform setters cache the locations (looked up with the name as given, without building strings), resolve indexed uniforms into per-program tables and skip the backend call when the value is already loaded in the active program.
 
 | Function | Description |
 |---|---|
 | `bool yaSubido(int loc,std::uint8_t tipo,const void * datos,std::size_t bytes)` | Returns `true` if this program is the active one and location `loc` already has the same type and bytes; otherwise, records the new value and returns `false`. With another program active or with `loc` greater than or equal to 1024 it returns `false` without recording. |
-| `int findUniform(const char * name) const` | Returns the location of uniform `name`, querying the backend the first time and caching it; returns -1 if the uniform does not exist or the program is not valid. |
+| `int findUniform(const char * name) const` | Returns the location of uniform `name`, looking it up in the cache with the name as given (without building a `std::string`) and querying the backend only the first time; returns -1 if the name is null, the uniform does not exist or the program is not valid. |
 | `Rendering::Backend::IRenderBackend & backend() const` | Returns the render backend with which the program was created. |
 | `ShaderProgram() = default` | Private default constructor: program with an invalid handle and no backend; it is only used by `fromSource`. |
 | `~ShaderProgram()` | Destroys the program in the backend if it is valid and, if it was the active one, stops recording it as such. |
 | `ShaderProgram(const ShaderProgram &) = delete` | Deleted copy constructor: `ShaderProgram` cannot be copied. |
 | `ShaderProgram & operator =(const ShaderProgram &) = delete` | Deleted copy assignment operator: `ShaderProgram` cannot be copied. |
-| `ShaderProgram(ShaderProgram && other)` | Move constructor: takes the handle, the backend and the caches from `other`, which is left with an invalid handle and no backend. |
-| `ShaderProgram & operator =(ShaderProgram && other)` | Move assignment: destroys its own program if it is valid, takes the handle and the backend from `other`, which is left invalid, and empties the location and value caches. Returns `*this`. |
+| `ShaderProgram(ShaderProgram && other)` | Move constructor: takes the handle, the backend and the caches of `other` (locations, indexed tables and values), which is left with an invalid handle, no backend and empty caches. |
+| `ShaderProgram & operator =(ShaderProgram && other)` | Move assignment: destroys its own program if valid, takes the handle and the backend of `other`, which is left invalid, and clears the location, indexed-table and value caches of both. Returns `*this`. |
 | `static ShaderProgram fromSource(Rendering::Backend::IRenderBackend & backend,const char * vertexSource,const char * fragmentSource)` | Compiles and links a program with the vertex and fragment sources through `backend.createProgram` and returns it; resets the active program record. Propagates the compilation, link or missing-support exceptions thrown by the backend. |
 | `Rendering::Backend::Handle getProgramId() const` | Returns the program's handle in the backend. |
 | `bool isValid() const` | Returns `true` if the program handle is valid. |
 | `void use() const` | Activates the program in the backend and records it as the active program; does nothing if the handle is invalid. |
 | `static void unbind(Rendering::Backend::IRenderBackend & backend)` | Leaves the backend's pipeline without an active program and clears the active program record. |
+| `const int * ubicacionesIndexadas(const char * formato,int cantidad) const` | Returns the locations of the uniforms that `formato` (a `printf` format with one `%d`) builds with indices 0 to `cantidad`-1, for example `uLightTypes[%d]` or `uShadowMap%d`. They are resolved once per program and format with the same lookup by name; those the program lacks are -1. The pointer stays valid until the same format is requested with more indices or another program is assigned to this one. |
+| `void setMat4En(int location,const glm::mat4 & value)` | Loads a 4x4 matrix into an already resolved location; does nothing if it is -1 or already has that value. |
+| `void setVec3En(int location,const glm::vec3 & value)` | Loads a three-component vector into an already resolved location; does nothing if it is -1 or already has that value. |
+| `void setFloatEn(int location,float value)` | Loads a float into an already resolved location; does nothing if it is -1 or already has that value. |
+| `void setIntEn(int location,int value)` | Loads an integer into an already resolved location; does nothing if it is -1 or already has that value. |
 | `void setMat4(const char * name,const glm::mat4 & value)` | Uploads a 4x4 matrix to uniform `name`; does nothing if the uniform does not exist or already has that value. |
 | `void setMat4Array(const char * name,const glm::mat4 * values,int count)` | Uploads `count` 4x4 matrices to array uniform `name`, without value caching; does nothing if `values` is null, `count` is not positive or the uniform does not exist. |
 | `void setMat3(const char * name,const glm::mat3 & value)` | Uploads a 3x3 matrix to uniform `name`; does nothing if the uniform does not exist or already has that value. |
@@ -1794,6 +1876,14 @@ Chosen shadow caster: light matrix (or one per cubemap face for point lights), l
 
 Result of choosing casters: how many were chosen and how many were left out because of the limit.
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+Decides when to warn about shadow-casting lights left out by the map limit: it warns when the number left out changes and is not 0, and after going back to 0 it warns again the next time the limit is exceeded.
+
+| Function | Description |
+|---|---|
+| `bool debeAvisar(int porLimite)` | Receives the number of lights left out in the frame and returns `true` if it differs from the previous one and is greater than 0. Remembers the number for the next frame. |
+
 #### `class Rendering::MapaSombras`
 
 Owner of the shadow map depth targets in the backend: creates per slot a 2D or cubemap map when it is missing or its resolution or type changes, and frees those that are no longer used.
@@ -1839,7 +1929,7 @@ Shadow pass of a frame: collects the lights with an active `Sombras`, prioritize
 | Function | Description |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | Creates the pass associated with the backend, with the regular and static map managers. |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Executes the pass: collects candidates and geometry, frames the directional light in front of the camera, chooses up to 4 projectors, prepares and draws or reuses each map, releases the leftover slots, restores the window's framebuffer and viewport and passes the projectors to the `MeshRenderer`. Reports on the error output the discarded lights and the maps that could not be created. |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Executes the pass: collects candidates and geometry, frames the directional light in front of the camera, chooses up to 4 projectors, prepares and draws or reuses each map, releases the leftover slots, restores the window's framebuffer and viewport and passes the projectors to the `MeshRenderer`. Reports on the error output the lights discarded by the limit, only when their count changes, and the maps that could not be created. |
 | `const std::vector<ProyectorSombra> & proyectores() const` | Returns the projectors with a map from the last frame. |
 | `int mallasDibujadas() const` | Returns the number of meshes drawn in the maps of the last frame, adding up faces and lights. |
 | `void recogerCandidatos(const Entrada & entrada)` | Builds the candidate list with the lights whose owning object has the `Sombras` component active, applying the project's performance caps. |
@@ -1882,8 +1972,8 @@ Cached local box of a mesh, together with the vertex count and the geometry revi
 
 | Function | Description |
 |---|---|
-| `void configurarSamplers(ShaderProgram & shader)` | Activates the program and assigns units 4 to 7 to the `uShadowMap<s>` samplers and units 8 to 11 to `uShadowCube<s>`. |
-| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | Activates the program and uploads `uShadowCount` and, for each slot, the matrix, whether it is a cubemap, the light index, the bias, the strength, the texel size, the world-space texel, the field tangent, the light position and the range. |
+| `void configurarSamplers(ShaderProgram & shader)` | Activates the program and assigns units 4 to 7 to the `uShadowMap<s>` samplers and units 8 to 11 to `uShadowCube<s>`. The per-slot locations are resolved once per program. |
+| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | Activates the program and uploads `uShadowCount` and, for each slot, the matrix, whether it is a cubemap, the light index, the bias, the strength, the texel size, the world-space texel, the field tangent, the light position and the range. The per-slot locations are resolved once per program. |
 | `void enlazarTexturas(Backend::IRenderBackend & backend,const std::vector<ProyectorSombra> & proyectores)` | Binds each projector's texture to its unit: cubemap on unit 8 plus the slot and 2D on unit 4 plus the slot; skips those without a texture. |
 
 ### [`Rendering/Sombras/UniformsSombras.cpp`](../../FunshiEngineGL/src/Rendering/Sombras/UniformsSombras.cpp)
@@ -1893,7 +1983,6 @@ Cached local box of a mesh, together with the vertex count and the geometry revi
 | Function | Description |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | Returns the number of casters limited to `kMaxProyectoresSombra`. |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | Writes into `destino` the name of a uniform formatted with the index. |
 
 ## Rendering/Terreno
 
@@ -1969,8 +2058,8 @@ Draws the `Terreno` components with CDLOD. For each terrain it keeps on the GPU 
 | `void setGestorShaders(GestorShaders * gestor)` | Sets the manager from which the `terreno` and `terreno_profundidad` shaders are obtained. |
 | `void setTextureManager(TextureManager * manager)` | Sets the texture manager with which the layer images are loaded. |
 | `void iniciarFrame()` | Increments the frame counter and releases the GPU resources of terrains that have not been drawn for more than 120 frames. Must be called once per frame before drawing. |
-| `bool dibujar(const Terreno & terreno,const float modelo[16],const float view[16],const float projection[16],MeshRenderer & entorno)` | Synchronizes the GPU with the terrain, selects the CDLOD nodes visible from the camera, applies the `MeshRenderer` environment (per-node lights if applicable), the textures and the brush, and draws each node or quadrant with the shared grid. Returns `false` if there is no data, shader or GPU resources. |
-| `bool dibujarProfundidad(const Terreno & terreno,const float modelo[16],const glm::mat4 & matrizLuz,const glm::vec3 & camaraMundo,bool esCubo,const glm::vec3 & posicionLuz,float alcance)` | Draws the terrain's depth into the bound shadow map with the `terreno_profundidad` shader, selecting the nodes with the view's camera and the frustum of `matrizLuz`; in point light cubes it writes distance over range. Returns `false` if the shader or the data is missing. |
+| `bool dibujar(const Terreno & terreno,const float modelo[16],const float view[16],const float projection[16],MeshRenderer & entorno)` | Synchronizes the GPU with the terrain, selects the CDLOD nodes visible from the camera, applies the `MeshRenderer` environment (per-node lights if applicable), the textures and the brush, and draws each node or quadrant with the shared grid. Returns `false` if there is no data, shader or GPU resources. With instancing in the backend and no per-node lights, consecutive nodes with the same index range go in one instanced draw (`dibujarNodosInstanciados`); otherwise one by one. |
+| `bool dibujarProfundidad(const Terreno & terreno,const float modelo[16],const glm::mat4 & matrizLuz,const glm::vec3 & camaraMundo,bool esCubo,const glm::vec3 & posicionLuz,float alcance)` | Draws the terrain's depth into the bound shadow map with the `terreno_profundidad` shader, selecting the nodes with the view's camera and the frustum of `matrizLuz`; in point light cubes it writes distance over range. Returns `false` if the shader or the data is missing. With instancing in the backend it groups the nodes like `dibujar`. |
 | `void setPincel(const Terreno * terreno,const glm::vec3 & centroLocal,float radio,const glm::vec3 & color)` | Sets the editor brush ring drawn over the given terrain, with center in local space, radius (0 hides it) and color. |
 | `std::size_t nodosDibujados() const` | Returns the number of nodes selected in the last call to `dibujar`. |
 | `void clearCache()` | Releases the GPU resources of all terrains, the cached layer images, the list of failed textures and the grid mesh. |
@@ -1981,6 +2070,7 @@ Draws the `Terreno` components with CDLOD. For each terrain it keeps on the GPU 
 | `void subirPinturaRegion(GpuTerreno & gpu,const Terreno & terreno,int x0,int z0,int x1,int z1)` | Uploads to each layer of the splatmap texture the texel rectangle [`x0`, `x1`] x [`z0`, `z1`]. |
 | `void subirCapas(GpuTerreno & gpu,const Terreno & terreno)` | Recreates the layers' diffuse and normal texture arrays (without repeating paths, resampled to the side of the largest up to 2048 and with mipmaps) and the 3-row RGBA8 layer table with color, texture index, size, normal index and strength, and anti-tiling. |
 | `std::shared_ptr<const Image> imagenCapa(const std::string & ruta)` | Returns the image of the layer texture at that path, cached by path. Returns `nullptr` if the path is empty, there is no texture manager or the load failed (the path is marked as failed and the error is logged). |
+| `void dibujarNodosInstanciados(ShaderProgram & s,const Cdlod::QuadtreeTerreno & quadtree,const std::vector<Cdlod::NodoSeleccionado> & nodos,float rangoBase)` | Draws the nodes with the program in use: splits the sequence by index range with `agruparTramosIguales` and draws each run of two or more nodes in one instanced draw, with `uNodo` in column 0 and `uMorph` in column 1 of the matrix of each copy; a single node goes with the uniforms. The copies are rasterized in `nodos` order and `uInstanciado` is left at 0. |
 
 ### [`Rendering/Terreno/TerrenoRendererCapas.cpp`](../../FunshiEngineGL/src/Rendering/Terreno/TerrenoRendererCapas.cpp)
 

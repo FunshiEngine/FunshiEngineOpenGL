@@ -21,6 +21,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 class PhysicsEngine;
@@ -82,6 +83,21 @@ private:
     std::vector<std::uint8_t> celdas_;
     std::vector<float> alturas_;
     std::vector<float> costeExtra_;
+
+    // Memoria de trabajo de buscarCamino, reutilizada entre consultas (solo
+    // conserva la capacidad; cada consulta la rellena desde cero). Las
+    // consultas corren en el hilo principal.
+    struct NodoAbierto {
+        float f;
+        int id;
+        bool operator>(const NodoAbierto& o) const noexcept { return f > o.f; }
+    };
+    mutable std::vector<float> gScoreBusqueda_;
+    mutable std::vector<int> padreBusqueda_;
+    mutable std::vector<std::uint8_t> cerradoBusqueda_;
+    mutable std::vector<NodoAbierto> abiertaBusqueda_;
+    mutable std::vector<std::pair<int, int>> rutaCeldasBusqueda_;
+    mutable std::vector<std::pair<int, int>> suavizadaBusqueda_;
 };
 
 #endif  // NAVEGACION_NAVGRID2D_H

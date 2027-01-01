@@ -10,21 +10,27 @@
 
 ### `class Binario`
 
-パスで識別されるバイナリファイルのラッパー。書き込みまたは読み取りのために必要に応じて作成される `std::ofstream` と `std::ifstream` を所有する。コピーはできない。
+パスで識別されるバイナリファイルのラッパー。書き込みまたは読み取りのために必要に応じて作成される `std::ofstream` と `std::ifstream` を所有する。コピーはできない。所有しない、すでに開いている外部の `std::ostream`/`std::istream`（たとえばメモリ上）に対しても、ファイルと同じバイトで書き込みまたは読み取りができる。
 
 | 関数 | 説明 |
 |---|---|
 | `explicit Binario(std::string path)` | ストリームを開かずにファイルのパスを保存する。 |
+| `explicit Binario(std::ostream & salida)` | `salida` を所有せずに書き込みストリームとして使う。パスはない（`getPath()` は空文字列を返す）。ストリームは `ofCloseBinary()` まで存在している必要がある。 |
+| `explicit Binario(std::istream & entrada)` | `entrada` を所有せずに読み取りストリームとして使う。パスはない（`getPath()` は空文字列を返す）。ストリームは `ifCloseBinary()` まで存在している必要がある。 |
 | `~Binario()` | 作成されている書き込みストリームと読み取りストリームを閉じて解放する。 |
 | `Binario(const Binario &) = delete` | 削除されたコピーコンストラクタ。`Binario` はコピーできない。 |
 | `Binario & operator =(const Binario &) = delete` | 削除されたコピー代入演算子。`Binario` はコピーできない。 |
 | `std::string getPath()` | ファイルのパスを返す。 |
-| `bool ofOpenBinary()` | 以前の書き込みストリームを破棄し、ファイルを切り詰めてバイナリーモードで新しいストリームを開く。開けない場合は `false` を返して `std::cerr` に報告する。その場合、既存のファイルはそのまま残る。 |
-| `bool ifOpenBinary()` | 以前の読み込みストリームを破棄し、バイナリーモードで新しいストリームを開く。開けない場合は `false` を返し、`std::cerr` に報告する。 |
-| `void ofCloseBinary()` | 書き込みストリームが存在すれば、解放せずに閉じる。 |
-| `void ifCloseBinary()` | 読み込みストリームが存在すれば、解放せずに閉じる。 |
-| `std::ofstream * getOfBinariFile()` | 書き込みストリーム（`Binario` が所有）を返す。一度も開かれていない場合は `nullptr` を返す。 |
-| `std::ifstream * getIfBinariFile()` | 読み取りストリーム（`Binario` が所有）を返す。一度も開かれていない場合は `nullptr` を返す。 |
+| `bool ofOpenBinary()` | 以前の書き込みストリームを破棄し、ファイルを切り詰めてバイナリモードで新しく開く。開けない場合は `false` を返して `std::cerr` に報告し、その場合は既存のファイルはそのまま残る。外部ストリームでは何も開かず、ストリームが正常な状態かどうかを返す。 |
+| `bool ifOpenBinary()` | 以前の読み取りストリームを破棄し、バイナリモードで新しく開く。開けない場合は `false` を返して `std::cerr` に報告する。外部ストリームでは何も開かず、ストリームが正常な状態かどうかを返す。 |
+| `void ofCloseBinary()` | 書き込みストリームがあれば解放せずに閉じる。外部ストリームは `flush()` でフラッシュし、閉じずに手放す。 |
+| `void ifCloseBinary()` | 読み取りストリームがあれば解放せずに閉じる。外部ストリームは閉じずに手放す。 |
+| `std::ofstream * getOfBinariFile()` | ファイルの書き込みストリーム（`Binario` が所有）を返す。一度も開かれていない場合や外部ストリームを使う場合は `nullptr` を返す。 |
+| `std::ifstream * getIfBinariFile()` | ファイルの読み取りストリーム（`Binario` が所有）を返す。一度も開かれていない場合や外部ストリームを使う場合は `nullptr` を返す。 |
+| `std::ostream * getSalida()` | 現在の書き込みストリームを返す。外部ストリームか、ファイルのストリーム（開けなかった場合も含む）であり、どちらもなければ `nullptr` を返す。 |
+| `std::istream * getEntrada()` | 現在の読み取りストリームを返す。外部ストリームか、ファイルのストリーム（開けなかった場合も含む）であり、どちらもなければ `nullptr` を返す。 |
+| `bool salidaAbierta() const` | 使用できる書き込みストリーム（外部ストリームまたは開いているファイル）があるかを示す。 |
+| `bool entradaAbierta() const` | 使用できる読み取りストリーム（外部ストリームまたは開いているファイル）があるかを示す。 |
 
 ## [`GestorDeArchivos/Carpeta.h`](../../FunshiEngineGL/src/GestorDeArchivos/Carpeta.h)
 

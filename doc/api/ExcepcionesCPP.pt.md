@@ -55,7 +55,6 @@ Exceção base do motor derivada de `std::runtime_error`. Ao ser construída, ca
 | Função | Descrição |
 |---|---|
 | `std::vector<std::string> generateStackTrace()` | Captura até 100 quadros da pilha atual e retorna o nome de cada um: no Windows usa `CaptureStackBackTrace` e `SymFromAddr`, no Linux `backtrace` com `dladdr` e demangling de `abi::__cxa_demangle`; no Android retorna um único texto indicando que não se encontra disponível. |
-| `std::string formatStackTrace()` | Método privado declarado para formatar a pilha capturada; não tem definição no código-fonte e nenhuma função o invoca. |
 | `explicit RuntimeException(const string & msg,const string & tipo="RuntimeException")` | Constrói a exceção com a mensagem `msg`, captura a pilha de chamadas com `generateStackTrace` e guarda `tipo` como nome do tipo de exceção (por padrão, `"RuntimeException"`). |
 | `std::string getStackTrace() const` | Retorna um texto com a mensagem de `what()` seguida de "Stack Trace:" e uma linha "\tat <marco>" para cada quadro capturado. |
 | `const std::string & getTipoExcepcion() const` | Retorna uma referência ao nome do tipo de exceção guardado na construção. |

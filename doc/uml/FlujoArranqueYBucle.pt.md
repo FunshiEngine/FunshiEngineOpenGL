@@ -292,7 +292,7 @@ Localização: `src/GUIManager/`, `src/GUI/{DockSpaceGUI,ObjetosGUI,EspaciosTrab
 
 ```mermaid
 flowchart TD
-    INC["Localizacion/Textos.inc<br/>6 blocos x kCantidadTextos entradas (967; 5802 literais)"]
+    INC["Localizacion/Textos.inc<br/>6 blocos x kCantidadTextos entradas (968; 5808 literais)"]
     ENUM["enum class Texto (0..kCantidadTextos-1)<br/>gerado do bloco 0 (es)"]
     TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 static_assert verificam ordem e paridade"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
@@ -307,7 +307,7 @@ flowchart TD
     API --> ID
 ```
 
-- `Localizacion::kCantidadTextos` (`Localizacion.h`) conta as entradas `TEXTO(...)` de um bloco e é a distância entre blocos em `kTextos` (967 entradas por idioma em `Textos.inc`, 5802 literais no total com 6 idiomas).
+- `Localizacion::kCantidadTextos` (`Localizacion.h`) conta as entradas `TEXTO(...)` de um bloco e é a distância entre blocos em `kTextos` (968 entradas por idioma em `Textos.inc`, 5808 literais no total com 6 idiomas).
 - Idiomas numerados em ordem estrita: `0` `"es"` (`Español`), `1` `"en"` (`English`), `2` `"pt"` (`Português`), `3` `"ru"` (`Русский`), `4` `"de"` (`Deutsch`), `5` `"ja"` (`日本語`).
 - Com o sufixo `###<idFijo>`, o ImGui mantém o mesmo ID interno de janela, modal e controle ao trocar de idioma em tempo real.
 

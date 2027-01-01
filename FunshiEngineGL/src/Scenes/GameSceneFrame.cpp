@@ -28,7 +28,8 @@ bool GameScene::resolverCentroWidgetCanvas(const std::string& nombreWidget,
     if (nombreWidget.empty()) return false;
     auto* objetos = getGameObjectsScene();
     if (!objetos || objetos->isEmpty()) return false;
-    const std::vector<GameObject*> canvases = Canvas3D::recolectarPantalla(objetos);
+    const std::vector<GameObject*> canvases =
+        Canvas3D::recolectarPantalla(objetos, sceneRegistry.get());
     if (canvases.empty()) return false;
 
     float ancho = 1280.0f;
@@ -104,15 +105,23 @@ void GameScene::gameScene() {
 
     // Luces CPU de la pasada: todas las de la escena. Cada dibujo usa las
     // que mas lo alcanzan (hasta LightSystem::kMaxLights).
-    std::vector<LightData> luces;
+    // Los vectores son de la escena y conservan su capacidad entre cuadros;
+    // collectLights los vacia antes de llenarlos y recorre la vista de luces
+    // del registro.
+    std::vector<LightData>& luces = lucesCuadro_;
     // Dueno de cada luz, en el mismo orden que las luces: lo necesita el pase
     // de sombras para leer los ajustes que tiene adjuntos la luz.
-    std::vector<GameObject*> duenosLuces;
-    lightSystem.collectLights(getGameObjectsScene(), luces, &duenosLuces);
+    std::vector<GameObject*>& duenosLuces = duenosLucesCuadro_;
+    // Transforms globales en preorden antes de la pasada de render: la
+    // recoleccion de luces y el dibujo los consultan sin subir por los
+    // padres mientras ningun Transform cambie.
+    sceneRegistry->actualizarTransformsGlobales();
+    lightSystem.collectLights(*sceneRegistry, luces, &duenosLuces);
     const int numLuces = static_cast<int>(luces.size());
 
     SceneRenderer::FrameContext ctx;
     ctx.gameObjects = getGameObjectsScene();
+    ctx.registro = sceneRegistry.get();
     ctx.apariencia = &apariencia;
     ctx.deltaTime = (start && !simulacionPausada)
                         ? (deltaTime * MotorScript::obtenerEscalaTiempo())
@@ -125,9 +134,10 @@ void GameScene::gameScene() {
     ctx.mostrarGrilla = ayudas.grilla && !vistaPreviaEscenaCompleta;
     ctx.modoMalla = ayudas.malla;
     ctx.selectedObject = objetoSeleccionado;
-    ctx.lights = luces.data();
+    // Sin luces se pasan punteros nulos, como un vector recien creado.
+    ctx.lights = luces.empty() ? nullptr : luces.data();
     ctx.lightCount = numLuces;
-    ctx.lightOwners = duenosLuces.data();
+    ctx.lightOwners = duenosLuces.empty() ? nullptr : duenosLuces.data();
     ctx.globalAmbient = lightSystem.getGlobalAmbient();
     ctx.framebufferWidth = fbW;
     ctx.framebufferHeight = fbH;
@@ -177,6 +187,11 @@ void GameScene::gameScene() {
         } else if (transicionandoViewport) {
             ctx.destinoAncho = std::max(4, static_cast<int>(rectTransicion.w));
             ctx.destinoAlto = std::max(4, static_cast<int>(rectTransicion.h));
+            // El tamano cambia en cada cuadro de la transicion: el objetivo se
+            // reserva del tamano de la ventana y se dibuja en un subrectangulo,
+            // en lugar de recrearlo en cada cuadro.
+            ctx.destinoReservaAncho = fbW;
+            ctx.destinoReservaAlto = fbH;
         } else {
             ctx.destinoAncho = (sceneViewW_ > 4.0f) ? static_cast<int>(sceneViewW_) : fbW;
             ctx.destinoAlto = (sceneViewH_ > 4.0f) ? static_cast<int>(sceneViewH_) : fbH;
@@ -201,6 +216,8 @@ void GameScene::gameScene() {
     ctx.fondo = fondo;
     ctx.camaraJuego = camaraActivaObj;
     ctx.vistaEditor = managerGUI != nullptr && !modoJuego;
+    // Las vistas previas de camara solo se muestran en ventanas del editor.
+    ctx.hayInterfazEditor = managerGUI != nullptr;
     ctx.escalaInterfaz = EscalaInterfaz::vigente();
 
     // Audio 3D: el listener vive en la camara del viewport actual.
@@ -326,12 +343,15 @@ void GameScene::gameScene() {
         ImTextureID tex = reinterpret_cast<ImTextureID>(
             backend_.imguiTextureId(sceneViewTarget_->getColorTexture()));
         if (tex != ImTextureID_Invalid) {
+            // Solo la parte en uso del objetivo (puede estar reservado mas
+            // grande), con la v invertida.
             ImGui::GetBackgroundDrawList()->AddImage(
                 tex,
                 ImVec2(rectTransicion.x, rectTransicion.y),
                 ImVec2(rectTransicion.x + rectTransicion.w,
                        rectTransicion.y + rectTransicion.h),
-                ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+                ImVec2(0.0f, sceneViewTarget_->getUvMaxV()),
+                ImVec2(sceneViewTarget_->getUvMaxU(), 0.0f));
         }
     }
     // Archivos del explorador soltados sobre la escena (viewport): crean el

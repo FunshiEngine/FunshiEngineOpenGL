@@ -19,7 +19,6 @@
 #include "UniformsSombras.h"
 
 #include <algorithm>
-#include <cstdio>
 
 #include "../Shaders/ShaderProgram.h"
 
@@ -32,20 +31,16 @@ int cantidadSlots(const std::vector<ProyectorSombra>& proyectores) {
     return std::min(kMaxProyectoresSombra, static_cast<int>(proyectores.size()));
 }
 
-void nombre(char* destino, std::size_t tam, const char* formato, int indice) {
-    std::snprintf(destino, tam, formato, indice);
-}
-
 }  // namespace
 
 void configurarSamplers(ShaderProgram& shader) {
     shader.use();
-    char texto[32];
+    // Las locations de cada slot se resuelven una vez por programa.
+    const int* mapas = shader.ubicacionesIndexadas("uShadowMap%d", kMaxProyectoresSombra);
+    const int* cubos = shader.ubicacionesIndexadas("uShadowCube%d", kMaxProyectoresSombra);
     for (int s = 0; s < kMaxProyectoresSombra; ++s) {
-        nombre(texto, sizeof(texto), "uShadowMap%d", s);
-        shader.setInt(texto, kUnidadSombra2D + s);
-        nombre(texto, sizeof(texto), "uShadowCube%d", s);
-        shader.setInt(texto, kUnidadSombraCubo + s);
+        shader.setIntEn(mapas[s], kUnidadSombra2D + s);
+        shader.setIntEn(cubos[s], kUnidadSombraCubo + s);
     }
 }
 
@@ -55,29 +50,30 @@ void subir(ShaderProgram& shader, const std::vector<ProyectorSombra>& proyectore
     const int cantidad = cantidadSlots(proyectores);
     shader.setInt("uShadowCount", cantidad);
 
-    char texto[40];
+    constexpr int kSlots = kMaxProyectoresSombra;
+    const int* matrices = shader.ubicacionesIndexadas("uShadowMatrix[%d]", kSlots);
+    const int* esCubo = shader.ubicacionesIndexadas("uShadowEsCubo[%d]", kSlots);
+    const int* indiceLuz = shader.ubicacionesIndexadas("uShadowLightIndex[%d]", kSlots);
+    const int* sesgos = shader.ubicacionesIndexadas("uShadowBias[%d]", kSlots);
+    const int* fuerzas = shader.ubicacionesIndexadas("uShadowStrength[%d]", kSlots);
+    const int* texeles = shader.ubicacionesIndexadas("uShadowTexel[%d]", kSlots);
+    const int* texelesMundo = shader.ubicacionesIndexadas("uShadowTexelMundo[%d]", kSlots);
+    const int* tanCampos = shader.ubicacionesIndexadas("uShadowTanCampo[%d]", kSlots);
+    const int* posLuces = shader.ubicacionesIndexadas("uShadowPosLuz[%d]", kSlots);
+    const int* distancias = shader.ubicacionesIndexadas("uShadowDistancia[%d]", kSlots);
     for (int s = 0; s < cantidad; ++s) {
         const ProyectorSombra& p = proyectores[static_cast<std::size_t>(s)];
-        nombre(texto, sizeof(texto), "uShadowMatrix[%d]", s);
-        shader.setMat4(texto, p.matrizLuz);
-        nombre(texto, sizeof(texto), "uShadowEsCubo[%d]", s);
-        shader.setInt(texto, p.esCubemap ? 1 : 0);
-        nombre(texto, sizeof(texto), "uShadowLightIndex[%d]", s);
-        shader.setInt(texto, p.indiceLuz);
-        nombre(texto, sizeof(texto), "uShadowBias[%d]", s);
-        shader.setFloat(texto, p.sesgo);
-        nombre(texto, sizeof(texto), "uShadowStrength[%d]", s);
-        shader.setFloat(texto, p.fuerza);
-        nombre(texto, sizeof(texto), "uShadowTexel[%d]", s);
-        shader.setFloat(texto, 1.f / static_cast<float>(p.resolucion > 0 ? p.resolucion : 1));
-        nombre(texto, sizeof(texto), "uShadowTexelMundo[%d]", s);
-        shader.setFloat(texto, p.tamanoTexelMundo);
-        nombre(texto, sizeof(texto), "uShadowTanCampo[%d]", s);
-        shader.setFloat(texto, p.tanCampo);
-        nombre(texto, sizeof(texto), "uShadowPosLuz[%d]", s);
-        shader.setVec3(texto, p.posicionLuz);
-        nombre(texto, sizeof(texto), "uShadowDistancia[%d]", s);
-        shader.setFloat(texto, p.distancia > 0.f ? p.distancia : 1.f);
+        shader.setMat4En(matrices[s], p.matrizLuz);
+        shader.setIntEn(esCubo[s], p.esCubemap ? 1 : 0);
+        shader.setIntEn(indiceLuz[s], p.indiceLuz);
+        shader.setFloatEn(sesgos[s], p.sesgo);
+        shader.setFloatEn(fuerzas[s], p.fuerza);
+        shader.setFloatEn(texeles[s],
+                          1.f / static_cast<float>(p.resolucion > 0 ? p.resolucion : 1));
+        shader.setFloatEn(texelesMundo[s], p.tamanoTexelMundo);
+        shader.setFloatEn(tanCampos[s], p.tanCampo);
+        shader.setVec3En(posLuces[s], p.posicionLuz);
+        shader.setFloatEn(distancias[s], p.distancia > 0.f ? p.distancia : 1.f);
     }
 }
 

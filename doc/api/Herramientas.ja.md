@@ -151,12 +151,22 @@
 |---|---|
 | `std::string demangle(const char * name)` | RTTI の型名から読みやすい名前を返す。GCC/Clang では `abi::__cxa_demangle` を使い（失敗した場合は元の名前）、MSVC では class-key のプレフィックスを取り除く。 |
 | `std::string nombreSimpleTipo(const std::string & nombre)` | 型の単純で移植性のある名前を返す。`demangle` でデマングルし、class-key のプレフィックスを除き、`::` の後の最後の要素を残す。`typeid` の生の名前と、すでに永続化された名前の両方を受け付ける。 |
-| `std::string nombreSimpleTipo(const std::type_info & tipo)` | `type_info` が記述する型の単純名を、その `name()` に `nombreSimpleTipo` を適用して返す。 |
+| `const std::string & nombreSimpleTipo(const std::type_info & tipo)` | `type_info` が記述する型の単純名を返す。その `name()` に `nombreSimpleTipo` を適用した結果と同じである。型ごとに一度だけ計算してスレッドセーフなグローバルキャッシュに保存し、以降の問い合わせではデマングルもコピーもせず、実行中ずっと有効な保存済みの名前への参照を返す。 |
 
 ## [`Herramientas/TypeUtils.cpp`](../../FunshiEngineGL/src/Herramientas/TypeUtils.cpp)
+
+### `struct (無名)::CacheNombresTipo`
+
+型の単純名のグローバルキャッシュ。`std::shared_mutex` と、`typeid()` の生の名前から単純名へのマップを持つ。破棄されないため、プログラム終了中にも問い合わせられる。
+
+### `struct (無名)::EntradaAtajoNombre`
+
+`nombreSimpleTipo` のスレッドごとの近道のエントリ。`type_info` のアドレス、グローバルキャッシュに保存された生の名前、単純名を持つ。近道は `type_info` のアドレスで索引付けされる 64 エントリの `thread_local` 配列で、各ヒットは生の名前を比較して確認する。
 
 ### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
 | `void quitarPrefijoClassKey(std::string & nombre)` | 受け取った文字列を変更し、名前の先頭から最初に見つかった class-key のプレフィックス（`class `、`struct `、`union `、または `enum `）を取り除く。 |
+| `CacheNombresTipo & cacheNombresTipo()` | 型名のグローバルキャッシュを返す。初回使用時に作成され、破棄されない。 |
+| `const std::pair<const std::string,std::string> & buscarOCalcularNombre(const std::type_info & tipo)` | 読み取りロックのもとで型をその生の名前でグローバルキャッシュから探し、なければ単純名を計算して書き込みロックのもとで挿入する。参照が安定した（生の名前、単純名）のエントリを返す。 |

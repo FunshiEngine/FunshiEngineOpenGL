@@ -28,7 +28,7 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 |---|---|
 | `float duracion() const` | クリップの長さ、すなわちキーフレームの最大時刻を返す。キーフレームがない場合は 0 を返す。 |
 | `void ordenarKeyframes()` | キーフレームを時間の昇順で安定ソートする。同じ時間のキーフレームは相対的な順序を保つ。 |
-| `PoseAnimacion evaluar(float tiempo) const` | 各チャンネルを、それを定義するキーフレームの間でのみ補間して、時刻 `tiempo`（秒）の姿勢を評価する。位置とスケールは線形に、回転はクォータニオンの slerp で補間し、前のキーフレームのイージングを適用する。範囲外では端のキーフレームを使う。キーフレームを持たないチャンネルは、返される `PoseAnimacion` でマークされないままになる。 |
+| `PoseAnimacion evaluar(float tiempo) const` | 各チャンネルを、それを定義するキーフレームの間でのみ補間して、時刻 `tiempo`（秒）の姿勢を評価する。位置とスケールは線形に、回転はクォータニオンの slerp で補間し、前のキーフレームのイージングを適用する。範囲外では端のキーフレームを使う。キーフレームを持たないチャンネルは、返される `PoseAnimacion` でマークされないままになる。キーフレームが時間順に並んでおり（NaN なし）、`tiempo` が NaN でない場合は、二分探索で時刻の位置を求め、チャンネルごとに切れ目より前でそのチャンネルを持つ最後のキーフレームと、切れ目以降の最初のキーフレームを取る。そうでない場合はすべてのキーフレームを走査する。どちらの経路も同じ組を選ぶ。 |
 
 ### フリー関数と内部関数
 
@@ -48,6 +48,7 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 | `void cuaternionARotacion(const glm::quat & qIn,float out[4])` | クォータニオンを `[ánguloEnGrados, ejeX, ejeY, ejeZ]` の形式に変換して `out` に書き込む。正規化し、`w` を非負に強制し、角度がほぼゼロの場合は Y 軸を使う。 |
 | `bool leerVectorFloat(const nlohmann::json & arr,int n,float * out)` | JSON リストからちょうど `n` 個の数値を `out` に読み込む。値がサイズ `n` の JSON リストでない場合や、いずれかの要素が数値でないか有限でない場合は `false` を返す。 |
 | `const char * nombreEasing(EasingAnimacion e)` | シリアライズ用にイージングのテキスト名を返す。`EasingAnimacion::Suave` の場合は `"suave"`、それ以外の場合は `"lineal"` である。 |
+| `bool keyframesOrdenados(const std::vector<KeyframeTransform> & keyframes)` | キーフレームの時間が減少せず、NaN を含まない場合に `true` を返す。 |
 
 ## [`Animacion/Esqueleto.h`](../../FunshiEngineGL/src/Animacion/Esqueleto.h)
 
@@ -95,8 +96,24 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 
 | 関数 | 説明 |
 |---|---|
-| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | 階層を先行順に走査して `tiempoSegundos` におけるクリップを評価し、ボーンごとのスキニング行列（最大 `kMaxHuesos`）を `outMatrices` に書き込む。`outGlobalesHuesos` が渡された場合は各ボーンのグローバルな姿勢も保存する。クリップのインデックスが無効な場合はレストポーズを評価し、`ignorarRootMotion` ではルートボーンのレストポーズの平行移動を保持する。 |
-| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | 2 つのクリップを評価し、[0, 1] に切り詰めた `factorBlend` に従って、そのローカルチャンネルを TRS ごとに（位置とスケールは線形補間、回転は slerp）ブレンドする。0 は A のみ、1 は B のみに相当する。両端の値や負のインデックスの場合は `evaluarPose` に委譲する。一方のクリップにチャンネルがないノードはレスト時の変換を使う。 |
+| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr,CacheEsqueleto * cache=nullptr)` | 階層を先行順に走査して `tiempoSegundos` におけるクリップを評価し、ボーンごとのスキニング行列（最大 `kMaxHuesos`）を `outMatrices` に書き込む。`outGlobalesHuesos` が渡された場合は各ボーンのグローバルな姿勢も保存する。クリップのインデックスが無効な場合はレストポーズを評価し、`ignorarRootMotion` ではルートボーンのレストポーズの平行移動を保持する。`memoria` を渡すと、新しく作る代わりにその作業用ベクターを再利用する。`cache` がある場合は、各ノードのチャンネル、各チャンネルのキーが整列しているかどうか、ボーンのルートノードをそこから取り、不足分を補う。キーが整列していれば区間を二分探索で求める。 |
+| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr,CacheEsqueleto * cache=nullptr)` | 2 つのクリップを評価し、[0, 1] に切り詰めた `factorBlend` に従って、そのローカルチャンネルを TRS ごとに（位置とスケールは線形補間、回転は slerp）ブレンドする。0 は A のみ、1 は B のみに相当する。両端の値や負のインデックスの場合は `evaluarPose` に委譲する。一方のクリップにチャンネルがないノードはレスト時の変換を使う。`memoria` を渡すと、新しく作る代わりにその作業用ベクターを再利用する。`cache` がある場合は、各ノードのチャンネル、各チャンネルのキーが整列しているかどうか、ボーンのルートノードをそこから取り、不足分を補う。キーが整列していれば区間を二分探索で求める。 |
+
+### `struct EvaluadorEsqueleto::Memoria`
+
+評価用の任意の作業メモリ。ノードのグローバル変換と、ノード名順（同名の場合はクリップ内の位置順）に並べたクリップ A と B のチャンネルを持つ。`AnimadorEsqueletico` のように頻繁に呼び出す側がこれを保持し、ベクターの容量を再利用する。呼び出し間で結果は保持しない。
+
+### `struct EvaluadorEsqueleto::CacheEsqueleto`
+
+評価の間で変わらない、スケルトンから導かれるデータ。クリップごとに各ノードのチャンネルと、各チャンネルの位置・回転・スケールのキーが時間順に並んでいるかどうか、さらにボーンのルートノードを持つ。評価が初めて必要としたときに計算される。渡す側は、評価するスケルトンに対応し、埋められて以降そのスケルトンが変更されていないことを保証する。
+
+| 関数 | 説明 |
+|---|---|
+| `void reiniciar()` | 別のスケルトンで使うためにキャッシュを空にする。すべてのクリップのデータとルートノードを破棄する。 |
+
+### `struct EvaluadorEsqueleto::CacheEsqueleto::Clip`
+
+キャッシュ内のクリップのデータ。計算済みかどうか、`ClipEsqueletico::canales` における各ノードのチャンネルのインデックス（同じノードに複数ある場合は最後のもの、ない場合は -1）、チャンネルごとの整列済みキーのビット（1 位置、2 回転、4 スケール）を持つ。
 
 ## [`Animacion/EvaluadorEsqueleto.cpp`](../../FunshiEngineGL/src/Animacion/EvaluadorEsqueleto.cpp)
 
@@ -104,18 +121,32 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 
 スケルタルチャンネルのサンプリングとブレンドで使用される、平行移動・回転（クォータニオン）・スケールへのローカル分解。
 
+### `struct (無名)::CanalesDeClip`
+
+クリップについて各ノードのチャンネルを探す仕組み。キャッシュのノード別テーブルと整列済みキーのビットを使い、キャッシュがない場合は名前順に並べたチャンネルの索引を使う。
+
+| 関数 | 説明 |
+|---|---|
+| `const CanalHueso * canalDe(std::size_t nodo,const std::string & nombre) const` | ノード `nodo`（名前 `nombre`）のチャンネルを、キャッシュのテーブルから、キャッシュがない場合は索引を名前で探して返す。チャンネルがない場合は `nullptr` を返す。 |
+| `std::uint8_t ordenDe(const CanalHueso & canal) const` | キャッシュにあるチャンネルの整列済みキーのビットを返す。キャッシュがない場合は 0（線形探索）を返す。 |
+
 ### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
 | `float tiempoEnTicks(const ClipEsqueletico & clip,float tiempoSegundos,bool bucle)` | 秒単位の時間をクリップの tick に変換する（クリップが正の値を定義しない場合は 1 秒あたり 25 tick）。`bucle` の場合は結果を長さの範囲内にラップし、ループなしの場合は [0, 長さ] に切り詰める。クリップに長さがない場合は 0 を返す。 |
-| `glm::vec3 muestrearVec3(const std::vector<ClaveVec3> & claves,float ticks,const glm::vec3 & porDefecto)` | `ClaveVec3` キーのリストを `ticks` で、それを挟む 2 つのキー間の線形補間によりサンプリングする。範囲外では端のキーを返し、リストが空の場合は `porDefecto` を返す。 |
-| `glm::quat muestrearQuat(const std::vector<ClaveQuat> & claves,float ticks)` | 回転キーのリストを `ticks` で、隣接するキー間の slerp によりサンプリングし、正規化したクォータニオンを返す。範囲外では端のキーを返し、リストが空の場合は単位クォータニオンを返す。 |
+| `glm::vec3 muestrearVec3(const std::vector<ClaveVec3> & claves,float ticks,const glm::vec3 & porDefecto,bool ordenadas)` | `ClaveVec3` キーのリストを `ticks` で、それを挟む 2 つのキー間の線形補間によりサンプリングする。範囲外では端のキーを返し、リストが空の場合は `porDefecto` を返す。`ordenadas` の場合は区間を二分探索で求める（線形探索と同じ区間）。 |
+| `glm::quat muestrearQuat(const std::vector<ClaveQuat> & claves,float ticks,bool ordenadas)` | 回転キーのリストを `ticks` で、隣接するキー間の slerp によりサンプリングし、正規化したクォータニオンを返す。範囲外では端のキーを返し、リストが空の場合は単位クォータニオンを返す。`ordenadas` の場合は区間を二分探索で求める。 |
 | `TrsLocal descomponerMat4(const glm::mat4 & m)` | 4×4 行列を平行移動、スケール（各列の長さ）、回転（スケールを除いた列から得た正規化クォータニオン）に分解する。 |
 | `glm::mat4 componerMat4(const TrsLocal & trs)` | `TrsLocal` から、平行移動 × 回転 × スケールの順で 4×4 行列を合成する。 |
-| `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks)` | `CanalHueso` の位置、回転、スケールのキーを `ticks` でサンプリングし、結果の `TrsLocal` を返す。デフォルトでは位置は 0、スケールは 1 である。 |
-| `std::unordered_map<std::string,const CanalHueso * > indexarCanales(const ClipEsqueletico * clip)` | ノード名から、クリップ内の対応する `CanalHueso` へのマップを構築する。`clip` が `nullptr` の場合は空のマップを返す。 |
+| `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks,std::uint8_t ordenadas)` | `CanalHueso` の位置、回転、スケールのキーを `ticks` でサンプリングし、結果の `TrsLocal` を返す。デフォルトでは位置は 0、スケールは 1 である。`ordenadas` はビット（1 位置、2 回転、4 スケール）で、どのキーのリストが時間順に並んでいるかを示す。 |
+| `void indexarCanales(const ClipEsqueletico * clip,std::vector<std::pair<const std::string *,const CanalHueso * >> & indice)` | クリップのチャンネルをノード名順（同名の場合はクリップ内の位置順）に並べて `indice` に入れる（容量は再利用する）。`clip` が `nullptr` の場合は空にする。 |
+| `const CanalHueso * buscarCanal(const std::vector<std::pair<const std::string *,const CanalHueso * >> & indice,const std::string & nombre)` | `indice` を二分探索してノード `nombre` のチャンネルを探す。クリップにそのノードのチャンネルが複数ある場合は最後のものを返す。ない場合は `nullptr` を返す。 |
 | `int encontrarIndiceNodoRaizHueso(const DatosEsqueleto & esqueleto)` | ボーンを持つ祖先が 1 つもない、ボーンを持つ最初のノード（ボーン階層のルート）のインデックスを返す。存在しない場合は -1 を返す。 |
+| `template<class Clave> bool clavesOrdenadas(const std::vector<Clave> & claves)` | キーの時間が減少せず、NaN を含まない場合に `true` を返す。 |
+| `template<class Clave> std::size_t buscarTramo(const std::vector<Clave> & claves,float ticks,bool ordenadas)` | `ticks < claves[i + 1].tiempo` となる最初のインデックス `i` を返し、ない場合は `claves.size() - 1` を返す。`ordenadas` でキーが 8 個以上ある場合は二分探索で求め、結果は線形走査と同じである。 |
+| `CanalesDeClip prepararCanales(const DatosEsqueleto & esqueleto,int indiceClip,const ClipEsqueletico * clip,IndiceCanales & indice,EvaluadorEsqueleto::CacheEsqueleto * cache)` | クリップ `indiceClip` のチャンネル探索を準備する（インデックスが無効な場合 `clip` は `nullptr`）。`cache` がある場合は、`indice` を作業メモリとして、クリップごとに一度だけ各ノードのチャンネルと整列済みキーのビットを計算する。キャッシュがない場合は、名前順に並べたチャンネルを `indice` に入れる。 |
+| `int indiceNodoRaiz(const DatosEsqueleto & esqueleto,EvaluadorEsqueleto::CacheEsqueleto * cache)` | ボーンのルートノード（`encontrarIndiceNodoRaizHueso`）を返す。キャッシュが渡された場合はそこから取り、そこに保存する。 |
 
 ## [`Animacion/GeometriaGrafoAnimacion.h`](../../FunshiEngineGL/src/Animacion/GeometriaGrafoAnimacion.h)
 
@@ -222,12 +253,12 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 
 ### `class MaquinaEstadosAnimacion`
 
-`GrafoAnimacion` の実行時評価器。グラフを所有せず参照のみを持つ。ブール・整数・浮動小数点・トリガーの各パラメータの現在値とアクティブな状態を保持し、フレームごとにトランジションを評価する。
+`GrafoAnimacion` の実行時評価器。グラフを所有せず参照のみを持つ。ブール・整数・浮動小数点・トリガーの各パラメータの現在値とアクティブな状態を保持し、フレームごとにトランジションを評価する。遷移の条件は最初に評価されるときに値とパラメータのインデックスへ解決され、遷移は遷移元の状態ごとにまとめられる。
 
 | 関数 | 説明 |
 |---|---|
-| `void reiniciarConGrafo(const GrafoAnimacion * grafo)` | マシンを指定されたグラフに関連付けて状態をリセットする。各パラメータの初期値を型に応じてロードし、トリガーを `false` にし、グラフの初期状態をアクティブにする（グラフがない場合や状態を持たない場合は 0）。 |
-| `void actualizarReferenciaGrafo(const GrafoAnimacion * grafo)` | パラメータをリセットせずに参照先のグラフを変更する。アクティブな状態が新しいグラフに存在しない場合は初期状態に移り、`nullptr` の場合はアクティブな状態を 0 にする。 |
+| `void reiniciarConGrafo(const GrafoAnimacion * grafo)` | マシンを指定されたグラフに関連付けて状態をリセットする。各パラメータの初期値を型に応じてロードし、トリガーを `false` にし、グラフの初期状態をアクティブにする（グラフがない場合や状態を持たない場合は 0）。解決済みのインデックスを無効にする。 |
+| `void actualizarReferenciaGrafo(const GrafoAnimacion * grafo)` | パラメータをリセットせずに参照先のグラフを変更する。アクティブな状態が新しいグラフに存在しない場合は初期状態に移り、`nullptr` の場合はアクティブな状態を 0 にする。解決済みのインデックスを無効にする。 |
 | `void setBool(const std::string & nombre,bool valor)` | ブール型パラメータ `nombre` の値を割り当てる。 |
 | `void setInt(const std::string & nombre,int valor)` | 整数型パラメータ `nombre` の値を割り当てる。 |
 | `void setFloat(const std::string & nombre,float valor)` | 浮動小数点型パラメータ `nombre` の値を割り当てる。有限でない値は無視する。 |
@@ -241,9 +272,24 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 | `std::string nombreEstadoActual() const` | アクティブな状態の名前を返す。ない場合は空文字列を返す。 |
 | `bool forzarEstadoPorId(int id)` | 遷移を評価せずに、識別子 `id` の状態を直接有効にする。グラフがない場合や状態が存在しない場合は `false` を返す。 |
 | `bool forzarEstadoPorNombre(const std::string & nombre)` | 指定した名前を持つ最初の状態を直接有効にする。グラフがない場合や状態が存在しない場合は `false` を返す。 |
-| `bool evaluarTransiciones(bool clipFinalizado,float * blendOut=nullptr)` | まずアクティブな状態から出る遷移を、次に「Any State」からの遷移を評価し、すべての条件を満たす最初のものを適用する（`clipFinalizado` で `esperarFinClip` を考慮する。条件のない遷移はクリップの終了時にのみ発火する）。適用時にはそのトリガーを消費し、状態を変更し、`blendOut` が null でなければブレンドの長さを書き込んで、`true` を返す。 |
-| `bool cumpleCondicion(const CondicionTransicionAnim & cond) const` | パラメータの現在値に対して条件を評価する。現在値がない場合は宣言されたパラメータの初期値を使う。パラメータの型（整数、真偽値、または等価判定に許容誤差 1e-4 を用いる浮動小数点）に応じて比較し、条件を満たす場合は `true` を返す。 |
-| `void consumirTriggersDe(const TransicionAnimacion & tr)` | 指定した遷移の `Disparado` 条件で使われるトリガーを `false` にする。 |
+| `bool evaluarTransiciones(bool clipFinalizado,float * blendOut=nullptr)` | まずアクティブな状態から出る遷移を、次に「Any State」からの遷移を評価し、すべての条件を満たす最初のものを適用する（`clipFinalizado` で `esperarFinClip` を考慮する。条件のない遷移はクリップの終了時にのみ発火する）。適用時にはそのトリガーを消費し、状態を変更し、`blendOut` が null でなければブレンドの長さを書き込んで、`true` を返す。事前に、インデックスが無効な場合やパラメータまたは遷移の数が変わった場合はインデックスを解決し、遷移元の状態ごとにまとめた遷移をグラフの順に走査する。 |
+| `void invalidarIndices()` | 次の評価でパラメータと遷移のインデックスを解決し直すようにする。参照しているグラフがその場で変更されたときに呼ぶ。 |
+| `bool cumpleCondicion(const CondicionTransicionAnim & cond,const CondicionResuelta & resuelta) const` | 解決済みの条件をパラメータの現在値に対して評価する。現在値がない場合は宣言されたパラメータの初期値を使う。パラメータの型（整数、真偽値、または等価判定に許容誤差 1e-4 を用いる浮動小数点）に応じて比較し、条件を満たす場合は `true` を返す。 |
+| `void consumirTriggersDe(std::size_t transicion)` | そのインデックスの遷移の `Disparado` 条件で使われるトリガーを `false` にする。 |
+| `int indiceValores(const std::string & nombre)` | 名前の現在値のインデックスを返す。まだ存在しない場合は（すべて未設定として）作成する。 |
+| `const ValoresParametro * buscarValores(const std::string & nombre) const` | 名前の現在値を返す。存在しない場合は `nullptr` を返す。 |
+| `int indiceParametro(const std::string & nombre) const` | その名前を持つ最初に宣言されたパラメータのインデックスを返す。ない場合は -1 を返す。 |
+| `CondicionResuelta resolverCondicion(const CondicionTransicionAnim & cond) const` | 値を作成せずに条件を名前で解決する。インデックスの解決後に条件の数が変わった遷移で使われる。 |
+| `void asegurarIndices()` | インデックスが無効な場合や、グラフのパラメータまたは遷移の数が変わった場合に、すべての遷移の条件を解決し、遷移元の状態ごとにまとめる。 |
+| `bool condicionesResueltas(std::size_t transicion) const` | 遷移の解決済み条件が、現在の条件の数とまだ一致する場合に `true` を返す。 |
+
+### `struct MaquinaEstadosAnimacion::ValoresParametro`
+
+パラメータ名の現在値。型（真偽値、整数、浮動小数点、トリガー）ごとに 1 つずつあり、それぞれ設定済みか未設定かを持つ。未設定の場合、読み取りはデフォルト値を使う。
+
+### `struct MaquinaEstadosAnimacion::CondicionResuelta`
+
+解決済みの条件。そのパラメータの現在値のインデックスと、その名前を持つ最初に宣言されたパラメータのインデックス（ない場合は -1）を持つ。
 
 ### フリー関数と内部関数
 

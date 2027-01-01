@@ -34,6 +34,40 @@
 
 namespace AdaptadorFlujo {
 
+namespace detalle {
+
+// Fin del payload que acota las lecturas de `leer` sobre un flujo. `flujo`
+// nulo significa sin limite: se lee hasta el final, como en v1.
+struct LimiteLectura {
+    const std::istream* flujo = nullptr;
+    std::streampos fin = std::streampos(-1);
+};
+
+inline LimiteLectura& limiteActual() {
+    thread_local LimiteLectura limite;
+    return limite;
+}
+
+}  // namespace detalle
+
+// Mientras vive, `leer` sobre `flujo` copia solo hasta la posicion absoluta
+// `fin` (el final del payload del componente en FOB2 v2) en lugar de hasta el
+// final del flujo. Con `flujo` nulo no hay limite. Al destruirse restaura el
+// limite anterior, asi que se puede anidar.
+class LimitePayload {
+public:
+    LimitePayload(const std::istream* flujo, std::streampos fin) noexcept
+        : previo_(detalle::limiteActual()) {
+        detalle::limiteActual() = detalle::LimiteLectura{flujo, fin};
+    }
+    ~LimitePayload() { detalle::limiteActual() = previo_; }
+    LimitePayload(const LimitePayload&) = delete;
+    LimitePayload& operator=(const LimitePayload&) = delete;
+
+private:
+    detalle::LimiteLectura previo_;
+};
+
 // Vuelca lo escrito al flujo del .db.
 inline void escribir(std::ostream* archivo, const funshi::escena::Escritor& out) {
     if (!archivo || out.tamano() == 0) return;
@@ -41,7 +75,8 @@ inline void escribir(std::ostream* archivo, const funshi::escena::Escritor& out)
                    static_cast<std::streamsize>(out.tamano()));
 }
 
-// Lee desde la posicion actual del flujo hasta el final, decodifica con
+// Lee desde la posicion actual del flujo hasta el final (o hasta el fin del
+// payload si hay un LimitePayload activo para este flujo), decodifica con
 // `decodificar(Lector&)` y deja el cursor justo despues de lo consumido, como
 // si el componente hubiera leido directo del flujo. Si el bloque esta
 // truncado o es invalido, el flujo queda en fallo (igual que una lectura corta
@@ -51,8 +86,19 @@ bool leer(std::istream* archivo, Decodificar&& decodificar) {
     if (!archivo || !*archivo) return false;
     const std::streampos inicio = archivo->tellg();
     if (inicio == std::streampos(-1)) return false;
-    const funshi::escena::Bytes resto((std::istreambuf_iterator<char>(*archivo)),
-                                      std::istreambuf_iterator<char>());
+    funshi::escena::Bytes resto;
+    const detalle::LimiteLectura& limite = detalle::limiteActual();
+    if (limite.flujo == archivo && limite.fin != std::streampos(-1)) {
+        const std::streamoff disponible = limite.fin - inicio;
+        if (disponible > 0) {
+            resto.resize(static_cast<std::size_t>(disponible));
+            archivo->read(reinterpret_cast<char*>(resto.data()), disponible);
+            resto.resize(static_cast<std::size_t>(archivo->gcount()));
+        }
+    } else {
+        resto.assign(std::istreambuf_iterator<char>(*archivo),
+                     std::istreambuf_iterator<char>());
+    }
     archivo->clear();
     funshi::escena::Lector in(resto);
     decodificar(in);

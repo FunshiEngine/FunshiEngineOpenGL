@@ -90,6 +90,7 @@ classDiagram
     class FileSystemWatcher {
         +huboCambiosYConsumir() bool
         +tieneVigilanciaNativa() bool
+        +vigilaContenido() bool
     }
     class FileSelection {
         <<struct>>
@@ -125,7 +126,7 @@ classDiagram
 ```
 
 - **`GestorDeArchivos`**: `ArbolEnlazado<File*>` tree (`File` / `Carpeta`), CRUD, and `mover()` with protection against overwrites and cycles.
-- **`FileSystemWatcher`**: on Linux, `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` with one watch per folder, drained once per frame from the GUI thread. On platforms without inotify, `huboCambiosYConsumir()` compares every 3000 ms (`INTERVALO_POLLING_DEFECTO`) the root's `std::filesystem::last_write_time` with `ultimoMtimeRaiz_`; the resolution of that timestamp depends on the standard library (with the MinGW CRT it comes from `stat` and has 1 s resolution), so several changes within the same second produce a single detection.
+- **`FileSystemWatcher`**: on Linux, `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` with one watch per folder, drained once per frame from the GUI thread. On platforms without inotify, `huboCambiosYConsumir()` compares every 3000 ms (`INTERVALO_POLLING_DEFECTO`) the root's `std::filesystem::last_write_time` with `ultimoMtimeRaiz_`; the resolution of that timestamp depends on the standard library (with the MinGW CRT it comes from `stat` and has 1 s resolution), so several changes within the same second produce a single detection. With `vigilarContenido` set to `false` the mask leaves out `IN_MODIFY`: that is how `FileManager` creates it for the explorer, which only shows paths; the `Memory` and scene binaries watchers keep reporting writes.
 - **`FileSelection`**: state shared between the file browser's tree and grid; `contadorCambios` increases with each editor file operation, and `TreeFilesInterface` rebuilds the tree when it differs from `ultimoContadorVisto`.
 - **`ContentFolderInterface` cache**: stores the listing of the visible folder by path and `mtime` (`cacheCarpeta`, `cacheMtime`); `invalidarCache()` clears it in the same frame as each delete, paste, import, drag, or folder change, without waiting for the directory's `mtime` to change.
 - **Drop (`ReceptorDropGlfw`)**: the GLFW callback enqueues the paths into a mutex-protected queue and the view drains them (`drenar()`) during its GUI frame.
@@ -135,7 +136,7 @@ classDiagram
 | Component | Purpose |
 |---|---|
 | `Proceso::ejecutar` / `ejecutarConBloque` (`FileManager/Procesos/`) | Launches processes without a shell. Windows: `CreateProcessW` with `CREATE_NO_WINDOW`; the internal function `lanzar()`, which receives the UTF-16 environment block, adds `CREATE_UNICODE_ENVIRONMENT` when a block is present. POSIX: `argv`/`envp` prepared before `fork`, `dup2`, `execvp`, and `waitpid` |
-| `Binario` (`GestorDeArchivos/`) | Non-copyable wrapper over binary `ofstream`/`ifstream` |
+| `Binario` (`GestorDeArchivos/`) | Non-copyable wrapper over binary `ofstream`/`ifstream` or an already open external stream |
 
 ---
 
@@ -244,12 +245,12 @@ Location: `src/Inspeccion/{ApiEscena.h,InspeccionEscena.*,PropiedadesComponentes
 
 ### 5.2 Integrated Terminal (`Terminal/`)
 
-Location: `src/Terminal/{TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`.
+Location: `src/Terminal/{BufferSalidaTerminal.*,TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`.
 
 - **`TerminalSession`**:
   - **Windows**: `CreatePseudoConsole` (ConPTY) + `CreateProcessW` with `EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT` + Job Object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
   - **POSIX**: `openpty()` + `FD_CLOEXEC`, pre-building `argv`/`envp` before `fork()`, closing file descriptors `>= 3` in the child via `SYS_close_range`, non-blocking master (`O_NONBLOCK`) read with `poll()`, orderly shutdown with `SIGHUP`, `350 ms` drain window, and `SIGKILL` if it does not exit.
-  - Output buffer capped at `1 MiB` aligned to UTF-8 codepoint boundaries.
+  - Unread output in `BufferSalidaTerminal`: a ring capped at `1 MiB` where each new block overwrites the oldest bytes without shifting the rest; the cut moves back over the UTF-8 continuation bytes that precede it.
 - **`TerminalEmulator`**: 10-state machine (`Texto`, `Escape`, `EscapeIntermedio`, `Csi`, `Osc`, `OscEscape`, `Dcs`, `DcsEscape`, `Apc`, `ApcEscape`), `2000`-line scrollback, full SGR attributes (256-color palette and 24-bit RGB `38;2`/`48;2`), alternate screen, DEC 1006 (SGR mouse), DEC 2026 (synchronized output), and Unicode column widths (`TerminalUnicode`).
 
 ---
@@ -292,7 +293,7 @@ flowchart TD
 
 ## 7. Diagnostics System (`Diagnosticos/`)
 
-Location: `src/Diagnosticos/RegistroDiagnosticos.{h,cpp}`.
+Location: `src/Diagnosticos/{RegistroDiagnosticos,EscritorDiagnosticos}.{h,cpp}`.
 
 ```mermaid
 flowchart LR
@@ -307,3 +308,4 @@ flowchart LR
 
 - Each JSONL line records `{"timestamp","level","module","message","project","exception","stack"}` using `nlohmann::json::error_handler_t::replace`.
 - `registrarExcepcionDiagnostica()` captures the type and stack trace of `RuntimeException` when applicable; switching projects via `usarProyecto(nombre)` switches files and reloads up to the last `2000` valid lines while tolerating truncated lines.
+- Lines are written with `EscritorDiagnosticos` under the mutex and reach the disk before `registrar()` returns. On POSIX the file stays open between events (`O_APPEND`) and is reopened if the path no longer names the same file; `limpiarTodo()` and `insertarAntes()` rewrite it truncated and `cambiarArchivo()` releases it. On Windows it is opened and closed on every event.

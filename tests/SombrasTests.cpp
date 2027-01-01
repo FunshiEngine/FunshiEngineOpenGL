@@ -358,6 +358,21 @@ void testSeleccionSinCandidatos() {
           "el candidato se cuenta como descartado por el limite");
 }
 
+// El aviso de luces fuera por el limite sale cuando cambia la cantidad, no en
+// cada cuadro, y vuelve a salir si la cantidad paso por 0.
+void testAvisoLimiteProyectores() {
+    Rendering::AvisoLimiteProyectores aviso;
+    CHECK(!aviso.debeAvisar(0), "sin luces fuera no se avisa");
+    CHECK(aviso.debeAvisar(2), "la primera vez que quedan luces fuera se avisa");
+    CHECK(!aviso.debeAvisar(2), "con la misma cantidad no se repite el aviso");
+    CHECK(!aviso.debeAvisar(2), "el aviso no se repite en cuadros siguientes");
+    CHECK(aviso.debeAvisar(3), "si cambia la cantidad se avisa de nuevo");
+    CHECK(aviso.debeAvisar(2), "si baja sin llegar a 0 tambien se avisa");
+    CHECK(!aviso.debeAvisar(0), "al volver a 0 no se avisa");
+    CHECK(aviso.debeAvisar(2),
+          "tras volver a 0 la misma cantidad de antes se avisa otra vez");
+}
+
 void testMapaDeSombras() {
     BackendFalso backend;
     MapaSombras mapa(backend);

@@ -55,7 +55,6 @@
 | 関数 | 説明 |
 |---|---|
 | `std::vector<std::string> generateStackTrace()` | 現在のスタックから最大 100 フレームを取得し、それぞれの名前を返す。Windows では `CaptureStackBackTrace` と `SymFromAddr` を、Linux では `dladdr` と `abi::__cxa_demangle` によるデマングルを伴う `backtrace` を使う。Android では利用できないことを示す単一のテキストを返す。 |
-| `std::string formatStackTrace()` | 取得したスタックを整形するために宣言された private メソッド。ソースコード中に定義はなく、どの関数からも呼び出されない。 |
 | `explicit RuntimeException(const string & msg,const string & tipo="RuntimeException")` | メッセージ `msg` で例外を構築し、`generateStackTrace` でコールスタックを取得し、`tipo` を例外の型名として保存する（デフォルトは `"RuntimeException"`）。 |
 | `std::string getStackTrace() const` | `what()` のメッセージに続けて "Stack Trace:" と、キャプチャした各フレームごとに 1 行の "\tat <marco>" を並べたテキストを返す。 |
 | `const std::string & getTipoExcepcion() const` | 構築時に保存された例外型の名前への参照を返す。 |

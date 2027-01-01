@@ -24,12 +24,16 @@
 #include "NombreUnico.h"
 #include "SimpleObject.h"
 
+namespace {
+// Contador de proceso como pista de arranque: el primer "Objeto N" no tiene
+// que recorrer el arbol entero para saber que `Objeto 1` ya existe. Lo
+// comparten createSimpleObject(raiz) y createSimpleObjectSinNombre.
+int contadorObjetos = 0;
+} // namespace
+
 std::unique_ptr<GameObject> GameObjectFactory::createSimpleObject(
     const GameObject* raiz) {
     auto objeto = std::make_unique<SimpleObject>();
-    // Contador de proceso como pista de arranque: el primer "Objeto N" no
-    // tiene que recorrer el arbol entero para saber que `Objeto 1` ya existe.
-    static int contadorObjetos = 0;
     const std::string nombre =
         NombresUnicos::porDefecto("Objeto", contadorObjetos, raiz);
     std::snprintf(objeto->inputName, sizeof(objeto->inputName), "%s",
@@ -42,8 +46,9 @@ std::unique_ptr<GameObject> GameObjectFactory::createSimpleObject(
     auto objeto = std::make_unique<SimpleObject>();
     std::string elegido = nombre;
     if (elegido.empty()) {
-        static int contadorObjetos = 0;
-        elegido = NombresUnicos::porDefecto("Objeto", contadorObjetos, raiz);
+        // Esta sobrecarga lleva su propio contador.
+        static int contadorPropio = 0;
+        elegido = NombresUnicos::porDefecto("Objeto", contadorPropio, raiz);
     } else {
         // El nombre pedido se respeta tal cual si esta libre; si ya lo usa
         // otro objeto del arbol, se le anade un sufijo numerico.
@@ -58,4 +63,10 @@ std::unique_ptr<GameObject> GameObjectFactory::createSimpleObject(
     std::snprintf(objeto->inputName, sizeof(objeto->inputName), "%s",
                   elegido.c_str());
     return objeto;
+}
+
+std::unique_ptr<GameObject> GameObjectFactory::createSimpleObjectSinNombre(
+    const GameObject* raiz) {
+    NombresUnicos::avanzarContador("Objeto", contadorObjetos, raiz);
+    return std::make_unique<SimpleObject>();
 }

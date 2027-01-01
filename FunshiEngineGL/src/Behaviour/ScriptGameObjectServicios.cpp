@@ -509,22 +509,32 @@ void procesarPeticionesObjetos() {
         descartarPeticionesObjetos();
         return;
     }
-    for (AltaPendiente& alta : altasPendientes_) {
-        if (!alta.objeto) continue;
-        GameObject* padre = (alta.padre && g_escena->contains(alta.padre))
-                                ? alta.padre
-                                : nullptr;
-        GameObject* insertado =
-            g_editor->createGameObject(std::move(alta.objeto), padre);
-        // createGameObject no registra cuerpos (solo addComponent lo hace):
-        // el clon o el objeto nuevo con RigidBody entraria al mundo jamas.
-        if (insertado && insertado->getComponent<RigidBody>())
-            g_editor->refreshRigidBody(insertado);
+    {
+        // Las altas entran en modo lote: la vista plana se reconstruye una
+        // sola vez al cerrar el lote y no por cada objeto. El lote se cierra
+        // antes de aplicar componentes y bajas, que leen la vista.
+        struct LoteAltas {
+            SceneRegistry* escena;
+            explicit LoteAltas(SceneRegistry* e) : escena(e) { escena->iniciarCargaLote(); }
+            ~LoteAltas() { escena->finalizarCargaLote(); }
+            LoteAltas(const LoteAltas&) = delete;
+            LoteAltas& operator=(const LoteAltas&) = delete;
+        } lote(g_escena);
+        for (AltaPendiente& alta : altasPendientes_) {
+            if (!alta.objeto) continue;
+            GameObject* padre = g_escena->resolver(alta.padre);
+            GameObject* insertado =
+                g_editor->createGameObject(std::move(alta.objeto), padre);
+            // createGameObject no registra cuerpos (solo addComponent lo hace):
+            // el clon o el objeto nuevo con RigidBody entraria al mundo jamas.
+            if (insertado && insertado->getComponent<RigidBody>())
+                g_editor->refreshRigidBody(insertado);
+        }
     }
     altasPendientes_.clear();
     for (ComponentePendiente& item : componentesPendientes_) {
         if (!item.objeto || !item.componente ||
-            !g_escena->contains(item.objeto))
+            g_escena->resolver(item.handle) != item.objeto)
             continue;
         if (dynamic_cast<Collider*>(item.componente.get())) {
             if (item.objeto->getComponent<Collider>()) continue;
@@ -537,8 +547,9 @@ void procesarPeticionesObjetos() {
         g_editor->addComponent(item.objeto, std::move(item.componente));
     }
     componentesPendientes_.clear();
-    for (GameObject* o : bajasPendientes_) {
-        if (o && g_escena->contains(o)) g_editor->deleteGameObject(o);
+    for (const BajaPendiente& baja : bajasPendientes_) {
+        if (GameObject* o = g_escena->resolver(baja.handle))
+            g_editor->deleteGameObject(o);
     }
     bajasPendientes_.clear();
 }

@@ -6,7 +6,34 @@ Cada arquivo de `FunshiEngineGL/src/` aparece com suas classes, structs, uniões
 
 ## Rendering/Backend
 
-Camada de abstração gráfica do motor. `IRenderBackend` define o contrato por handles opacos para malhas, lotes de linhas e partículas, texturas 2D, arrays e cubemaps, programas de shaders e uniforms, render targets, mapas de sombras, leitura de pixels e estado do pipeline; `OpenGL3Backend` o implementa sobre OpenGL 3.3 core ou OpenGL ES 3 com funções carregadas por ponteiro, e `CapacidadesGrafico` descreve as funções opcionais do contexto real.
+Camada de abstração gráfica do motor. `IRenderBackend` define o contrato por handles opacos para malhas, lotes de linhas e partículas, texturas 2D, arrays e cubemaps, programas de shaders e uniforms, render targets, mapas de sombras, leitura de pixels e estado do pipeline; `OpenGL3Backend` o implementa sobre OpenGL 3.3 core ou OpenGL ES 3 com funções carregadas por ponteiro, `CapacidadesGrafico` descreve as funções opcionais do contexto real e `CacheEstadoGL` anota o estado de GL que muda a cada desenho para não repetir chamadas.
+
+### [`Rendering/Backend/CacheEstadoGL.h`](../../FunshiEngineGL/src/Rendering/Backend/CacheEstadoGL.h)
+
+#### `class Rendering::Backend::CacheEstadoGL`
+
+Cópia do estado do OpenGL que o backend muda a cada desenho: programa em uso, mescla e sua função, teste e máscara de profundidade, deslocamento de polígonos, unidade de textura ativa e textura vinculada em cada (unidade, alvo) das primeiras 32 unidades. Não chama GL: cada método recebe o valor a fixar, anota-o e retorna `true` só se difere do anotado ou este é desconhecido, isto é, quando a chamada a GL é necessária. Só é válida se toda mudança desse estado passa por ela; é invalidada após código que mexe em GL por conta própria ou num contexto novo.
+
+| Função | Descrição |
+|---|---|
+| `CacheEstadoGL()` | Constrói a cópia com todo o estado desconhecido. |
+| `void invalidar()` | Esquece todo o estado anotado, incluindo a unidade ativa e as texturas: a próxima chamada de cada estado retorna `true`. |
+| `bool programa(std::uint32_t nombre)` | Anota o programa em uso (`glUseProgram`); retorna `true` se mudou. |
+| `void programaBorrado(std::uint32_t nombre)` | Se `nombre` é o programa anotado, torna-o desconhecido (GL pode reutilizar o nome). |
+| `bool mezcla(bool activa)` | Anota se `GL_BLEND` está ativa; retorna `true` se mudou. |
+| `bool funcionMezcla(int modo)` | Anota a função de mescla, identificada pelo modo de mescla do backend; retorna `true` se mudou. |
+| `bool pruebaProfundidad(bool activa)` | Anota se `GL_DEPTH_TEST` está ativo; retorna `true` se mudou. |
+| `bool mascaraProfundidad(bool escribe)` | Anota o valor de `glDepthMask`; retorna `true` se mudou. |
+| `bool desplazamiento(bool activo)` | Anota se `GL_POLYGON_OFFSET_FILL` está ativo; retorna `true` se mudou. |
+| `bool valoresDesplazamiento(float factor,float unidades)` | Anota o fator e as unidades de `glPolygonOffset`; retorna `true` se algum mudou. |
+| `bool unidadActiva(int unidad)` | Anota a unidade de textura ativa (`glActiveTexture`); retorna `true` se mudou. |
+| `bool textura(ObjetivoTextura objetivo,std::uint32_t nombre)` | Anota a textura vinculada no alvo da unidade ativa (`glBindTexture`), também para as criações e envios que vinculam nela; retorna `true` se mudou. Com a unidade ativa desconhecida ou fora das anotadas retorna `true` sem anotar. |
+| `void texturaBorrada(std::uint32_t nombre)` | Torna desconhecidos as unidades e alvos que tinham a textura `nombre` vinculada. |
+| `static bool cambiarBool(int & anotado,bool valor)` | Anota um estado booleano e retorna `true` se diferia do anotado. |
+
+#### `enum Rendering::Backend::CacheEstadoGL::ObjetivoTextura`
+
+Alvo de vínculo de uma textura dentro de uma unidade: `Textura2D`, `Cubo` ou `Arreglo2D`; cada um é anotado separadamente.
 
 ### [`Rendering/Backend/CapacidadesGrafico.h`](../../FunshiEngineGL/src/Rendering/Backend/CapacidadesGrafico.h)
 
@@ -124,6 +151,7 @@ Contrato do backend gráfico: cria e destrói recursos de GPU por handles opacos
 | `virtual void clearScreenRgba(const float color[4])` | Limpa o framebuffer com uma cor RGBA; a implementação padrão delega para `clearScreen`. |
 | `virtual void clearDepth()` | Limpa apenas o buffer de profundidade; a implementação padrão não faz nada. |
 | `virtual void applyBaseState() = 0` | Método virtual puro: aplica o estado base do contexto recém-criado (teste de profundidade e multisample). |
+| `virtual void invalidarEstadoCacheado()` | Esquece o estado que o backend tem anotado para não repetir chamadas (programa, mescla, profundidade, texturas por unidade); é chamado após código que muda o estado sem passar pelo backend, como o desenho do ImGui. A implementação padrão não faz nada. |
 | `virtual void setClearColor(const float color[3]) = 0` | Método virtual puro: define a cor de limpeza do framebuffer. |
 | `virtual const char * diagnosticoGPU() const = 0` | Método virtual puro: retorna um texto com as informações da GPU e do contexto para os registros de inicialização. |
 | `virtual void setBlendEnabled(bool enabled) = 0` | Método virtual puro: ativa ou desativa a mesclagem do framebuffer. |
@@ -159,11 +187,11 @@ Imagens RGBA8 das seis faces de um cubemap (+X, -X, +Y, -Y, +Z, -Z) com dimensõ
 
 #### `class Rendering::Backend::OpenGL3Backend`
 
-Implementação de `IRenderBackend` sobre OpenGL 3.3 core ou OpenGL ES 3. Traduz os handles para os nomes GL reais, mantém tabelas de malhas, lotes, render targets, alvos de profundidade, texturas e arrays com seus tamanhos, mantém em cache o estado de faces e de mescla e gerencia o VBO de instâncias, o VAO de tela cheia e as cópias assíncronas de cor.
+Implementação de `IRenderBackend` sobre OpenGL 3.3 core ou OpenGL ES 3. Traduz os handles para os nomes GL reais, mantém tabelas de malhas, lotes, render targets, alvos de profundidade, texturas e arrays com seus tamanhos, anota numa `CacheEstadoGL` o programa, a mescla, a profundidade, o deslocamento de polígonos e as texturas por unidade (além do estado de faces) para chamar GL só quando mudam, e gerencia o VBO de instâncias, o VAO de tela cheia e as cópias assíncronas de cor.
 
 | Função | Descrição |
 |---|---|
-| `bool init() override` | Carrega as funções do OpenGL com `GLFuncs::init` e, se teve sucesso, também as de framebuffer; retorna o resultado do carregamento principal. |
+| `bool init() override` | Invalida o estado anotado, carrega as funções de OpenGL com `GLFuncs::init` e, se teve sucesso, também as de framebuffer; retorna o resultado da carga principal. |
 | `bool available() const override` | Retorna `GLFuncs::available()`. |
 | `void shutdown() override` | Libera o VBO de instâncias e o VAO de tela cheia se existirem. |
 | `Handle createMesh(const MeshData & data) override` | Cria um VAO com até oito buffers: posições (atributo 0, obrigatório), normais (1), UV (2), tangentes e bitangentes (3 e 4), identificadores e pesos de ossos (5 e 6) e índices. Os atributos opcionais só são enviados se houver um por vértice; retorna o VAO como handle, ou `kInvalidHandle` se faltarem dados ou o envio falhar. |
@@ -184,21 +212,21 @@ Implementação de `IRenderBackend` sobre OpenGL 3.3 core ou OpenGL ES 3. Traduz
 | `void updateParticulasBatch(Handle batch,const float * vertices,std::size_t vertexCount) override` | Volta a enviar os vértices do lote de partículas com `glBufferData` em modo dinâmico; ignora handles desconhecidos ou dados vazios. |
 | `void drawParticulasBatch(Handle batch,unsigned int vertexCount) override` | Desenha `vertexCount` vértices do lote de partículas como triângulos e registra o desenho nas estatísticas. |
 | `Handle createTexture2D(const Image2D & image) override` | Cria uma textura 2D com o formato, o filtro e o ajuste de borda da imagem (o filtro de vizinho mais próximo força o ajuste à borda), gera mipmaps se solicitados e disponíveis, e registra seu tamanho (no OpenGL ES converte `R16` em floats). Retorna o nome da textura como handle, ou `kInvalidHandle` se a imagem não for válida. |
-| `void destroyTexture2D(Handle texture) override` | Apaga a textura 2D e seu registro de tamanho. |
-| `void bindTexture2D(Handle texture,int unit) override` | Ativa a unidade `unit` e vincula a textura 2D (ou a desvincula se o handle for inválido). |
+| `void destroyTexture2D(Handle texture) override` | Apaga a textura 2D e seu registro de tamanho; as unidades que a tinham vinculada ficam desconhecidas no cache de estado. |
+| `void bindTexture2D(Handle texture,int unit) override` | Ativa a unidade `unit` e vincula a textura 2D (ou a desvincula se o handle for inválido); cada chamada a GL só é feita se mudam a unidade ativa ou a textura anotada nessa unidade. |
 | `void updateTexture2D(Handle texture,const Image2D & image) override` | Reescreve a textura completa com `glTexSubImage2D` se tamanho e formato registrados coincidirem; caso contrário, realoca o armazenamento com `glTexImage2D` e atualiza o registro. Ignora handles ou imagens inválidos. |
 | `Handle createTexture2DArray(const DescArregloTexturas2D & desc) override` | Cria um `GL_TEXTURE_2D_ARRAY` vazio com as dimensões, camadas, formato, filtro e ajuste do descritor e registra seus dados. Retorna `kInvalidHandle` se o descritor não for válido, faltarem funções 3D ou o GL reportar erro. |
-| `void destroyTexture2DArray(Handle texture) override` | Apaga o array de texturas e seu registro. |
-| `void bindTexture2DArray(Handle texture,int unit) override` | Ativa a unidade `unit` e vincula o array de texturas (ou o desvincula se o handle for inválido). |
+| `void destroyTexture2DArray(Handle texture) override` | Apaga o array de texturas e seu registro; as unidades que o tinham vinculado ficam desconhecidas no cache de estado. |
+| `void bindTexture2DArray(Handle texture,int unit) override` | Ativa a unidade `unit` e vincula o array de texturas (ou o desvincula se o handle for inválido); cada chamada a GL só é feita se mudam a unidade ativa ou o array anotado nessa unidade. |
 | `void updateTexture2DArray(Handle texture,int capa,int x,int y,const Image2D & image) override` | Escreve um retângulo da camada `capa` do array com `glTexSubImage3D`; não faz nada se a região ou a camada ficarem fora do array, se o formato não coincidir ou se faltarem funções. |
 | `void generateMipmaps2DArray(Handle texture) override` | Regenera os mipmaps do array se ele foi criado com mipmaps e a função estiver disponível. |
 | `void updateTexture2DRegion(Handle texture,int x,int y,const Image2D & image) override` | Escreve um retângulo da textura 2D com `glTexSubImage2D`; não faz nada se a região não couber na textura registrada ou se o formato não coincidir. |
 | `Handle createTextureCube(const ImageCube & image) override` | Cria uma textura cubemap RGBA8 com as seis faces, filtro linear, ajuste à borda e mipmaps opcionais. Retorna `kInvalidHandle` se as dimensões não forem válidas ou faltar alguma face. |
-| `void destroyTextureCube(Handle texture) override` | Apaga a textura cubemap. |
-| `void bindTextureCube(Handle texture,int unit) override` | Ativa a unidade `unit` e vincula a textura cubemap (ou a desvincula se o handle for inválido). |
+| `void destroyTextureCube(Handle texture) override` | Apaga a textura cubemap; as unidades que a tinham vinculada ficam desconhecidas no cache de estado. |
+| `void bindTextureCube(Handle texture,int unit) override` | Ativa a unidade `unit` e vincula a textura cubemap (ou a desvincula se o handle for inválido); cada chamada a GL só é feita se mudam a unidade ativa ou o cubemap anotado nessa unidade. |
 | `Handle createProgram(const char * vertexSource,const char * fragmentSource) override` | Compila os estágios de vértice e fragmento, vincula-os em um programa e retorna seu handle. Lança `ShaderUnavailableException` se o GL não estiver disponível, `ShaderCompileException` se uma compilação falhar e `ShaderLinkException` com o log se a vinculação falhar. |
-| `void destroyProgram(Handle program) override` | Apaga o programa de shaders se o handle for válido. |
-| `void useProgram(Handle program) override` | Ativa o programa com `glUseProgram`. |
+| `void destroyProgram(Handle program) override` | Apaga o programa de shaders se o handle for válido; se era o programa anotado como em uso, passa a desconhecido. |
+| `void useProgram(Handle program) override` | Ativa o programa com `glUseProgram` só se não for o anotado como em uso. |
 | `int uniformLocation(Handle program,const char * name) override` | Retorna a localização do uniform no programa, ou -1 se o handle não for válido ou se faltar a função. |
 | `void setUniformMat4(int location,const glm::mat4 & value) override` | Envia uma matriz 4x4 ao uniform; ignora localizações negativas. |
 | `void setUniformMat4Array(int location,const glm::mat4 * values,int count) override` | Envia `count` matrizes 4x4 contíguas ao uniform; ignora localizações negativas, ponteiros nulos ou quantidades não positivas. |
@@ -227,23 +255,27 @@ Implementação de `IRenderBackend` sobre OpenGL 3.3 core ou OpenGL ES 3. Traduz
 | `void clearScreen(const float color[3]) override` | Se `color` não for nulo, define a cor de limpeza com alfa 1 e limpa os buffers de cor e profundidade. |
 | `void clearScreenRgba(const float color[4]) override` | Se `color` não for nulo, define a cor de limpeza RGBA e limpa os buffers de cor e profundidade. |
 | `void clearDepth() override` | Limpa apenas o buffer de profundidade. |
-| `void applyBaseState() override` | Ativa o teste de profundidade com comparação `Less`, desativa o descarte de faces com frente anti-horária reiniciando seu cache e, no desktop, ativa o multisample. |
+| `void applyBaseState() override` | Invalida o estado anotado, ativa o teste de profundidade com comparação `Less`, desativa o descarte de faces com frente anti-horária reiniciando seu cache e, no desktop, ativa o multisample. |
+| `void invalidarEstadoCacheado() override` | Invalida a `CacheEstadoGL` e o estado de faces anotado: a próxima chamada de cada estado vai a GL. |
 | `void setClearColor(const float color[3]) override` | Define a cor de limpeza com alfa 1, ou preto se `color` for nulo. |
 | `const char * diagnosticoGPU() const override` | Retorna um texto em um buffer estático por thread com o renderizador, a versão do GL, a versão do GLSL e o perfil do contexto. |
-| `void setBlendEnabled(bool enabled) override` | Ativa a mesclagem aplicando o modo vigente, ou a desativa. |
+| `void setBlendEnabled(bool enabled) override` | Ativa a mescla aplicando o modo vigente, ou a desativa; `glEnable`/`glDisable` só são chamados se muda o valor anotado. |
 | `void setDescarteCarasTraseras(bool activo) override` | Ativa ou desativa `GL_CULL_FACE` apenas se o valor em cache mudar. |
 | `void setFrenteHorario(bool horario) override` | Define a frente dos triângulos como horária (`GL_CW`) ou anti-horária (`GL_CCW`) apenas se o valor em cache mudar. |
-| `void setBlendMode(BlendMode mode) override` | Armazena o modo de mesclagem e o aplica ao GL. |
-| `void setDepthTestEnabled(bool enabled) override` | Ativa ou desativa `GL_DEPTH_TEST`. |
-| `void setDepthMask(bool enabled) override` | Ativa ou desativa a escrita no buffer de profundidade com `glDepthMask`. |
-| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | Ativa `GL_POLYGON_OFFSET_FILL` com o fator e as unidades dados, ou o desativa. |
+| `void setBlendMode(BlendMode mode) override` | Guarda o modo de mescla e fixa sua função em GL se não for a vigente. |
+| `void setDepthTestEnabled(bool enabled) override` | Ativa ou desativa `GL_DEPTH_TEST` só se muda o valor anotado. |
+| `void setDepthMask(bool enabled) override` | Ativa ou desativa a escrita no buffer de profundidade com `glDepthMask` só se muda o valor anotado. |
+| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | Ativa `GL_POLYGON_OFFSET_FILL` com o fator e as unidades dados, ou o desativa; a ativação e os valores só vão a GL se diferem dos anotados. |
 | `bool supportsWireframe() const override` | Retorna `true` no OpenGL de desktop e `false` no OpenGL ES. |
 | `void setWireframeEnabled(bool enabled) override` | No desktop, desenha os polígonos em modo de linhas ou preenchimento com `glPolygonMode`; no OpenGL ES não faz nada. |
 | `bool readWindowPixels(int width,int height,std::vector<unsigned char> & rgba) override` | Lê o back buffer do framebuffer padrão em RGBA8 com alinhamento de 1 byte e o restaura depois. Retorna `false` se as dimensões não forem válidas ou se o GL relatar erro. |
 | `void setDepthFunc(DepthFunc func) override` | Define `glDepthFunc` como `GL_LEQUAL` ou `GL_LESS` conforme `func`. |
 | `void drawFullscreenTriangle() override` | Vincula um VAO vazio próprio (criado no primeiro uso) e desenha três vértices como um triângulo que cobre o viewport, registrando o desenho nas estatísticas. |
 | `bool fboFuncionesCargadas()` | Carrega uma única vez as funções de framebuffer (e no OpenGL ES também as de mipmaps e texturas 3D) e retorna se as obrigatórias ficaram disponíveis. |
-| `void aplicarBlend()` | Traduz o modo de mescla vigente para a função do GL: aditivo (`SRC_ALPHA`, `ONE`) ou alfa (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), usando `glBlendFuncSeparate` quando disponível para conservar o alfa do destino. |
+| `void aplicarBlend()` | Se a função do modo de mescla vigente já está fixada não faz nada; senão, traduz para GL: aditivo (`SRC_ALPHA`, `ONE`) ou alfa (`SRC_ALPHA`, `ONE_MINUS_SRC_ALPHA`), usando `glBlendFuncSeparate` quando disponível para conservar o alfa do destino. |
+| `void enlazarEnActiva(CacheEstadoGL::ObjetivoTextura objetivo,unsigned int nombre)` | Vincula a textura no alvo da unidade ativa com `glBindTexture` se difere da anotada. Usada pelos vínculos por unidade e pelas criações e envios de texturas, render targets, mapas de profundidade e arrays. |
+| `void enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura objetivo,Handle textura,int unidad)` | Ativa a unidade se não for a ativa e vincula nela a textura (0 se o handle for inválido) passando pelo cache; não faz nada se faltar `glActiveTexture`. |
+| `void borrarTextura(unsigned int nombre)` | Apaga a textura com `glDeleteTextures` e torna desconhecidas no cache as unidades que a tinham vinculada; ignora o nome 0. |
 
 #### `struct Rendering::Backend::OpenGL3Backend::GpuMesh`
 
@@ -604,6 +636,7 @@ Cache de lotes estáticos gerados (bake) por cena. Agrupa as peças por célula,
 | `Resultado construir(const std::vector<PiezaLoteEstatico> & piezas,const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Agrupa as peças, divide cada grupo em blocos que respeitem o máximo de vértices, reutiliza ou volta a fazer o bake da malha de cada bloco de duas ou mais peças e despeja as entradas sem uso por mais de 120 quadros, chamando `alDescartarMalla` com o id de cada malha descartada. Retorna os lotes e as peças não agrupadas. |
 | `void limpiar(const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Esvazia o cache chamando `alDescartarMalla`, se tiver sido passado, com o id de cada malha armazenada. |
 | `std::size_t cantidadEnCache() const` | Retorna a quantidade de lotes guardados no cache. |
+| `std::size_t bytesEnCache() const` | Retorna os bytes de geometria dos lotes em cache tal como são enviados à GPU: posições, normais, UV, segundo conjunto de UV, tangentes, bitangentes e índices. |
 
 #### `struct Rendering::CacheLotesEstaticos::Resultado`
 
@@ -612,6 +645,19 @@ Resultado de `construir`: lotes a desenhar, índices de origem das peças desenh
 #### `struct Rendering::CacheLotesEstaticos::Entrada`
 
 Entrada do cache: impressão digital das peças, malha gerada e último quadro de uso.
+
+#### `class Rendering::CacheLotesPorVista`
+
+Caches de lotes estáticos por vista: a passada principal e a pré-visualização de cada câmera têm a sua, porque cada vista descarta com sua câmera e vê outro conjunto de peças, assim duas vistas da mesma célula e material não voltam a assar o lote a cada quadro. A memória extra é a geometria assada de cada pré-visualização viva.
+
+| Função | Descrição |
+|---|---|
+| `CacheLotesEstaticos & vista(IdVista id)` | Retorna o cache da vista (`nullptr` é a passada principal; uma pré-visualização é identificada pelo objeto de sua câmera) e o cria na primeira vez. A referência continua válida enquanto a vista não for despejada. |
+| `void conservarVistas(const std::vector<IdVista> & vivas,const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Despeja os caches das pré-visualizações que não estão em `vivas` (a câmera foi apagada, deixou de pintar ou não há interface do editor), chamando `alDescartarMalla` com o id de cada malha descartada. O cache da passada principal não é despejado. |
+| `void limpiar(const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | Esvazia todos os caches, incluindo o da passada principal, avisando de cada malha descartada. |
+| `std::size_t cantidadVistasPrevias() const` | Retorna a quantidade de pré-visualizações com cache, sem contar a principal. |
+| `std::size_t cantidadEnCache() const` | Retorna a quantidade de lotes guardados entre todas as vistas. |
+| `std::size_t bytesEnCache() const` | Retorna os bytes de geometria em cache entre todas as vistas. |
 
 #### Funções livres e internas
 
@@ -666,6 +712,14 @@ Dados de uma malha visível para ordená-la: se é transparente, distância da c
 
 Dados de uma malha visível para o instanciamento: se pode ser agrupada, a malha, a assinatura de material, se sua matriz é espelhada e o nível de detalhe.
 
+#### `struct Rendering::TramoDibujo`
+
+Trecho de desenhos consecutivos de uma sequência: posição inicial e quantidade.
+
+#### `struct Rendering::ClaveSprite`
+
+Dados de um sprite já ordenado que os sprites de um mesmo desenho instanciado compartilham: caminho da textura (nulo ou vazio para cor plana), filtro por vizinho mais próximo, região UV e tonalidade.
+
 #### Funções livres e internas
 
 | Função | Descrição |
@@ -675,6 +729,8 @@ Dados de uma malha visível para o instanciamento: se pode ser agrupada, a malha
 | `void mezclarFirma(std::size_t & firma,std::size_t valor)` | Combina `valor` em `firma` com a mistura de hash no estilo `hash_combine`. |
 | `void mezclarFirma(std::size_t & firma,const float * valores,int cantidad)` | Combina em `firma` os bits de cada um dos `cantidad` floats. |
 | `std::vector<std::vector<std::size_t>> agruparInstancias(const std::vector<ClaveInstancia> & claves)` | Agrupa as malhas candidatas com a mesma malha, assinatura, espelhamento e nível de detalhe. Retorna os grupos como posições em `claves`, na ordem de seu primeiro membro; as não candidatas ficam em grupos próprios. |
+| `std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite> & claves)` | Divide a sequência de sprites em trechos de sprites consecutivos com o mesmo caminho de textura, filtro, região e tonalidade, sem reordenar: os trechos cobrem a sequência em ordem, então desenhar cada trecho numa chamada rasteriza o mesmo na mesma ordem. |
+| `std::vector<TramoDibujo> agruparTramosIguales(const std::vector<int> & clases)` | Divide uma sequência de classes em trechos consecutivos da mesma classe, sem reordenar; o terreno o usa com a faixa de índices de cada nó. |
 
 ### [`Rendering/Escena/OrdenDibujo.cpp`](../../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.cpp)
 
@@ -683,6 +739,8 @@ Dados de uma malha visível para o instanciamento: se pode ser agrupada, a malha
 | Função | Descrição |
 |---|---|
 | `int tramo(float distancia)` | Retorna a faixa de distância: 0 até 1 unidade e depois uma para cada potência de 2. |
+| `bool mismaRuta(const char * a,const char * b)` | Indica se dois caminhos de textura são o mesmo; um nulo e um vazio contam como o mesmo (cor plana). |
+| `bool spritesCompatibles(const ClaveSprite & a,const ClaveSprite & b)` | Indica se dois sprites podem ir no mesmo desenho: mesmo caminho, filtro, região e tonalidade, com os valores exatos. |
 
 ### [`Rendering/Escena/PiramideProfundidad.h`](../../FunshiEngineGL/src/Rendering/Escena/PiramideProfundidad.h)
 
@@ -716,23 +774,29 @@ Pirâmide de profundidade na CPU para oclusão Hi-Z: níveis com metade do taman
 
 #### `class RenderTarget`
 
-Wrapper RAII de um destino de renderização para textura do backend (um FBO no OpenGL) com texturas de cor e profundidade. É usado pelas pré-visualizações de câmera, pelo destaque e pela oclusão Hi-Z.
+Wrapper RAII de um destino de renderização para textura do backend (um FBO no OpenGL) com texturas de cor e profundidade. É usado pelas pré-visualizações de câmera, pelo destaque e pela oclusão Hi-Z. O tamanho em uso coincide com o das texturas, salvo com `resizeReservando`, que deixa as texturas maiores e desenha no sub-retângulo (0, 0, largura, altura); o painel de cena o usa durante a transição de viewport.
 
 | Função | Descrição |
 |---|---|
-| `void destroy()` | Destrói o destino no backend, se existir, e deixa os handles inválidos e o tamanho em 0. |
+| `void destroy()` | Destrói o destino no backend se existir e deixa os handles inválidos e em 0 o tamanho em uso e o das texturas. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Destrói o destino atual, cria um com texturas de `anchoTexturas` por `altoTexturas` e obtém suas texturas de cor e profundidade; se a criação falhar, fica vazio. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Constrói um destino vazio associado ao backend com o qual criará seus recursos. |
 | `~RenderTarget()` | Destrutor: destrói o destino no backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Construtor de cópia excluído: `RenderTarget` não pode ser copiado. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Operador de atribuição por cópia excluído: `RenderTarget` não pode ser copiado. |
-| `void resize(int w,int h)` | Recria o destino com o tamanho dado e obtém suas texturas de cor e profundidade. Não faz nada se o tamanho não for positivo ou não tiver mudado; se a criação falhar, fica vazio. |
+| `void resize(int w,int h)` | Deixa o destino com texturas do tamanho exato dado e obtém suas texturas de cor e profundidade: recria-o se o tamanho em uso ou o das texturas for outro. Não faz nada se o tamanho não for positivo ou se já tiver esse tamanho exato; se a criação falhar, fica vazio. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Fixa o tamanho em uso em `w` por `h` sem recriar o destino enquanto suas texturas bastarem; se não bastarem, recria-as com `max(w, reservaAncho)` por `max(h, reservaAlto)`. Desenha-se no retângulo (0, 0, `w`, `h`) e mostra-se com as UV de `getUvMaxU` e `getUvMaxV`. Não faz nada se o tamanho não for positivo; se a criação falhar, fica vazio. |
 | `void bind()` | Vincula o destino como framebuffer de desenho, se existir. |
 | `void unbind()` | Volta a vincular o framebuffer padrão da janela. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Retorna o handle do destino no backend. |
 | `Rendering::Backend::Handle getColorTexture() const` | Retorna o handle da textura de cor. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Retorna o handle da textura de profundidade, ou `kInvalidHandle` se o backend não a expuser. |
-| `int getWidth() const` | Retorna a largura atual em pixels. |
-| `int getHeight() const` | Retorna a altura atual em pixels. |
+| `int getWidth() const` | Retorna a largura em uso em pixels. |
+| `int getHeight() const` | Retorna a altura em uso em pixels. |
+| `int getAllocatedWidth() const` | Retorna a largura das texturas em pixels; coincide com a largura em uso, salvo com `resizeReservando`. |
+| `int getAllocatedHeight() const` | Retorna a altura das texturas em pixels; coincide com a altura em uso, salvo com `resizeReservando`. |
+| `float getUvMaxU() const` | Retorna a coordenada U onde termina a largura em uso (a largura em uso dividida pela das texturas), ou 1 se não houver texturas. |
+| `float getUvMaxV() const` | Retorna a coordenada V onde termina a altura em uso (a altura em uso dividida pela das texturas), ou 1 se não houver texturas. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,24 +838,25 @@ Passada de renderização da cena que consome os `GameObject` apenas como dados 
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Injeta no `MeshRenderer` o resolvedor que decide o material de cada região de uma malha. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Armazena o gerenciador de shaders e o distribui para a passada de efeitos, o `MeshRenderer`, os impostores, o renderer de linhas global e os renderers de sprites, tilemaps, terrenos, partículas e canvas 3D. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Retorna o `TerrenoRenderer` interno, que a ferramenta de pincéis usa para enviar a área modificada e desenhar o anel do pincel. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renderiza o frame a partir da câmera ativa: prepara as sombras, desenha as pré-visualizações, coleta o destaque e resolve os efeitos de tela, e em seguida desenha a passada principal no destino do painel ou na janela, passando por um destino próprio quando há efeitos, destaque ou oclusão. |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Retorna os destinos de renderização das pré-visualizações de câmera geradas no último frame. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renderiza o frame a partir da câmera ativa: prepara as sombras, desenha as pré-visualizações, coleta o destaque e resolve os efeitos de tela, e em seguida desenha a passada principal no destino do painel ou na janela, passando por um destino próprio quando há efeitos, destaque ou oclusão. Se o contexto traz reserva para o destino do painel, reserva-o com `resizeReservando` e desenha no sub-retângulo do tamanho pedido. |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Retorna os destinos de renderização das pré-visualizações de câmera geradas no último frame; fica vazio quando o frame não tem interface do editor. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Retorna os objetos de câmera que geraram cada pré-visualização, na mesma ordem que `viewportTargets()`. |
+| `const Rendering::CacheLotesPorVista & lotesEstaticos() const` | Retorna os caches do lote estático da passada principal e de cada pré-visualização. |
 | `void limpiarCachesEscena()` | Libera os caches de GPU ligados à cena atual (lotes estáticos, impostores, malhas de tilemaps e do `MeshRenderer`, partículas, canvas e terrenos) sem descartar shaders nem texturas compartilhadas. |
 | `void purgarTexturasExpiradas()` | Solicita ao `MeshRenderer` que libere as texturas compartilhadas expiradas. |
 | `void destruir()` | Libera com o contexto gráfico ativo todos os recursos de GPU do renderer: lotes, impostores, grade, efeitos, cubemap e cubo do skybox, sprites, partículas, canvas, tilemaps, terrenos, o shader do renderer de linhas e os destinos e programas do realce. |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | Escreve em `out` a cor de limpeza do frame: a do contexto, se ele a trouxer, ou o fundo efetivo do perfil de aparência (preto se também não houver perfil). |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | Para cada câmera com pré-visualização ativa, desenha a cena em um destino de 400x250, reutilizando o do frame anterior para o mesmo objeto, e substitui as listas de destinos e objetos. Não faz nada se o backend não estiver disponível. |
-| `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Desenha a cena com a vista e a projeção informadas: configura o renderer de linhas e o horizonte, desenha o céu (fora do 2D) e a grade, define a névoa e as luzes, e desenha objetos, terrenos, tilemaps, sprites (no modo malha, se for o caso), partículas, canvas 3D e, na passada principal, a guia de eixo. |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | Para cada câmera com pré-visualização ativa, desenha a cena em um destino de 400x250, reutilizando o do frame anterior para o mesmo objeto, e substitui as listas de destinos e objetos. Não faz nada se o backend não estiver disponível. Sem interface do editor (`hayInterfazEditor` falso) vincula cada câmera com pré-visualização ao seu objeto, mas não desenha nem cria destinos e deixa as listas vazias. Ao terminar despeja os caches de lote estático das pré-visualizações que não foram desenhadas no quadro. |
+| `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Desenha a cena com a vista e a projeção informadas: configura o renderer de linhas e o horizonte, desenha o céu (fora do 2D) e a grade, define a névoa e as luzes, e desenha objetos, terrenos, tilemaps, sprites (no modo malha, se for o caso), partículas, canvas 3D e, na passada principal, a guia de eixo. Os objetos usam o cache de lote estático da vista: o principal ou o da câmera da pré-visualização. |
 | `void prepararLucesFrame(const FrameContext & ctx)` | Passa ao `MeshRenderer` as luzes do frame e a luz ambiente global. |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | Monta a entrada de `PasadaSombras` com as luzes e seus donos, os objetos, os terrenos (fora do 2D), o tamanho do framebuffer e a posição e frente da câmera, e executa a passada que gera os mapas de profundidade do frame. |
-| `void dibujarGameObjectsConOjo(const FrameContext & ctx,GameObject * camaraOjo,const float view[16],const float projection[16],int anchoPx,int altoPx)` | Desenha as malhas dos objetos aplicando as regras de descarte de `ConfigRendimiento`, recorte por clusters, oclusão Hi-Z, ordem de desenho, instanciação, lotes estáticos e impostores de acordo com a configuração; depois desenha os marcadores de depuração e por último as camadas de primeiro plano e overlay com a projeção de primeiro plano após limpar a profundidade. |
+| `void dibujarGameObjectsConOjo(const FrameContext & ctx,GameObject * camaraOjo,const float view[16],const float projection[16],int anchoPx,int altoPx)` | Desenha as malhas dos objetos aplicando as regras de descarte de `ConfigRendimiento`, recorte por clusters, oclusão Hi-Z, ordem de desenho, instanciação, lotes estáticos e impostores de acordo com a configuração; depois desenha os marcadores de depuração e por último as camadas de primeiro plano e overlay com a projeção de primeiro plano após limpar a profundidade. Com a ordem, o instanciamento ou o lote ativos resolve uma única vez o material de cada região de cada malha visível e o usa para a ordem, o instanciamento, o lote e o desenho. |
 | `void dibujarObjectConOjo(const FrameContext & ctx,GameObject * object,GameObject * camaraOjo,const float view[16],const float projection[16],bool mallas=true,bool marcadores=true)` | Processa um objeto ativo: se `mallas` for verdadeiro, resolve sua malha, descarta-a ou a envia para impostor, para a lista de pendentes de sua camada ou a desenha diretamente com o nível de detalhe escolhido; se `marcadores` for verdadeiro, desenha os marcadores de luz e câmera e o collider visível. |
 | `bool cajaMalla(const Mesh * malla,const float modelo[16],glm::vec3 & minimo,glm::vec3 & maximo)` | Calcula a caixa no mundo da malha com a matriz dada, mantendo em cache a caixa local por malha conforme sua quantidade de vértices e revisão de geometria. Retorna `false` se a malha for nula, tiver ossos ou se não for possível calcular seus limites. |
 | `bool descartarMalla(const FrameContext & ctx,GameObject * object,const glm::vec3 & minimo,const glm::vec3 & maximo)` | Indica se o objeto com essa caixa não é desenhado por frustum, distância, tamanho ou oclusão, registrando o motivo nas estatísticas. O objeto selecionado nunca é descartado. |
 | `void dibujarCanvas3D(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Desenha os canvas no modo câmera (apenas a partir de sua câmera ou na vista do editor) e no modo mundo, ordenados do mais distante ao mais próximo; na passada principal do editor acrescenta o contorno do canvas selecionado e do elemento selecionado. |
 | `void dibujarParticulas(const FrameContext & ctx,const float view[16],const float projection[16])` | Desenha as partículas do sistema da cena se ele existir e tiver partículas. |
-| `void dibujarSprites(const FrameContext & ctx,const float view[16],const float projection[16])` | Coleta os objetos ativos com `SpriteRenderer`, ordena-os de forma estável pelo Z de sua matriz de mundo (de trás para a frente) e desenha cada sprite com sua textura, tonalidade, tamanho, retângulo UV (invertido se tiver espelhamento horizontal) e filtro. |
+| `void dibujarSprites(const FrameContext & ctx,const float view[16],const float projection[16])` | Coleta os objetos ativos com `SpriteRenderer`, ordena-os de forma estável pelo Z de sua matriz de mundo (de trás para a frente) e desenha cada sprite com sua textura, tonalidade, tamanho, retângulo UV (invertido se tiver espelhamento horizontal) e filtro. Desenha-os por trechos de sprites consecutivos com a mesma textura, filtro, região e tonalidade (`agruparSpritesContiguos`), cada trecho com `SpriteRenderer::dibujarLote`, sem mudar a ordem. |
 | `void dibujarTilemaps(const FrameContext & ctx,const float view[16],const float projection[16])` | Coleta os objetos ativos com `Tilemap` e malha com bake, ordena-os de forma estável pelo Z de sua matriz de mundo e desenha cada malha com a imagem de seu tileset. |
 | `void dibujarTerrenos(const FrameContext & ctx,const float view[16],const float projection[16])` | Inicia o frame do `TerrenoRenderer` e desenha cada componente `Terreno` ativo com dados usando a matriz de mundo de seu objeto e o ambiente de luzes do `MeshRenderer`. |
 | `bool recogerResaltado(const FrameContext & ctx)` | Junta as malhas (com seus ossos se houver pose), sprites e tilemaps do objeto selecionado e de seus descendentes ativos. Retorna `true` se houver algo a destacar; `false` se não houver seleção, se os visuais de depuração não forem mostrados ou se os shaders falharam. |
@@ -813,7 +878,7 @@ Passada de renderização da cena que consome os `GameObject` apenas como dados 
 
 #### `struct SceneRenderer::FrameContext`
 
-Dados da cena para um frame de renderização, válidos apenas durante `render`: lista de objetos, perfil de aparência, `AssetManager`, delta de tempo, seleção, luzes e seus donos, tamanho do framebuffer e destino opcional do painel, guia de eixo, modo 2D, sistema de partículas, propriedades da cena, cor de fundo, câmera do jogo, flags de vista do editor, grade e modo malha, e escala da interface.
+Dados da cena para um frame de renderização, válidos apenas durante `render`: lista de objetos, perfil de aparência, `AssetManager`, delta de tempo, seleção, luzes e seus donos, tamanho do framebuffer e destino opcional do painel, guia de eixo, modo 2D, sistema de partículas, propriedades da cena, cor de fundo, câmera do jogo, flags de vista do editor, grade e modo malha, escala da interface e se há interface do editor que mostre as pré-visualizações de câmera. Opcionalmente traz o registro dono da lista: com ele, as passadas de terrenos, tilemaps, sprites e canvas 3D percorrem suas vistas por tipo em vez da lista inteira.
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1359,7 +1424,7 @@ Renderer de malhas sobre o backend gráfico com shaders: guarda em cache, por id
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Atribui o gerenciador de shaders do motor e o propaga ao cache de shaders de material. |
 | `void avanzarTiempo(float deltaTime)` | Soma `deltaTime` ao relógio acumulado enviado como `uTime`, se for positivo e finito. |
 | `float tiempoAcumulado() const` | Retorna o tempo acumulado do renderer em segundos. |
-| `void setTextureManager(TextureManager * textureManager)` | Atribui o gerenciador de imagens compartilhadas; sem ele, os materiais são desenhados sem texturas. |
+| `void setTextureManager(TextureManager * textureManager)` | Atribui o gerenciador de imagens compartilhadas; sem ele, os materiais são desenhados sem texturas. Renova a geração de texturas do cache por material. |
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Atribui o resolvedor que decide o material de cada região; sem ele, as regiões são desenhadas sem material. |
 | `void setLuces(const LightData * luces,int lucesCount,const float * globalAmbient)` | Armazena as luzes da passada e o ambiente global (0.15 se for `nullptr`), soma ao ambiente total o ambiente de cada luz e, se o programa existir, envia as luzes. |
 | `void setHorizonteVisual(float inicio,float fin)` | Atribui as distâncias de início e fim do fade de horizonte, além do qual os pixels são descartados. |
@@ -1367,13 +1432,15 @@ Renderer de malhas sobre o backend gráfico com shaders: guarda em cache, por id
 | `float horizonteFin() const` | Retorna a distância de fim do fade de horizonte. |
 | `void setNiebla(bool activa,const float color[3],float inicio,float fin)` | Configura a névoa: ativação, cor (se não for `nullptr`) e distâncias de início e fim. |
 | `void fijarVistaClusteres(const Rendering::VistaClusteres * vista)` | Atribui a vista de câmera da passada principal para recortar malhas grandes por clusters, ou `nullptr` fora dela; a vista deve continuar viva enquanto estiver atribuída. |
-| `bool intentarRenderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],float deltaTime,float distanciaLejana=-1.0f,int nivelDetalle=0)` | Desenha a malha do objeto com a matriz de mundo fornecida e o material de cada região resolvido com o objeto como contexto, usando o nível de detalhe indicado. `deltaTime` não é usado. Retorna `false` se `contexto` for nulo ou se a malha não puder ser desenhada. |
-| `const IMaterial * materialPrincipal(GameObject * contexto,const Mesh * mesh) const` | Retorna o material da primeira região da malha, ou o da malha inteira se ela não tiver regiões. |
-| `bool esTransparente(GameObject * contexto,const Mesh * mesh) const` | Retorna `true` se alguma região não vazia da malha for desenhada com transparência, pelo modo `Transparente` ou por alfa difuso menor que 1 sem modo de recorte. |
+| `bool intentarRenderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],float deltaTime,float distanciaLejana=-1.0f,int nivelDetalle=0,const IMaterial * const * materiales=nullptr)` | Desenha a malha do objeto com a matriz de mundo fornecida e o material de cada região resolvido com o objeto como contexto, usando o nível de detalhe indicado. `deltaTime` não é usado. Retorna `false` se `contexto` for nulo ou se a malha não puder ser desenhada. Com `materiales` usa o material de cada região já resolvido com `resolverMateriales`. |
+| `void resolverMateriales(GameObject * contexto,const Mesh * mesh,std::vector<const IMaterial * > & salida) const` | Acrescenta a `salida` o material de cada região resolvido com o objeto como contexto: um por submalha, ou um só se a malha não tiver regiões. A passada de objetos o chama uma vez por objeto e passa a lista a `materialPrincipal`, `esTransparente`, `firmaMateriales` e ao desenho; os ponteiros valem dentro da passada. |
+| `const IMaterial * materialPrincipal(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | Retorna o material da primeira região da malha, ou o da malha inteira se ela não tiver regiões. Com `materiales` usa o material de cada região já resolvido com `resolverMateriales`. |
+| `bool esTransparente(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | Retorna `true` se alguma região não vazia da malha for desenhada com transparência, pelo modo `Transparente` ou por alfa difuso menor que 1 sem modo de recorte. Com `materiales` usa o material de cada região já resolvido com `resolverMateriales`. |
 | `bool puedeInstanciar(const Mesh * mesh) const` | Retorna `true` se o backend suporta instanciação e a malha existe, não tem ossos e não é dinâmica. |
-| `bool renderMeshInstanciada(GameObject * contexto,const Mesh * mesh,const float * modelos,unsigned int cantidad,const float view[16],const float projection[16],float distanciaLejana,int nivelDetalle=0)` | Desenha a malha uma vez para cada uma das `cantidad` matrizes de `modelos` com uma chamada por região, usando os materiais do objeto `contexto`. Retorna `false` se não for possível instanciar ou se não houver matrizes. |
-| `std::size_t firmaMateriales(GameObject * contexto,const Mesh * mesh) const` | Retorna um hash dos valores com que cada região não vazia é desenhada (material, cor do objeto ou valores padrão) e da prioridade de renderização do modelo; objetos com a mesma assinatura podem ser desenhados juntos. |
+| `bool renderMeshInstanciada(GameObject * contexto,const Mesh * mesh,const float * modelos,unsigned int cantidad,const float view[16],const float projection[16],float distanciaLejana,int nivelDetalle=0,const IMaterial * const * materiales=nullptr)` | Desenha a malha uma vez para cada uma das `cantidad` matrizes de `modelos` com uma chamada por região, usando os materiais do objeto `contexto`. Retorna `false` se não for possível instanciar ou se não houver matrizes. Com `materiales` usa o material de cada região já resolvido com `resolverMateriales`. |
+| `std::size_t firmaMateriales(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | Retorna um hash dos valores com que cada região não vazia é desenhada (material, cor do objeto ou valores padrão) e da prioridade de renderização do modelo; objetos com a mesma assinatura podem ser desenhados juntos. Com `materiales` usa o material de cada região já resolvido com `resolverMateriales`. |
 | `std::size_t firmaMaterialRegion(GameObject * contexto,const std::string & nombreRegion) const` | Retorna o hash dos valores de desenho de uma única região e da prioridade de renderização do modelo. |
+| `std::size_t firmaMaterialResuelto(GameObject * contexto,const IMaterial * material) const` | Retorna a mesma assinatura que `firmaMaterialRegion` para uma região cujo material já está resolvido. |
 | `bool renderMeshConMaterial(const Mesh * mesh,const IMaterial * material,const float modelo[16],const float view[16],const float projection[16])` | Desenha toda a malha com um único material dado, sem objeto de contexto nem regiões; é usado na pré-visualização de materiais. |
 | `bool intentarRenderSombra(const Mesh * mesh,const float modelo[16],const ParametrosProfundidad & pase,int nivelDetalle=0)` | Desenha a malha no passe de profundidade com o programa de sombras direcional ou de cubemap, com ossos se houver e com o nível de detalhe indicado quando não tiver ossos, unindo intervalos contíguos. Desativa o blending. Retorna `false` se não houver programa, se a matriz não for finita ou se a malha não for desenhável. |
 | `bool intentarRenderSombraInstanciada(const Mesh * mesh,const float * modelos,unsigned int cantidad,const ParametrosProfundidad & pase,int nivelDetalle=0)` | Desenha de forma instanciada várias cópias sem ossos da malha no passe de profundidade, passando a matriz da luz e usando o nível de detalhe indicado. Retorna `false` se não for possível instanciar, se não houver programa ou se a malha não for desenhável. |
@@ -1384,17 +1451,17 @@ Renderer de malhas sobre o backend gráfico com shaders: guarda em cache, por id
 | `void aplicarLucesPara(ShaderProgram & programa,const float centro[3],float radio,LucesSubidas & subidas) const` | Com seleção por desenho, escolhe as luzes que mais alcançam a esfera dada e as envia ao programa apenas se diferirem das registradas em `subidas`. Sem seleção por desenho, não faz nada. |
 | `void setSombras(const Rendering::ProyectorSombra * proyectores,int cantidad)` | Armazena os projetores de sombra da passada, omitindo os que não têm textura válida, e os envia ao programa se existir. |
 | `void aplicarEntorno(ShaderProgram & programa)` | Ativa o programa e envia a ele as luzes, os samplers e uniforms de sombras e a neblina, e vincula as texturas dos shadow maps; deixa-o em uso. |
-| `void clearCache()` | Libera todas as malhas e texturas na GPU, os níveis de detalhe, clusters, caixas locais e registros de falhas, e limpa o cache de shaders de material. |
-| `void limpiarMallas()` | Libera as malhas na GPU com seus níveis de detalhe, clusters e caixas locais, preservando as texturas na GPU. |
+| `void clearCache()` | Libera todas as malhas e texturas na GPU, os níveis de detalhe, clusters, caixas locais e registros de falhas, e limpa o cache de shaders de material. Também esquece as texturas por material e renova a geração de texturas. |
+| `void limpiarMallas()` | Libera as malhas na GPU com seus níveis de detalhe, clusters e caixas locais, preservando as texturas na GPU. Também esquece as texturas por material. |
 | `void descartarMallaGpu(std::uint64_t idInstancia)` | Libera a malha na GPU e os dados associados da malha com identificador `idInstancia`. |
-| `void purgarTexturasExpiradas()` | Remove as texturas na GPU cuja imagem foi liberada, esquece os caminhos que falharam e sincroniza a versão do gerenciador de texturas. |
+| `void purgarTexturasExpiradas()` | Remove as texturas na GPU cuja imagem foi liberada, esquece os caminhos que falharam e sincroniza a versão do gerenciador de texturas. Renova a geração de texturas, de modo que as texturas por material voltam a ser resolvidas. |
 | `bool inicializar()` | Obtém do gerenciador o programa `malla` e, opcionalmente, os de profundidade, e configura samplers, luzes e sombras. Se o programa principal falhar, registra o erro e não tenta novamente. Retorna `true` se o programa estiver disponível. |
-| `bool renderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],const ProveedorMaterial & proveedor,float distanciaLejana=-1.0f,const float * modelosInstancias=nullptr,unsigned int cantidadInstancias=0,int nivelDetalle=0)` | Desenha a malha região por região com o material do provedor: escolhe o programa padrão ou o personalizado, envia matrizes, câmera, tempo, ossos e luzes, e configura mesclagem, profundidade, faces e deslocamento de polígonos; usa nível de detalhe, instanciamento ou recorte por clusters conforme o caso. Restaura o estado do GL ao terminar. Retorna `false` se a malha não tiver normais ou não puder ser enviada. |
+| `bool renderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],const ProveedorMaterial & proveedor,float distanciaLejana=-1.0f,const float * modelosInstancias=nullptr,unsigned int cantidadInstancias=0,int nivelDetalle=0,const IMaterial * const * materialesRegion=nullptr)` | Desenha a malha região por região com o material do provedor: escolhe o programa padrão ou o personalizado, envia matrizes, câmera, tempo, ossos e luzes, e configura mesclagem, profundidade, faces e deslocamento de polígonos; usa nível de detalhe, instanciamento ou recorte por clusters conforme o caso. Restaura o estado do GL ao terminar. Retorna `false` se a malha não tiver normais ou não puder ser enviada. Com `materialesRegion` toma o material de cada região dessa lista em vez do provedor. |
 | `const IMaterial * materialDeRegion(GameObject * contexto,const std::string & nombreRegion) const` | Retorna o material da região resolvido pelo resolvedor com o objeto como contexto, ou `nullptr` se não houver resolvedor. |
 | `void configurarSamplers(ShaderProgram * programa=nullptr)` | Ativa o programa indicado (ou o padrão) e atribui as unidades de textura dos samplers difuso, especular, de emissão, de normais e dos mapas de sombra. |
 | `void aplicarLuces()` | Ativa o programa padrão, envia a ele as luzes e marca que a seleção por desenho deve ser enviada novamente. |
 | `void subirLuces(ShaderProgram & programa) const` | Envia o ambiente total e, se todas as luzes couberem, envia-as às suas posições; com seleção por desenho, define a quantidade de luzes como 0. |
-| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | Envia ao programa as luzes dos índices dados (tipo, posição, direção, difusa, especular, atenuação e cosseno do cone, sem ambiente) nas primeiras posições, e atribui a cada mapa de sombra a posição de sua luz ou -1. |
+| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | Envia ao programa as luzes dos índices dados (tipo, posição, direção, difusa, especular, atenuação e cosseno do cone, sem ambiente) nas primeiras posições, e atribui a cada mapa de sombra a posição de sua luz ou -1. Usa as tabelas de locations por slot do programa, sem montar os nomes a cada envio. |
 | `bool esferaDibujo(const Mesh * mesh,const float * modelos,unsigned int cantidad,float centro[3],float & radio)` | Calcula a esfera no mundo que envolve todas as cópias da malha segundo suas matrizes, usando a caixa local em cache ampliada em 25 % se a malha tiver ossos. Retorna `false` se faltarem dados ou a malha não tiver limites. |
 | `void aplicarMaterial(GameObject * objeto,const IMaterial * material,ShaderProgram * programa=nullptr)` | Envia os uniforms do material: cores, brilho, transformação UV, uso do alfa da textura e limiar de recorte. Sem material, usa o `Color` do objeto com ambiente tênue e sem especular, ou os valores padrão de `Material`. |
 | `void aplicarSombras()` | Envia ao programa padrão os uniforms dos shadow maps e marca que a seleção de luzes deve ser enviada novamente. |
@@ -1402,8 +1469,13 @@ Renderer de malhas sobre o backend gráfico com shaders: guarda em cache, por id
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | Retorna a `MeshGPU` em cache da malha ou a cria: monta clusters e níveis de detalhe de acordo com a configuração (exceto em malhas dinâmicas), converte os identificadores de ossos e envia todos os buffers. Envia-a novamente se a revisão mudou, se os níveis foram ativados ou se o limiar de clusters mudou. Retorna `nullptr` sem malha ou sem backend. |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | Retorna os clusters da região se houver uma vista de clusters atribuída, o recorte estiver ativo na configuração e a malha os tiver; caso contrário, `nullptr`. |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | Determina quais clusters da região são visíveis por frustum com margem, cone de normais (com escala uniforme e faces traseiras descartadas) e oclusão Hi-Z fora da zona próxima, registra as estatísticas e desenha apenas seus intervalos. Desenha a região inteira se todos forem visíveis ou se os intervalos cobrirem 95 %. |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Desativa os quatro slots de textura e, se houver gerenciador, material e a malha tiver UV, vincula as texturas difusa, especular e de emissão, e o normal map se a malha tiver tangentes, ativando cada uso conforme o resultado. |
-| `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Obtém a imagem de `path` do gerenciador, envia-a à GPU se não estiver em cache, vincula-a em `unit` e atribui o sampler. Se o carregamento lançar uma exceção, registra o caminho como com falha para não tentá-lo novamente. Retorna `true` se ficou vinculada. |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Envia uma única vez por desenho o uso de cada um dos quatro slots de textura, com seu valor final: se houver gerenciador e material e a malha tiver UV, vincula as texturas difusa, especular e de emissão, e o normal map se a malha tiver tangentes, ativando cada uso conforme o resultado; caso contrário, os deixa desativados. Se o material tem revisão, guarda por material a textura na GPU de cada slot resolvida na primeira vez e a reutiliza enquanto não mudarem a revisão nem a geração de texturas; antes purga se a versão do gerenciador mudou. |
+| `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Obtém a imagem de `path` do gerenciador, envia-a à GPU se não estiver em cache, vincula-a em `unit` e atribui o sampler. Se o carregamento lançar uma exceção, registra o caminho como com falha para não tentá-lo novamente. Retorna `true` se ficou vinculada. A textura vem de `texturaGpu`. |
+| `TextureGL * texturaGpu(const std::string & path)` | Retorna a textura na GPU da imagem de `path`, enviando-a na primeira vez e purgando antes se a versão do gerenciador mudou; se o carregamento lançar uma exceção registra o caminho como falho para não tentar de novo. Retorna `nullptr` se o caminho estiver vazio, não houver gerenciador ou backend, ou o carregamento falhar. |
+
+#### `struct MeshRenderer::TexturasMaterial`
+
+Texturas na GPU dos quatro slots de um material (difusa, especular, emissão e normal), resolvidas na primeira vez que são desenhadas, com a revisão do material e a geração de texturas com que valem. A chave do mapa é o endereço do material e só é comparada: um material novo no mesmo endereço tem outra revisão.
 
 #### `struct MeshRenderer::ParametrosProfundidad`
 
@@ -1526,13 +1598,18 @@ Passada de renderização de partículas: recebe um `SistemaParticulas`, agrupa 
 | `void setBackend(Backend::IRenderBackend * backend)` | Atribui o backend de renderização com o qual os lotes são criados e desenhados. |
 | `void setGestorShaders(GestorShaders * gestor)` | Atribui o gerenciador de shaders do qual se obtém o programa de partículas. |
 | `void setTextureManager(TextureManager * manager)` | Atribui o gerenciador de imagens usado para carregar as texturas dos perfis. |
-| `void dibujar(const SistemaParticulas & sistema,const float view[16],const float projection[16])` | Desenha as partículas vivas: agrupa-as por perfil e textura, ordena por profundidade as de mistura alfa, gera os quads orientados para a câmera (com a região do atlas se o perfil tiver vários quadros), cria ou atualiza o lote do perfil e o desenha com mistura alfa ou aditiva, teste de profundidade e sem escrita de profundidade; depois restaura o estado de mistura. |
-| `void limpiarEscena()` | Destrói no backend os lotes de partículas e esvazia os caches de lotes, texturas e caminhos com falha, preservando o shader. |
+| `void dibujar(const SistemaParticulas & sistema,const float view[16],const float projection[16])` | Desenha as partículas vivas: agrupa-as por perfil e textura, ordena por profundidade as de mistura alfa, gera os quads orientados para a câmera (com a região do atlas se o perfil tiver vários quadros), cria ou atualiza o lote do perfil e o desenha com mistura alfa ou aditiva, teste de profundidade e sem escrita de profundidade; depois restaura o estado de mistura. Os grupos são montados com a chave (índice de perfil, id de caminho) de cada partícula, sem copiar o caminho, e desenhados na ordem de `grupoAntes`. |
+| `static bool grupoAntes(const PerfilParticula * perfilA,const std::string & rutaA,const PerfilParticula * perfilB,const std::string & rutaB)` | Indica se o grupo A é desenhado antes do B dentro de uma passada: pelo endereço do perfil (o nulo primeiro) e depois pelo caminho de textura própria (o vazio primeiro). É a ordem em que os grupos se misturam entre si. |
+| `void limpiarEscena()` | Destrói no backend os lotes de partículas e esvazia os caches de lotes, texturas e caminhos com falha, preservando o shader. Também esvazia os grupos do quadro. |
 | `void destruir()` | Libera lotes e texturas com `limpiarEscena()` e solta o shader. |
 
 #### `struct Rendering::ParticulasRenderer::Lote`
 
 Lote de geometria de um perfil de partículas: o handle do buffer no backend e a quantidade de vértices enviados.
+
+#### `struct Rendering::ParticulasRenderer::Grupo`
+
+Grupo de partículas do quadro com o mesmo perfil e a mesma textura própria: o perfil, o caminho e as partículas. Os grupos são reutilizados entre quadros.
 
 ### [`Rendering/Render2D/SpriteRenderer.h`](../../FunshiEngineGL/src/Rendering/Render2D/SpriteRenderer.h)
 
@@ -1554,6 +1631,7 @@ Passada de sprites 2D: desenha um quad unitário texturizado e sem iluminação 
 | `void setBackend(Rendering::Backend::IRenderBackend & backend)` | Atribui o backend de renderização com o qual os recursos de GPU são criados, desenhados e destruídos. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Atribui o gerenciador de shaders; sem ele, o renderer não obtém programa e não desenha. |
 | `bool dibujar(const SpriteDraw & sprite)` | Desenha o sprite: inicializa o pipeline se necessário, vincula sua textura (ou usa cor sólida se não houver ou não carregar), escala o modelo pelo tamanho e define matrizes, região UV e tonalidade; desenha o quad com mistura alfa e sem escrever profundidade. Retorna `false` se faltarem matrizes ou o pipeline não estiver disponível. |
+| `bool dibujarLote(const SpriteDraw * sprites,std::size_t cantidad)` | Desenha `cantidad` sprites consecutivos que compartilham caminho de textura, filtro, região e tonalidade, e a mesma vista e projeção. Com instanciamento no backend vão num só desenho, com a matriz de cada sprite (com seu tamanho) como atributo de instância e `uInstanciado` em 1; as cópias são rasterizadas na ordem do arranjo. Sem instanciamento, ou com um só sprite, desenha-os um a um com `dibujar`. Deixa `uInstanciado` em 0 e retorna `false` se não desenhou nenhum. |
 | `bool dibujarSilueta(const SpriteDraw & sprite,ShaderProgram & programa)` | Desenha o mesmo quad do sprite com sua região, tonalidade e textura na unidade 0, mas com o programa recebido, para o realce de seleção. Retorna `false` se faltarem matrizes ou o pipeline não estiver disponível. |
 | `void destruir()` | Destrói a malha do quad no backend, libera as texturas em cache e solta o shader. |
 | `bool inicializar()` | Inicializa o backend, obtém o shader `sprite` e cria a malha do quad 2D, uma única vez. Retorna `false` se faltar o backend ou o gerenciador, se o shader não estiver disponível (não há nova tentativa) ou se não foi possível criar a malha. |
@@ -1669,7 +1747,6 @@ Pré-processador GLSL estático que resolve na CPU os `#include "nombre"` contra
 |---|---|
 | `std::string recortar(const std::string & texto)` | Retorna `texto` sem espaços, tabulações nem quebras de linha no início e no final; retorna uma string vazia se ele só contiver esses caracteres. |
 | `std::string nombreDeInclude(const std::string & linea)` | Se `linea` começar com `#include` seguido de um nome entre aspas duplas, retorna esse nome; caso contrário, incluindo os `#include <...>`, retorna uma string vazia. |
-| `std::size_t contarLineas(const std::string & texto)` | Retorna a quantidade de caracteres `\n` de `texto`. |
 | `std::string preprocesarInterno(const std::string & fuente,const PreprocesadorShaders::Fragmentos & fragmentos,std::unordered_set<std::string> & enCurso,NumerosFuente & numeros,int profundidad,const std::string & nombreOrigen)` | Substitui recursivamente cada `#include "nombre"` de `fuente` pelo fragmento correspondente, cercado por um comentário com seu número de fonte e diretivas `#line` que preservam a numeração original. Lança `ShaderIncludeException` se o fragmento não existir, se houver um ciclo de includes ou se a profundidade máxima de 16 for ultrapassada. |
 
 ### [`Rendering/Shaders/ShaderException.h`](../../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h)
@@ -1710,24 +1787,29 @@ Exceção derivada de `RuntimeException` para erros ao montar o fonte de um shad
 
 #### `class ShaderProgram`
 
-Programa de shaders RAII: é criado com `fromSource` por meio de um `IRenderBackend` injetado e libera o handle no destrutor. É apenas movível; seus setters de uniforms mantêm as locations em cache e omitem a chamada ao backend quando o valor já se encontra carregado no programa ativo.
+Programa de shaders RAII: é criado com `fromSource` por meio de um `IRenderBackend` injetado e libera o handle no destrutor. É apenas movível; seus setters de uniforms mantêm as locations em cache (buscadas com o nome tal como chega, sem criar strings), resolvem os uniforms indexados em tabelas por programa e omitem a chamada ao backend quando o valor já se encontra carregado no programa ativo.
 
 | Função | Descrição |
 |---|---|
 | `bool yaSubido(int loc,std::uint8_t tipo,const void * datos,std::size_t bytes)` | Retorna `true` se este programa for o ativo e a location `loc` já tiver o mesmo tipo e bytes; caso contrário, anota o novo valor e retorna `false`. Com outro programa ativo ou com `loc` maior ou igual a 1024, retorna `false` sem anotar. |
-| `int findUniform(const char * name) const` | Retorna a location do uniform `name`, consultando-a ao backend na primeira vez e salvando-a em cache; retorna -1 se o uniform não existir ou o programa não for válido. |
+| `int findUniform(const char * name) const` | Retorna a location do uniform `name`, buscando-a no cache com o nome tal como chega (sem criar um `std::string`) e consultando o backend só na primeira vez; retorna -1 se o nome for nulo, o uniform não existir ou o programa não for válido. |
 | `Rendering::Backend::IRenderBackend & backend() const` | Retorna o backend de renderização com o qual o programa foi criado. |
 | `ShaderProgram() = default` | Construtor padrão privado: programa com handle inválido e sem backend; é usado apenas por `fromSource`. |
 | `~ShaderProgram()` | Destrói o programa no backend se for válido e, se era o ativo, deixa de registrá-lo como tal. |
 | `ShaderProgram(const ShaderProgram &) = delete` | Construtor de cópia excluído: `ShaderProgram` não pode ser copiado. |
 | `ShaderProgram & operator =(const ShaderProgram &) = delete` | Operador de atribuição por cópia excluído: `ShaderProgram` não pode ser copiado. |
-| `ShaderProgram(ShaderProgram && other)` | Construtor de movimento: assume o handle, o backend e os caches de `other`, que fica com handle inválido e sem backend. |
-| `ShaderProgram & operator =(ShaderProgram && other)` | Atribuição por movimento: destrói o programa próprio se for válido, assume o handle e o backend de `other`, que fica inválido, e esvazia os caches de locations e valores. Retorna `*this`. |
+| `ShaderProgram(ShaderProgram && other)` | Construtor de movimento: toma o handle, o backend e os caches de `other` (locations, tabelas indexadas e valores), que fica com handle inválido, sem backend e com os caches vazios. |
+| `ShaderProgram & operator =(ShaderProgram && other)` | Atribuição por movimento: destrói o programa próprio se válido, toma o handle e o backend de `other`, que fica inválido, e esvazia os caches de locations, tabelas indexadas e valores de ambos. Retorna `*this`. |
 | `static ShaderProgram fromSource(Rendering::Backend::IRenderBackend & backend,const char * vertexSource,const char * fragmentSource)` | Compila e vincula um programa com os códigos-fonte de vertex e fragment por meio de `backend.createProgram` e o retorna; reinicia o registro de programa ativo. Propaga as exceções de compilação, vinculação ou falta de suporte que o backend lançar. |
 | `Rendering::Backend::Handle getProgramId() const` | Retorna o handle do programa no backend. |
 | `bool isValid() const` | Retorna `true` se o handle do programa for válido. |
 | `void use() const` | Ativa o programa no backend e o registra como programa ativo; não faz nada se o handle for inválido. |
 | `static void unbind(Rendering::Backend::IRenderBackend & backend)` | Deixa o pipeline do backend sem programa ativo e limpa o registro de programa ativo. |
+| `const int * ubicacionesIndexadas(const char * formato,int cantidad) const` | Retorna as locations dos uniforms que `formato` (de `printf`, com um `%d`) monta com os índices 0 a `cantidad`-1, por exemplo `uLightTypes[%d]` ou `uShadowMap%d`. São resolvidas uma vez por programa e formato com a mesma busca por nome; as que o programa não tem valem -1. O ponteiro vale enquanto não se pedir o mesmo formato com mais índices nem se atribuir outro programa a este. |
+| `void setMat4En(int location,const glm::mat4 & value)` | Carrega uma matriz 4x4 numa location já resolvida; não faz nada se for -1 ou já tiver esse valor. |
+| `void setVec3En(int location,const glm::vec3 & value)` | Carrega um vetor de três componentes numa location já resolvida; não faz nada se for -1 ou já tiver esse valor. |
+| `void setFloatEn(int location,float value)` | Carrega um float numa location já resolvida; não faz nada se for -1 ou já tiver esse valor. |
+| `void setIntEn(int location,int value)` | Carrega um inteiro numa location já resolvida; não faz nada se for -1 ou já tiver esse valor. |
 | `void setMat4(const char * name,const glm::mat4 & value)` | Carrega uma matriz 4x4 no uniform `name`; não faz nada se o uniform não existir ou já tiver esse valor. |
 | `void setMat4Array(const char * name,const glm::mat4 * values,int count)` | Carrega `count` matrizes 4x4 no uniform do tipo array `name`, sem cache de valor; não faz nada se `values` for nulo, se `count` não for positivo ou se o uniform não existir. |
 | `void setMat3(const char * name,const glm::mat3 & value)` | Carrega uma matriz 3x3 no uniform `name`; não faz nada se o uniform não existir ou já tiver esse valor. |
@@ -1794,6 +1876,14 @@ Projetor de sombra escolhido: matriz de luz (ou uma por face do cubemap para luz
 
 Resultado da escolha de projetores: quantos foram escolhidos e quantos ficaram de fora pelo limite.
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+Decide quando avisar sobre as luzes com sombra que ficam de fora pelo limite de mapas: avisa quando a quantidade que fica de fora muda e não é 0, e depois de voltar a 0 avisa de novo na próxima vez que o limite é ultrapassado.
+
+| Função | Descrição |
+|---|---|
+| `bool debeAvisar(int porLimite)` | Recebe a quantidade de luzes que ficaram de fora no quadro e retorna `true` se for diferente da anterior e maior que 0. Guarda a quantidade para o quadro seguinte. |
+
 #### `class Rendering::MapaSombras`
 
 Dono dos alvos de profundidade dos shadow maps no backend: cria por slot um mapa 2D ou cubemap quando ele falta ou quando sua resolução ou tipo muda, e libera os que deixam de ser usados.
@@ -1839,7 +1929,7 @@ Passada de sombras de um quadro: coleta as luzes com `Sombras` ativo, prioriza a
 | Função | Descrição |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | Cria a passada associada ao backend, com os gerenciadores de mapas normais e estáticos. |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Executa a passada: coleta candidatos e geometria, enquadra a direcional à frente da câmera, escolhe até 4 projetores, prepara e desenha ou reutiliza cada mapa, libera os slots excedentes, restaura o framebuffer e o viewport da janela e passa os projetores ao `MeshRenderer`. Informa pela saída de erro as luzes descartadas e os mapas que não puderam ser criados. |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Executa a passada: coleta candidatos e geometria, enquadra a direcional à frente da câmera, escolhe até 4 projetores, prepara e desenha ou reutiliza cada mapa, libera os slots excedentes, restaura o framebuffer e o viewport da janela e passa os projetores ao `MeshRenderer`. Informa pela saída de erro as luzes descartadas pelo limite, apenas quando sua quantidade muda, e os mapas que não puderam ser criados. |
 | `const std::vector<ProyectorSombra> & proyectores() const` | Retorna os projetores com mapa do último quadro. |
 | `int mallasDibujadas() const` | Retorna a quantidade de malhas desenhadas nos mapas do último quadro, somando faces e luzes. |
 | `void recogerCandidatos(const Entrada & entrada)` | Constrói a lista de candidatos com as luzes cujo objeto dono tem o componente `Sombras` ativo, aplicando os limites de desempenho do projeto. |
@@ -1882,8 +1972,8 @@ Caixa local em cache de uma malha, junto com a quantidade de vértices e a revis
 
 | Função | Descrição |
 |---|---|
-| `void configurarSamplers(ShaderProgram & shader)` | Ativa o programa e atribui aos samplers `uShadowMap<s>` as unidades 4 a 7 e a `uShadowCube<s>` as unidades 8 a 11. |
-| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | Ativa o programa e envia `uShadowCount` e, para cada slot, a matriz, se é cubemap, o índice da luz, o viés, a intensidade, o tamanho de texel, o texel no mundo, a tangente do campo, a posição da luz e o alcance. |
+| `void configurarSamplers(ShaderProgram & shader)` | Ativa o programa e atribui aos samplers `uShadowMap<s>` as unidades 4 a 7 e a `uShadowCube<s>` as unidades 8 a 11. As locations por slot são resolvidas uma vez por programa. |
+| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | Ativa o programa e envia `uShadowCount` e, para cada slot, a matriz, se é cubemap, o índice da luz, o viés, a intensidade, o tamanho de texel, o texel no mundo, a tangente do campo, a posição da luz e o alcance. As locations por slot são resolvidas uma vez por programa. |
 | `void enlazarTexturas(Backend::IRenderBackend & backend,const std::vector<ProyectorSombra> & proyectores)` | Vincula a textura de cada projetor em sua unidade: cubemap na unidade 8 mais o slot e 2D na unidade 4 mais o slot; omite os que não têm textura. |
 
 ### [`Rendering/Sombras/UniformsSombras.cpp`](../../FunshiEngineGL/src/Rendering/Sombras/UniformsSombras.cpp)
@@ -1893,7 +1983,6 @@ Caixa local em cache de uma malha, junto com a quantidade de vértices e a revis
 | Função | Descrição |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | Retorna a quantidade de projetores limitada a `kMaxProyectoresSombra`. |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | Escreve em `destino` o nome de um uniform formatado com o índice. |
 
 ## Rendering/Terreno
 
@@ -1969,8 +2058,8 @@ Desenha os componentes `Terreno` com CDLOD. Para cada terreno, mantém na GPU o 
 | `void setGestorShaders(GestorShaders * gestor)` | Define o gerenciador do qual se obtêm os shaders `terreno` e `terreno_profundidad`. |
 | `void setTextureManager(TextureManager * manager)` | Define o gerenciador de texturas com o qual as imagens das camadas são carregadas. |
 | `void iniciarFrame()` | Incrementa o contador de frames e libera os recursos de GPU dos terrenos que passaram mais de 120 frames sem ser desenhados. Deve ser chamada uma vez por frame antes de desenhar. |
-| `bool dibujar(const Terreno & terreno,const float modelo[16],const float view[16],const float projection[16],MeshRenderer & entorno)` | Sincroniza a GPU com o terreno, seleciona os nós CDLOD visíveis a partir da câmera, aplica o ambiente de `MeshRenderer` (luzes por nó, se for o caso), as texturas e o pincel, e desenha cada nó ou quadrante com a grade compartilhada. Retorna `false` se não houver dados, shader ou recursos de GPU. |
-| `bool dibujarProfundidad(const Terreno & terreno,const float modelo[16],const glm::mat4 & matrizLuz,const glm::vec3 & camaraMundo,bool esCubo,const glm::vec3 & posicionLuz,float alcance)` | Desenha a profundidade do terreno no mapa de sombra vinculado com o shader `terreno_profundidad`, selecionando os nós com a câmera da vista e o frustum de `matrizLuz`; em cubos de luz pontual escreve distância sobre alcance. Retorna `false` se faltar o shader ou os dados. |
+| `bool dibujar(const Terreno & terreno,const float modelo[16],const float view[16],const float projection[16],MeshRenderer & entorno)` | Sincroniza a GPU com o terreno, seleciona os nós CDLOD visíveis a partir da câmera, aplica o ambiente de `MeshRenderer` (luzes por nó, se for o caso), as texturas e o pincel, e desenha cada nó ou quadrante com a grade compartilhada. Retorna `false` se não houver dados, shader ou recursos de GPU. Com instanciamento no backend e sem luzes por nó, os nós consecutivos com a mesma faixa de índices vão num desenho instanciado (`dibujarNodosInstanciados`); senão, um a um. |
+| `bool dibujarProfundidad(const Terreno & terreno,const float modelo[16],const glm::mat4 & matrizLuz,const glm::vec3 & camaraMundo,bool esCubo,const glm::vec3 & posicionLuz,float alcance)` | Desenha a profundidade do terreno no mapa de sombra vinculado com o shader `terreno_profundidad`, selecionando os nós com a câmera da vista e o frustum de `matrizLuz`; em cubos de luz pontual escreve distância sobre alcance. Retorna `false` se faltar o shader ou os dados. Com instanciamento no backend agrupa os nós como `dibujar`. |
 | `void setPincel(const Terreno * terreno,const glm::vec3 & centroLocal,float radio,const glm::vec3 & color)` | Define o anel do pincel do editor que é desenhado sobre o terreno indicado, com centro em espaço local, raio (0 o oculta) e cor. |
 | `std::size_t nodosDibujados() const` | Retorna a quantidade de nós selecionados na última chamada a `dibujar`. |
 | `void clearCache()` | Libera os recursos de GPU de todos os terrenos, as imagens de camada em cache, a lista de texturas com falha e a malha da grade. |
@@ -1981,6 +2070,7 @@ Desenha os componentes `Terreno` com CDLOD. Para cada terreno, mantém na GPU o 
 | `void subirPinturaRegion(GpuTerreno & gpu,const Terreno & terreno,int x0,int z0,int x1,int z1)` | Envia a cada camada da textura de splatmap o retângulo de texels [`x0`, `x1`] x [`z0`, `z1`]. |
 | `void subirCapas(GpuTerreno & gpu,const Terreno & terreno)` | Recria os arrays de texturas difusas e normais das camadas (sem repetir caminhos, reamostrados para o lado da maior até 2048 e com mipmaps) e a tabela de camadas de 3 linhas RGBA8 com cor, índice de textura, tamanho, índice e intensidade de normal e antitiling. |
 | `std::shared_ptr<const Image> imagenCapa(const std::string & ruta)` | Retorna a imagem da textura de camada desse caminho, em cache por caminho. Retorna `nullptr` se o caminho for vazio, se não houver gerenciador de texturas ou se o carregamento falhou (o caminho é marcado como falho e o erro é registrado). |
+| `void dibujarNodosInstanciados(ShaderProgram & s,const Cdlod::QuadtreeTerreno & quadtree,const std::vector<Cdlod::NodoSeleccionado> & nodos,float rangoBase)` | Desenha os nós com o programa em uso: divide a sequência por faixa de índices com `agruparTramosIguales` e desenha cada trecho de dois ou mais nós num desenho instanciado, com `uNodo` na coluna 0 e `uMorph` na coluna 1 da matriz de cada cópia; um nó solto vai com os uniforms. As cópias são rasterizadas na ordem de `nodos` e `uInstanciado` fica em 0. |
 
 ### [`Rendering/Terreno/TerrenoRendererCapas.cpp`](../../FunshiEngineGL/src/Rendering/Terreno/TerrenoRendererCapas.cpp)
 

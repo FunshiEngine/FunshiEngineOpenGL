@@ -22,6 +22,7 @@
 // de una definicion que solo existe en el motor, el script queda con un
 // simbolo sin resolver y la carga falla aca, igual que en el editor.
 #include "ScriptsRuntimeTestsDetalle.h"
+#include "../FunshiEngineGL/src/Behaviour/Backends/CacheArtefactosCpp.h"
 #include "../FunshiEngineGL/src/Behaviour/ManifiestoScriptsPrecompilados.h"
 #include <thread>
 
@@ -354,4 +355,203 @@ void probarHotReloadVersionadoYConcurrencia(const fs::path& dir) {
     CHECK(act == 2 && des == 1,
           "onEnable/onDisable se invocan y contabilizan correctamente (2 / 1)");
     ScriptRuntime::descargar(ciclo, nullptr);
+}
+
+// Cargas sucesivas de un script cuyo header local se edita entre ellas: en
+// cada carga se consulta la cache (tieneArtefactoVigente) y se compilan y
+// cargan dos instancias del mismo fuente, como al dar Play. La segunda carga
+// tiene que ver el header nuevo, recompilar y ejecutar el codigo nuevo.
+void probarRecompilacionEntreCargas(const fs::path& dir) {
+    const fs::path carpeta = dir / "EntreCargas";
+    std::error_code ec;
+    fs::create_directories(carpeta, ec);
+    const std::string header = (carpeta / "ValorEntreCargas.h").string();
+    const std::string fuente = (carpeta / "ScriptEntreCargas.cpp").string();
+    escribirFuente(header, "#pragma once\nconstexpr int kValorEntreCargas = 10;\n");
+    escribirFuente(
+        fuente,
+        "#include \"Behaviour/IScriptBehaviour.h\"\n"
+        "#include \"ValorEntreCargas.h\"\n"
+        "class FUNSHI_NOMBRE_CLASE : public IScriptBehaviour {\n"
+        "public:\n"
+        "    int valor = 0;\n"
+        "    REFLECT_INICIO(FUNSHI_NOMBRE_CLASE)\n"
+        "        REFLECT_CAMPO(valor)\n"
+        "    REFLECT_FIN\n"
+        "    void onStart(GameObject*) override {}\n"
+        "    void onUpdate(GameObject*, float) override { valor = kValorEntreCargas; }\n"
+        "    std::vector<::ReflejoScripts::DefCampo>\n"
+        "    camposReflejados() const override { return reflexion(); }\n"
+        "};\n"
+        "extern \"C\" IScriptBehaviour* FUNSHI_CREAR_COMPORTAMIENTO(\n"
+        "    const MotorScript::ApiScriptGameObject*) {\n"
+        "    return new FUNSHI_NOMBRE_CLASE();\n"
+        "}\n");
+
+    auto leerValor = [](ComportamientoCargado& c) {
+        ScriptRuntime::llamarActualizar(c, nullptr, 0.016f);
+        for (const auto& v : extraerCampos(c)) {
+            if (v.nombre == "valor") return v.como<int>();
+        }
+        return -1;
+    };
+
+    struct Carga {
+        bool vigenteAntes = false;
+        bool ok = false;
+        std::string artefacto;
+        int valorA = -1;
+        int valorB = -1;
+    };
+    // Una carga: con una sesion del memo de huellas abierta, como la de
+    // CompiladorScriptsEscena, consulta la cache y compila y carga dos
+    // instancias.
+    auto cargar = [&]() {
+        const CacheArtefactosCpp::SesionHuellas sesion;
+        Carga r;
+        r.vigenteAntes =
+            ScriptRuntime::tieneArtefactoVigente(fuente, "ScriptEntreCargas");
+        ComportamientoCargado a;
+        ComportamientoCargado b;
+        std::string errA;
+        std::string errB;
+        const bool okA =
+            ScriptRuntime::compilarYCargar(fuente, "ScriptEntreCargas", a, errA);
+        const bool okB =
+            ScriptRuntime::compilarYCargar(fuente, "ScriptEntreCargas", b, errB);
+        r.ok = okA && okB && a.artefacto == b.artefacto;
+        r.artefacto = a.artefacto;
+        r.valorA = okA ? leerValor(a) : -1;
+        r.valorB = okB ? leerValor(b) : -1;
+        if (!errA.empty()) std::cout << "  Error del backend: " << errA << std::endl;
+        ScriptRuntime::descargar(a, nullptr);
+        ScriptRuntime::descargar(b, nullptr);
+        return r;
+    };
+
+    const Carga primera = cargar();
+    CHECK(!primera.vigenteAntes, "entre cargas: sin artefacto antes de la primera carga");
+    CHECK(primera.ok && primera.valorA == 10 && primera.valorB == 10,
+          "entre cargas: la primera carga compila y las dos instancias ven 10");
+
+    const Carga repetida = cargar();
+    CHECK(repetida.vigenteAntes && repetida.ok &&
+              repetida.artefacto == primera.artefacto && repetida.valorA == 10,
+          "entre cargas: sin cambios se reutiliza el artefacto");
+
+    escribirFuente(header, "#pragma once\nconstexpr int kValorEntreCargas = 20;\n");
+    tocarFuente(header);
+    const Carga editada = cargar();
+    CHECK(!editada.vigenteAntes,
+          "entre cargas: editar el header invalida el artefacto de la carga anterior");
+    CHECK(editada.ok && editada.artefacto != primera.artefacto &&
+              editada.valorA == 20 && editada.valorB == 20,
+          "entre cargas: la carga siguiente recompila y ejecuta el codigo nuevo");
+    fs::remove_all(carpeta, ec);
+}
+
+// Bus de eventos de scripts sin compilador: orden FIFO por id de las
+// colisiones y conteo de suscripciones por evento a traves de las cuatro
+// mutaciones (alta, reemplazo por claveUnica, baja por id y baja por dueno).
+void probarEventosColisionYSuscripciones() {
+    EventosScript bus;
+    int duenoA = 0;
+    int duenoB = 0;
+    std::vector<std::string> orden;
+    auto oyente = [&orden](const char* etiqueta) {
+        return [&orden, etiqueta](const EventosScript::Datos& d) {
+            orden.push_back(std::string(etiqueta) + ":" + d.nombre + ":" +
+                            d.colision.nombreA + "-" + d.colision.nombreB);
+        };
+    };
+
+    EventosScript::DatosColision col;
+    col.nombreA = "A";
+    col.nombreB = "B";
+    bus.emitirColision(1, col);
+    CHECK(orden.empty(), "sin oyentes, emitir una colision no llama a nadie");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0,
+          "sin suscripciones no hay oyentes de ColisionInicio");
+    CHECK(!bus.hayOyentesDeColision(), "sin suscripciones no hay oyentes de colision");
+
+    EventosScript::Filtro inicio;
+    inicio.nombreEvento = EventosScript::kColisionInicio;
+    EventosScript::Filtro fin;
+    fin.nombreEvento = EventosScript::kColisionFin;
+    EventosScript::Filtro propio;
+    propio.nombreEvento = "Propio";
+
+    const auto id1 = bus.suscribir(&duenoA, inicio, oyente("1"));
+    const auto id2 = bus.suscribir(&duenoB, inicio, oyente("2"));
+    const auto id3 = bus.suscribir(&duenoA, fin, oyente("3"));
+    const auto id4 = bus.suscribir(&duenoB, propio, oyente("4"));
+    CHECK(id1 > 0 && id2 > id1 && id3 > id2 && id4 > id3,
+          "los ids de suscripcion crecen en orden de alta");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 2 &&
+              bus.oyentesDeEvento(EventosScript::kColisionFin) == 1 &&
+              bus.oyentesDeEvento(EventosScript::kColisionPersistencia) == 0 &&
+              bus.oyentesDeEvento("Propio") == 1 && bus.oyentesDeEvento("") == 4,
+          "las altas cuentan por nombre de evento");
+    CHECK(bus.hayOyentesDeColision(), "con suscripciones a colisiones hay oyentes");
+
+    bus.emitirColision(1, col);
+    bus.emitirColision(2, col);
+    bus.emitirColision(3, col);
+    CHECK(orden.size() == 3 && orden[0] == "1:ColisionInicio:A-B" &&
+              orden[1] == "2:ColisionInicio:A-B" && orden[2] == "3:ColisionFin:A-B",
+          "las colisiones llegan en orden FIFO por id y solo a su evento");
+
+    // Reemplazo por claveUnica: la suscripcion vieja sale y entra una nueva al
+    // final del orden.
+    EventosScript::Filtro inicioUnico = inicio;
+    inicioUnico.claveUnica = "k";
+    const auto id5 = bus.suscribir(&duenoA, inicioUnico, oyente("5"));
+    const auto id6 = bus.suscribir(&duenoA, inicioUnico, oyente("6"));
+    CHECK(id6 > id5 && bus.oyentesDeEvento(EventosScript::kColisionInicio) == 3,
+          "el reemplazo por claveUnica no duplica la suscripcion");
+    orden.clear();
+    bus.emitirColision(1, col);
+    CHECK(orden.size() == 3 && orden[0] == "1:ColisionInicio:A-B" &&
+              orden[1] == "2:ColisionInicio:A-B" && orden[2] == "6:ColisionInicio:A-B",
+          "el oyente reemplazado recibe al final y el anterior ya no recibe");
+
+    CHECK(bus.desuscribir(id2) && !bus.desuscribir(id2),
+          "desuscribir quita una vez");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 2,
+          "la baja por id descuenta del evento");
+    bus.quitarDe(&duenoA);
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0 &&
+              bus.oyentesDeEvento(EventosScript::kColisionFin) == 0 &&
+              bus.oyentesDeEvento("Propio") == 1,
+          "la baja por dueno descuenta de cada evento");
+    CHECK(!bus.hayOyentesDeColision(),
+          "un evento propio no cuenta como oyente de colision");
+    orden.clear();
+    bus.emitirColision(1, col);
+    bus.emitirColision(3, col);
+    CHECK(orden.empty(), "tras las bajas ninguna colision llega a nadie");
+
+    // Un oyente que se suscribe durante la emision no recibe el evento en curso
+    // pero si el siguiente.
+    const auto id7 = bus.suscribir(&duenoB, inicio, [&](const EventosScript::Datos&) {
+        orden.push_back("7");
+        bus.suscribir(&duenoB, inicio, oyente("8"));
+    });
+    CHECK(id7 > 0, "suscripcion que se suscribe al recibir");
+    bus.emitirColision(1, col);
+    CHECK(orden.size() == 1 && orden[0] == "7",
+          "la suscripcion hecha dentro de la emision no recibe el evento en curso");
+    CHECK(bus.oyentesDeEvento(EventosScript::kColisionInicio) == 2,
+          "la suscripcion hecha dentro de la emision cuenta");
+    bus.quitarDe(nullptr);
+    CHECK(bus.oyentesDeEvento("") == 0 &&
+              bus.oyentesDeEvento(EventosScript::kColisionInicio) == 0,
+          "quitarDe(nullptr) quita todo");
+    EventosScript::Filtro persistencia;
+    persistencia.nombreEvento = EventosScript::kColisionPersistencia;
+    const auto id9 = bus.suscribir(&duenoA, persistencia, oyente("9"));
+    CHECK(bus.hayOyentesDeColision(), "ColisionPersistencia cuenta como oyente de colision");
+    bus.desuscribir(id9);
+    CHECK(!bus.hayOyentesDeColision() && bus.oyentesDeEvento("") == 0,
+          "sin la ultima suscripcion no quedan oyentes de colision");
 }

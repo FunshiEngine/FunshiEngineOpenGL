@@ -113,11 +113,13 @@ classDiagram
         #parentEntity: Entity*
         #childEntities: vector~Entity~
         #globalTransformCache: Transform
-        +addComponent(component)
+        #contadorCambiosComponentes_: uint64_t*
+        +addComponent(component) bool
         +deleteComponent(component)
         +extractComponent(component) unique_ptr~Component~
         +getComponentByName(typeName) Component*
         +getGlobalTransform() Transform*
+        +actualizarGlobalEnPasada(pasada)
         +serializeEntity()
         +deserializeEntity()
     }
@@ -211,7 +213,16 @@ classDiagram
         +materialDeRegion(objeto, nombreRegion) const IMaterial*
     }
     class ResolvedorMateriales
-    class Transform
+    class Transform {
+        -revision_: uint64_t
+        +setTranslatef(x, y, z)
+        +setRotatef(angulo, x, y, z)
+        +setScalef(x, y, z)
+        +getTranslatef() const float*
+        +getRotatef() const float*
+        +getScalef() const float*
+        +getRevision() uint64_t
+    }
     class Color
     class CameraComponent
     class Light
@@ -365,13 +376,27 @@ classDiagram
         -entitys: ArbolEnlazado~GameObject~
         -gameObjects: ListaDE~GameObject~
         -idsLibres_: set~int~
+        -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
         +createObject(obj, parent) GameObject*
         +deleteObject(obj) bool
         +reparent(obj, parent, preservarPose) bool
         +takeSubtree(obj) vector~GameObject~
         +restoreSubtree(objs, parent) GameObject*
         +resolver(handle) GameObject*
+        +contiene(handle) bool
+        +slotDe(obj) uint32_t
+        +vistaComponentes() vector~ParComponente~
+        +actualizarTransformsGlobales()
         +getObjectByID(id) GameObject*
+        +cambiarId(obj, id) bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class EditorController {
         -scene: SceneRegistry*
@@ -391,6 +416,8 @@ classDiagram
     class SceneSerializer {
         +save(prefix) bool
         +load(pathTxt, semiPath) bool
+        +save(destino: SnapshotEscena)
+        +load(origen: SnapshotEscena) bool
     }
     class ManifiestoAssets {
         <<static>>
@@ -433,6 +460,7 @@ classDiagram
     EditorController *-- HerramientaTilemap
     EditorController *-- HerramientaTerreno
     SceneRegistry *-- GameObject
+    SceneRegistry *-- VistasComponentes
     EditorController *-- GestorComandos
     EditorController *-- PrefabLibrary
     EditorController --> SceneRegistry
@@ -490,7 +518,7 @@ classDiagram
     class SceneRenderer {
         -backend_: IRenderBackend&
         -meshRenderer_: unique_ptr~MeshRenderer~
-        -lotesEstaticos_: CacheLotesEstaticos
+        -lotesPorVista_: CacheLotesPorVista
         -impostorRenderer_: ImpostorRenderer
         -grillaRenderer_: GrillaRenderer
         -pasadaSombras_: PasadaSombras
@@ -510,6 +538,8 @@ classDiagram
         -shadersMaterial_: CacheShadersMaterial
         -nivelesGpu_: unordered_map
         -clusteresGpu_: unordered_map
+        -texturasPorMaterial_: unordered_map
+        +resolverMateriales(contexto, mesh, salida)
         +intentarRenderMesh(...) bool
         +renderMeshInstanciada(...) bool
         +intentarRenderSombra(...) bool
@@ -531,6 +561,13 @@ classDiagram
     class CacheLotesEstaticos {
         -entradas_: unordered_map~ClaveLoteEstatico, Entrada~
         +construir(piezas, alDescartarMalla) Resultado
+        +limpiar(alDescartarMalla)
+    }
+    class CacheLotesPorVista {
+        -principal_: CacheLotesEstaticos
+        -previas_: unordered_map~IdVista, CacheLotesEstaticos~
+        +vista(id) CacheLotesEstaticos
+        +conservarVistas(vivas, alDescartarMalla)
         +limpiar(alDescartarMalla)
     }
     class OclusionHiZ {
@@ -575,7 +612,8 @@ classDiagram
     GestorShaders o-- ShaderProgram : shared_ptr
     SceneRenderer --> IRenderBackend
     SceneRenderer *-- MeshRenderer
-    SceneRenderer *-- CacheLotesEstaticos
+    SceneRenderer *-- CacheLotesPorVista
+    CacheLotesPorVista *-- CacheLotesEstaticos
     SceneRenderer *-- ImpostorRenderer
     SceneRenderer *-- PasadaSombras
     SceneRenderer *-- OclusionHiZ
@@ -648,8 +686,12 @@ classDiagram
         -particulas_: deque~Particula~
         -generador_: mt19937
         -presupuesto_: size_t
+        -perfiles_: vector~EntradaPerfil~
+        -rutas_: vector~EntradaRuta~
         +emitir(params, origen, perfil, tex)
         +actualizar(dt)
+        +perfil(indice) PerfilParticula
+        +texturaOverride(id) string
     }
     class PerfilParticula {
         <<struct>>
@@ -684,6 +726,7 @@ classDiagram
         +addRigidBody(body)
         +removeRigidBody(body)
         +tomarEventosContacto() vector~EventoContacto~
+        +tomarEventosContacto(salida)
         +raycast(...) ResultadoRaycast
         +fijarAvisoPasoFijo(cb)
     }
@@ -842,8 +885,11 @@ classDiagram
     class MaquinaEstadosAnimacion {
         -grafo_: const GrafoAnimacion*
         -estadoActualId_: int
+        -valores_: vector~ValoresParametro~
+        -condiciones_: vector~CondicionResuelta~
         +reiniciarConGrafo(grafo)
         +evaluarTransiciones(clipFinalizado, blendOut) bool
+        +invalidarIndices()
     }
     class DatosEsqueleto {
         <<struct>>
@@ -883,6 +929,8 @@ classDiagram
     }
     class EvaluadorEsqueleto {
         <<static>>
+        +evaluarPose(..., memoria, cache)
+        +evaluarPoseConBlend(..., memoria, cache)
     }
 
     GrafoAnimacion *-- ParametroAnimacion
@@ -1145,7 +1193,8 @@ classDiagram
         +mover(origen, destino) bool
     }
     class SocketUdp {
-        +abrir(puerto) bool
+        +abrirServidor(puerto, ipRed) bool
+        +abrirCliente() bool
         +enviar(dest, data, len) bool
         +recibir(origen, buf, cap) int
     }
@@ -1188,7 +1237,8 @@ classDiagram
         +celdasVisibles() vector~Celda~
     }
     class GameExporter {
-        +exportar(config) bool
+        +iniciar()
+        +haTerminado() bool
     }
     class ExportadorAndroid {
         <<static>>
@@ -1198,7 +1248,7 @@ classDiagram
     class GestorToolchains {
         <<singleton>>
         +escanearTodo()
-        +instalar(id) bool
+        +iniciarInstalacion(id, actualizar) bool
         +desplegarApkEnDispositivo(...) bool
     }
     class RegistroDiagnosticos {
@@ -1314,5 +1364,3 @@ classDiagram
     RuntimeException <|-- ShaderLinkException
     RuntimeException <|-- ShaderIncludeException
 ```
-
-`ExcepcionesCPP/BoundaryViolationException.h`, `ExcepcionesCPP/ClassCastException.h` e `ExcepcionesCPP/NullPointerException.h` contêm apenas a sua guarda de inclusão e não declaram nenhuma classe.

@@ -28,7 +28,7 @@ Deklarativer Animationsclip für `Transform`, bestehend aus einem Namen, einem S
 |---|---|
 | `float duracion() const` | Gibt die Dauer des Clips zurück, die die größte Zeit unter seinen Keyframes ist, oder 0, wenn er keine Keyframes hat. |
 | `void ordenarKeyframes()` | Sortiert die Keyframes mit einem stabilen Sortierverfahren aufsteigend nach Zeit, sodass Keyframes mit gleicher Zeit ihre relative Reihenfolge beibehalten. |
-| `PoseAnimacion evaluar(float tiempo) const` | Wertet die Pose zum Zeitpunkt `tiempo` (Sekunden) aus, indem jeder Kanal nur zwischen den Keyframes interpoliert wird, die ihn definieren: Position und Skalierung linear und Rotation mit Quaternion-Slerp, unter Anwendung des Easings des vorherigen Keyframes. Außerhalb des Bereichs wird der äußerste Keyframe verwendet; Kanäle ohne Keyframes bleiben in der zurückgegebenen `PoseAnimacion` unmarkiert. |
+| `PoseAnimacion evaluar(float tiempo) const` | Wertet die Pose zum Zeitpunkt `tiempo` (Sekunden) aus, indem jeder Kanal nur zwischen den Keyframes interpoliert wird, die ihn definieren: Position und Skalierung linear und Rotation mit Quaternion-Slerp, unter Anwendung des Easings des vorherigen Keyframes. Außerhalb des Bereichs wird der äußerste Keyframe verwendet; Kanäle ohne Keyframes bleiben in der zurückgegebenen `PoseAnimacion` unmarkiert. Sind die Keyframes nach Zeit sortiert (ohne NaN) und ist `tiempo` nicht NaN, ermittelt sie den Zeitpunkt per Binärsuche und nimmt je Kanal den letzten Keyframe mit diesem Kanal vor dem Schnitt und den ersten ab dem Schnitt; andernfalls durchläuft sie alle Keyframes. Beide Wege wählen dasselbe Paar. |
 
 ### Freie und interne Funktionen
 
@@ -48,6 +48,7 @@ Deklarativer Animationsclip für `Transform`, bestehend aus einem Namen, einem S
 | `void cuaternionARotacion(const glm::quat & qIn,float out[4])` | Wandelt eine Quaternion in das Format `[ánguloEnGrados, ejeX, ejeY, ejeZ]` um und schreibt sie in `out`: normalisiert, erzwingt ein nicht negatives `w` und verwendet die Y-Achse, wenn der Winkel nahezu null ist. |
 | `bool leerVectorFloat(const nlohmann::json & arr,int n,float * out)` | Liest genau `n` Zahlen aus einer JSON-Liste in `out`. Gibt `false` zurück, wenn der Wert keine JSON-Liste der Größe `n` ist oder ein Element nicht numerisch oder nicht endlich ist. |
 | `const char * nombreEasing(EasingAnimacion e)` | Gibt den textuellen Namen des Easings zur Serialisierung zurück: `"suave"` für `EasingAnimacion::Suave` und `"lineal"` in allen anderen Fällen. |
+| `bool keyframesOrdenados(const std::vector<KeyframeTransform> & keyframes)` | Gibt `true` zurück, wenn die Zeiten der Keyframes nicht abnehmen und keine NaN ist. |
 
 ## [`Animacion/Esqueleto.h`](../../FunshiEngineGL/src/Animacion/Esqueleto.h)
 
@@ -95,8 +96,24 @@ Auswerter für Skelettposen auf der CPU mit statischen Methoden. Berechnet die f
 
 | Funktion | Beschreibung |
 |---|---|
-| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | Wertet einen Clip zum Zeitpunkt `tiempoSegundos` aus, indem die Hierarchie in Preorder durchlaufen wird, und schreibt in `outMatrices` eine Skinning-Matrix pro Knochen (bis zu `kMaxHuesos`); wird `outGlobalesHuesos` übergeben, wird auch die globale Pose jedes Knochens gespeichert. Bei einem ungültigen Clip-Index wird die Ruhepose ausgewertet, und mit `ignorarRootMotion` bleibt die Ruhetranslation des Wurzelknochens erhalten. |
-| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | Wertet zwei Clips aus und mischt ihre lokalen Kanäle per TRS (lineare Interpolation von Position und Skalierung, Slerp der Rotation) gemäß dem auf [0, 1] beschnittenen `factorBlend`, wobei 0 nur A und 1 nur B entspricht. An den Extremen oder bei einem negativen Index wird an `evaluarPose` delegiert; Knoten ohne Kanal in einem Clip verwenden ihre Ruhetransformation. |
+| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr,CacheEsqueleto * cache=nullptr)` | Wertet einen Clip zum Zeitpunkt `tiempoSegundos` aus, indem die Hierarchie in Preorder durchlaufen wird, und schreibt in `outMatrices` eine Skinning-Matrix pro Knochen (bis zu `kMaxHuesos`); wird `outGlobalesHuesos` übergeben, wird auch die globale Pose jedes Knochens gespeichert. Bei einem ungültigen Clip-Index wird die Ruhepose ausgewertet, und mit `ignorarRootMotion` bleibt die Ruhetranslation des Wurzelknochens erhalten. Mit `memoria` werden deren Arbeitsvektoren wiederverwendet, statt neue anzulegen. Mit `cache` entnimmt sie ihm den Kanal jedes Knotens, ob die Schlüssel jedes Kanals sortiert sind, und den Wurzelknoten der Knochen und ergänzt, was fehlt; bei sortierten Schlüsseln sucht sie den Abschnitt per Binärsuche. |
+| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr,CacheEsqueleto * cache=nullptr)` | Wertet zwei Clips aus und mischt ihre lokalen Kanäle per TRS (lineare Interpolation von Position und Skalierung, Slerp der Rotation) gemäß dem auf [0, 1] beschnittenen `factorBlend`, wobei 0 nur A und 1 nur B entspricht. An den Extremen oder bei einem negativen Index wird an `evaluarPose` delegiert; Knoten ohne Kanal in einem Clip verwenden ihre Ruhetransformation. Mit `memoria` werden deren Arbeitsvektoren wiederverwendet, statt neue anzulegen. Mit `cache` entnimmt sie ihm den Kanal jedes Knotens, ob die Schlüssel jedes Kanals sortiert sind, und den Wurzelknoten der Knochen und ergänzt, was fehlt; bei sortierten Schlüsseln sucht sie den Abschnitt per Binärsuche. |
+
+### `struct EvaluadorEsqueleto::Memoria`
+
+Optionaler Arbeitsspeicher der Auswertungen: globale Transformationen der Knoten und die Kanäle der Clips A und B, sortiert nach Knotenname (und bei gleichen Namen nach Position im Clip). Ein häufiger Aufrufer wie `AnimadorEsqueletico` behält ihn, um die Kapazität seiner Vektoren wiederzuverwenden; zwischen Aufrufen speichert er keine Ergebnisse.
+
+### `struct EvaluadorEsqueleto::CacheEsqueleto`
+
+Aus einem Skelett abgeleitete Daten, die sich zwischen Auswertungen nicht ändern: je Clip der Kanal jedes Knotens und ob die Positions-, Rotations- und Skalierungsschlüssel jedes Kanals nach Zeit sortiert sind; außerdem der Wurzelknoten der Knochen. Sie werden beim ersten Bedarf einer Auswertung berechnet. Wer ihn übergibt, garantiert, dass er zum ausgewerteten Skelett gehört und dieses sich seit dem Füllen nicht geändert hat.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void reiniciar()` | Leert den Cache, um ihn mit einem anderen Skelett zu verwenden: verwirft die Daten aller Clips und den Wurzelknoten. |
+
+### `struct EvaluadorEsqueleto::CacheEsqueleto::Clip`
+
+Daten eines Clips im Cache: ob sie bereits berechnet sind, der Index des Kanals jedes Knotens in `ClipEsqueletico::canales` (der letzte, wenn der Clip mehrere für denselben Knoten hat, -1 ohne Kanal) und je Kanal die Bits sortierter Schlüssel (1 Position, 2 Rotation, 4 Skalierung).
 
 ## [`Animacion/EvaluadorEsqueleto.cpp`](../../FunshiEngineGL/src/Animacion/EvaluadorEsqueleto.cpp)
 
@@ -104,18 +121,32 @@ Auswerter für Skelettposen auf der CPU mit statischen Methoden. Berechnet die f
 
 Lokale Zerlegung in Translation, Rotation (Quaternion) und Skalierung, die beim Abtasten und Mischen von Skelettkanälen verwendet wird.
 
+### `struct (anonym)::CanalesDeClip`
+
+Suche des Kanals jedes Knotens für einen Clip: verwendet die Tabelle je Knoten und die Bits sortierter Schlüssel aus dem Cache oder ohne Cache den nach Namen sortierten Kanalindex.
+
+| Funktion | Beschreibung |
+|---|---|
+| `const CanalHueso * canalDe(std::size_t nodo,const std::string & nombre) const` | Gibt den Kanal des Knotens `nodo` (mit Namen `nombre`) aus der Cache-Tabelle oder ohne Cache per Namenssuche im Index zurück; `nullptr`, wenn er keinen Kanal hat. |
+| `std::uint8_t ordenDe(const CanalHueso & canal) const` | Gibt die Bits sortierter Schlüssel des Kanals aus dem Cache zurück oder 0 ohne Cache (lineare Suche). |
+
 ### Freie und interne Funktionen
 
 | Funktion | Beschreibung |
 |---|---|
 | `float tiempoEnTicks(const ClipEsqueletico & clip,float tiempoSegundos,bool bucle)` | Wandelt eine Zeit in Sekunden in Ticks des Clips um (25 Ticks pro Sekunde, wenn der Clip keinen positiven Wert definiert). Mit `bucle` wird das Ergebnis innerhalb der Dauer umgebrochen; ohne Schleife wird es auf [0, Dauer] begrenzt. Gibt 0 zurück, wenn der Clip keine Dauer hat. |
-| `glm::vec3 muestrearVec3(const std::vector<ClaveVec3> & claves,float ticks,const glm::vec3 & porDefecto)` | Tastet eine Liste von `ClaveVec3`-Schlüsseln bei `ticks` ab und interpoliert linear zwischen den beiden umgebenden Schlüsseln; außerhalb des Bereichs wird der äußerste Schlüssel zurückgegeben und bei leerer Liste `porDefecto`. |
-| `glm::quat muestrearQuat(const std::vector<ClaveQuat> & claves,float ticks)` | Tastet eine Liste von Rotationsschlüsseln bei `ticks` mit Slerp zwischen den benachbarten Schlüsseln ab und gibt das normalisierte Quaternion zurück; außerhalb des Bereichs wird der äußerste Schlüssel zurückgegeben und bei leerer Liste die Identität. |
+| `glm::vec3 muestrearVec3(const std::vector<ClaveVec3> & claves,float ticks,const glm::vec3 & porDefecto,bool ordenadas)` | Tastet eine Liste von `ClaveVec3`-Schlüsseln bei `ticks` ab, indem zwischen den beiden umgebenden Schlüsseln linear interpoliert wird; außerhalb des Bereichs gibt sie den äußersten Schlüssel zurück und bei leerer Liste `porDefecto`. Mit `ordenadas` sucht sie den Abschnitt per Binärsuche (derselbe Abschnitt wie bei der linearen Suche). |
+| `glm::quat muestrearQuat(const std::vector<ClaveQuat> & claves,float ticks,bool ordenadas)` | Tastet eine Liste von Rotationsschlüsseln bei `ticks` mit Slerp zwischen den benachbarten Schlüsseln ab und gibt die normalisierte Quaternion zurück; außerhalb des Bereichs gibt sie den äußersten Schlüssel zurück und bei leerer Liste die Identität. Mit `ordenadas` sucht sie den Abschnitt per Binärsuche. |
 | `TrsLocal descomponerMat4(const glm::mat4 & m)` | Zerlegt eine 4×4-Matrix in Translation, Skalierung (Länge jeder Spalte) und Rotation (normalisierte Quaternion der Spalten ohne Skalierung). |
 | `glm::mat4 componerMat4(const TrsLocal & trs)` | Setzt eine 4×4-Matrix aus einem `TrsLocal` in der Reihenfolge Translation × Rotation × Skalierung zusammen. |
-| `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks)` | Tastet die Positions-, Rotations- und Skalierungsschlüssel eines `CanalHueso` bei `ticks` ab und gibt die resultierende `TrsLocal` zurück, standardmäßig mit Position 0 und Skalierung 1. |
-| `std::unordered_map<std::string,const CanalHueso * > indexarCanales(const ClipEsqueletico * clip)` | Erstellt eine Zuordnung vom Knotennamen zum entsprechenden `CanalHueso` des Clips; gibt eine leere Zuordnung zurück, wenn `clip` `nullptr` ist. |
+| `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks,std::uint8_t ordenadas)` | Tastet die Positions-, Rotations- und Skalierungsschlüssel eines `CanalHueso` bei `ticks` ab und gibt das resultierende `TrsLocal` zurück, standardmäßig mit Position 0 und Skalierung 1. `ordenadas` gibt mit Bits (1 Position, 2 Rotation, 4 Skalierung) an, welche Schlüssellisten nach Zeit sortiert sind. |
+| `void indexarCanales(const ClipEsqueletico * clip,std::vector<std::pair<const std::string *,const CanalHueso * >> & indice)` | Füllt `indice` (unter Wiederverwendung seiner Kapazität) mit den Kanälen des Clips, sortiert nach Knotenname und bei gleichen Namen nach ihrer Position im Clip; ist `clip` `nullptr`, bleibt er leer. |
+| `const CanalHueso * buscarCanal(const std::vector<std::pair<const std::string *,const CanalHueso * >> & indice,const std::string & nombre)` | Sucht per binärer Suche in `indice` den Kanal des Knotens `nombre`; hat der Clip mehrere für diesen Knoten, wird der letzte zurückgegeben. Gibt `nullptr` zurück, wenn es keinen gibt. |
 | `int encontrarIndiceNodoRaizHueso(const DatosEsqueleto & esqueleto)` | Gibt den Index des ersten Knotens mit Knochen zurück, der keinen Vorfahren mit Knochen hat (die Wurzel der Knochenhierarchie), oder -1, wenn keiner vorhanden ist. |
+| `template<class Clave> bool clavesOrdenadas(const std::vector<Clave> & claves)` | Gibt `true` zurück, wenn die Zeiten der Schlüssel nicht abnehmen und keine NaN ist. |
+| `template<class Clave> std::size_t buscarTramo(const std::vector<Clave> & claves,float ticks,bool ordenadas)` | Gibt den ersten Index `i` mit `ticks < claves[i + 1].tiempo` zurück oder `claves.size() - 1`, wenn es keinen gibt. Mit `ordenadas` und mindestens 8 Schlüsseln sucht sie ihn per Binärsuche, mit demselben Ergebnis wie der lineare Durchlauf. |
+| `CanalesDeClip prepararCanales(const DatosEsqueleto & esqueleto,int indiceClip,const ClipEsqueletico * clip,IndiceCanales & indice,EvaluadorEsqueleto::CacheEsqueleto * cache)` | Bereitet die Kanalsuche des Clips `indiceClip` vor (`clip` ist `nullptr`, wenn der Index ungültig ist). Mit `cache` berechnet sie je Clip einmalig den Kanal jedes Knotens und die Bits sortierter Schlüssel und nutzt `indice` als Arbeitsspeicher; ohne Cache legt sie in `indice` die nach Namen sortierten Kanäle ab. |
+| `int indiceNodoRaiz(const DatosEsqueleto & esqueleto,EvaluadorEsqueleto::CacheEsqueleto * cache)` | Gibt den Wurzelknoten der Knochen (`encontrarIndiceNodoRaizHueso`) zurück, aus dem Cache entnommen und dort gespeichert, wenn einer übergeben wird. |
 
 ## [`Animacion/GeometriaGrafoAnimacion.h`](../../FunshiEngineGL/src/Animacion/GeometriaGrafoAnimacion.h)
 
@@ -222,12 +253,12 @@ Serialisierbarer Zustandsgraph für Animationen: Name, Position des Knotens „B
 
 ### `class MaquinaEstadosAnimacion`
 
-Laufzeitauswerter eines `GrafoAnimacion`, der den Graphen nicht besitzt, sondern nur referenziert. Hält die aktuellen Werte der booleschen, ganzzahligen, Gleitkomma- und Trigger-Parameter sowie den aktiven Zustand und wertet in jedem Frame die Transitionen aus.
+Laufzeitauswerter eines `GrafoAnimacion`, der den Graphen nicht besitzt, sondern nur referenziert. Hält die aktuellen Werte der booleschen, ganzzahligen, Gleitkomma- und Trigger-Parameter sowie den aktiven Zustand und wertet in jedem Frame die Transitionen aus. Die Bedingungen der Übergänge werden beim ersten Auswerten in Wert- und Parameterindizes aufgelöst, und die Übergänge werden nach Ausgangszustand gruppiert.
 
 | Funktion | Beschreibung |
 |---|---|
-| `void reiniciarConGrafo(const GrafoAnimacion * grafo)` | Ordnet die Maschine dem angegebenen Graphen zu und setzt ihren Zustand zurück: Lädt die Anfangswerte jedes Parameters je nach Typ, setzt die Trigger auf `false` und aktiviert den Anfangszustand des Graphen (0, wenn es keinen Graphen gibt oder er keine Zustände hat). |
-| `void actualizarReferenciaGrafo(const GrafoAnimacion * grafo)` | Ändert den referenzierten Graphen, ohne die Parameter zurückzusetzen; existiert der aktive Zustand im neuen Graphen nicht, wechselt sie in den Anfangszustand, und mit `nullptr` setzt sie den aktiven Zustand auf 0. |
+| `void reiniciarConGrafo(const GrafoAnimacion * grafo)` | Ordnet die Maschine dem angegebenen Graphen zu und setzt ihren Zustand zurück: Lädt die Anfangswerte jedes Parameters je nach Typ, setzt die Trigger auf `false` und aktiviert den Anfangszustand des Graphen (0, wenn es keinen Graphen gibt oder er keine Zustände hat). Macht die aufgelösten Indizes ungültig. |
+| `void actualizarReferenciaGrafo(const GrafoAnimacion * grafo)` | Ändert den referenzierten Graphen, ohne die Parameter zurückzusetzen; existiert der aktive Zustand im neuen Graphen nicht, wechselt sie in den Anfangszustand, und mit `nullptr` setzt sie den aktiven Zustand auf 0. Macht die aufgelösten Indizes ungültig. |
 | `void setBool(const std::string & nombre,bool valor)` | Weist den Wert des booleschen Parameters `nombre` zu. |
 | `void setInt(const std::string & nombre,int valor)` | Weist den Wert des ganzzahligen Parameters `nombre` zu. |
 | `void setFloat(const std::string & nombre,float valor)` | Weist den Wert des Gleitkommaparameters `nombre` zu; ignoriert nicht endliche Werte. |
@@ -241,9 +272,24 @@ Laufzeitauswerter eines `GrafoAnimacion`, der den Graphen nicht besitzt, sondern
 | `std::string nombreEstadoActual() const` | Gibt den Namen des aktiven Zustands zurück oder eine leere Zeichenkette, wenn keiner vorhanden ist. |
 | `bool forzarEstadoPorId(int id)` | Aktiviert direkt den Zustand mit der Kennung `id`, ohne Übergänge auszuwerten. Gibt `false` zurück, wenn kein Graph vorhanden ist oder der Zustand nicht existiert. |
 | `bool forzarEstadoPorNombre(const std::string & nombre)` | Aktiviert direkt den ersten Zustand mit dem angegebenen Namen. Gibt `false` zurück, wenn kein Graph vorhanden ist oder der Zustand nicht existiert. |
-| `bool evaluarTransiciones(bool clipFinalizado,float * blendOut=nullptr)` | Wertet zuerst die Übergänge aus, die vom aktiven Zustand ausgehen, und danach die von „Cualquier Estado“, und wendet den ersten an, dessen Bedingungen alle erfüllt sind (unter Beachtung von `esperarFinClip` mit `clipFinalizado`; ein Übergang ohne Bedingungen löst nur am Clip-Ende aus). Beim Anwenden werden seine Trigger verbraucht, der Zustand gewechselt, die Blend-Dauer in `blendOut` geschrieben, sofern nicht null, und `true` zurückgegeben. |
-| `bool cumpleCondicion(const CondicionTransicionAnim & cond) const` | Wertet eine Bedingung gegen die Live-Werte der Parameter aus, wobei der Anfangswert des deklarierten Parameters verwendet wird, wenn kein Live-Wert vorhanden ist. Vergleicht gemäß dem Parametertyp (Ganzzahl, boolesch oder Gleitkomma mit Toleranz 1e-4 für Gleichheit) und gibt `true` zurück, wenn sie erfüllt ist. |
-| `void consumirTriggersDe(const TransicionAnimacion & tr)` | Setzt die von den `Disparado`-Bedingungen des angegebenen Übergangs verwendeten Trigger auf `false`. |
+| `bool evaluarTransiciones(bool clipFinalizado,float * blendOut=nullptr)` | Wertet zuerst die Übergänge aus, die vom aktiven Zustand ausgehen, und danach die von „Cualquier Estado“, und wendet den ersten an, dessen Bedingungen alle erfüllt sind (unter Beachtung von `esperarFinClip` mit `clipFinalizado`; ein Übergang ohne Bedingungen löst nur am Clip-Ende aus). Beim Anwenden werden seine Trigger verbraucht, der Zustand gewechselt, die Blend-Dauer in `blendOut` geschrieben, sofern nicht null, und `true` zurückgegeben. Vorher löst sie die Indizes auf, wenn sie ungültig sind oder sich die Anzahl der Parameter oder Übergänge geändert hat, und durchläuft die nach Ausgangszustand gruppierten Übergänge in der Reihenfolge des Graphen. |
+| `void invalidarIndices()` | Lässt die nächste Auswertung die Indizes von Parametern und Übergängen erneut auflösen. Wird aufgerufen, wenn der referenzierte Graph an Ort und Stelle geändert wurde. |
+| `bool cumpleCondicion(const CondicionTransicionAnim & cond,const CondicionResuelta & resuelta) const` | Wertet eine bereits aufgelöste Bedingung gegen die aktuellen Parameterwerte aus und verwendet den Anfangswert des deklarierten Parameters, wenn kein aktueller Wert vorhanden ist. Vergleicht je nach Parametertyp (Ganzzahl, Boolean oder Gleitkomma mit Toleranz 1e-4 bei Gleichheit) und gibt `true` zurück, wenn sie erfüllt ist. |
+| `void consumirTriggersDe(std::size_t transicion)` | Setzt die von den `Disparado`-Bedingungen des Übergangs mit diesem Index verwendeten Trigger auf `false`. |
+| `int indiceValores(const std::string & nombre)` | Gibt den Index der aktuellen Werte des Namens zurück und legt sie (alle abwesend) an, wenn sie noch nicht existieren. |
+| `const ValoresParametro * buscarValores(const std::string & nombre) const` | Gibt die aktuellen Werte des Namens zurück oder `nullptr`, wenn sie nicht existieren. |
+| `int indiceParametro(const std::string & nombre) const` | Gibt den Index des ersten deklarierten Parameters mit diesem Namen zurück oder -1. |
+| `CondicionResuelta resolverCondicion(const CondicionTransicionAnim & cond) const` | Löst eine Bedingung über den Namen auf, ohne Werte anzulegen; wird bei einem Übergang verwendet, dessen Anzahl an Bedingungen sich seit dem Auflösen der Indizes geändert hat. |
+| `void asegurarIndices()` | Löst die Bedingungen aller Übergänge auf und gruppiert sie nach Ausgangszustand, wenn die Indizes ungültig sind oder sich die Anzahl der Parameter oder Übergänge des Graphen geändert hat. |
+| `bool condicionesResueltas(std::size_t transicion) const` | Gibt `true` zurück, wenn die aufgelösten Bedingungen des Übergangs noch der aktuellen Anzahl seiner Bedingungen entsprechen. |
+
+### `struct MaquinaEstadosAnimacion::ValoresParametro`
+
+Aktuelle Werte eines Parameternamens: einer je Typ (Boolean, Ganzzahl, Gleitkomma und Trigger), jeder vorhanden oder abwesend; abwesend bedeutet, dass Lesezugriffe den Standardwert verwenden.
+
+### `struct MaquinaEstadosAnimacion::CondicionResuelta`
+
+Aufgelöste Bedingung: Index der aktuellen Werte ihres Parameters und des ersten deklarierten Parameters mit diesem Namen (-1, wenn es keinen gibt).
 
 ### Freie und interne Funktionen
 

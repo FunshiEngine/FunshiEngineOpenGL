@@ -8,7 +8,7 @@ Detaillierte technische Schritt-für-Schritt-Dokumentation des Grafik-Subsystems
 
 ## 1. Grafik-Backend (`Rendering/Backend/`)
 
-Speicherort: `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
+Speicherort: `CacheEstadoGL.{h,cpp}`, `IRenderBackend.h`, `OpenGL3Backend.{h,cpp}`, `OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`, `GLFuncs.h`, `CapacidadesGrafico.h`.
 
 Beziehungskonventionen: `<|--` Vererbung, `<|..` Schnittstellenimplementierung, `*--` Komposition (Eigentümerschaft), `o--` Aggregation, `-->` Assoziation/Nutzung, `..>` Abhängigkeit (Nutzung ohne Eigentümerschaft).
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### Zustandsverwaltung, asynchrones Auslesen und GLES3
 - **Getrenntes Blending (`aplicarBlend`)**: `Alpha` verwendet `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)` und `Additive` verwendet `(SRC_ALPHA, ONE, ZERO, ONE)`, um den Alphakanal `1.0` in FBOs zu erhalten, die in ImGui angezeigt werden.
+- **GL-Zustandscache (`CacheEstadoGL`)**: Das Backend merkt sich das verwendete Programm, Blending und seine Funktion, Tiefentest und -maske, Polygon-Offset und die Textur jedes (Einheit, Ziel) und ruft GL nur auf, wenn sich der Wert ändert. Texturerzeugungen und -uploads, die an die aktive Einheit binden, laufen über den Cache; das Löschen einer Textur oder eines Programms macht ihren Namen unbekannt. Er wird in `init()`, in `applyBaseState()` und mit `invalidarEstadoCacheado()` nach dem Zeichnen von ImGui im Editor, im exportierten Spiel und unter Android invalidiert. `drawMesh` bindet den EBO bei jedem Zeichenaufruf neu.
 - **Texturen**: unterstützt `RGBA8`, `R8` und `R16` (unter GLES3/Android wird `R16` auf `GL_R32F` hochgestuft), `GL_TEXTURE_2D_ARRAY` und `GL_TEXTURE_CUBE_MAP`.
 - **Asynchrones Auslesen (`OpenGL3BackendLectura.cpp`)**: Ring aus 3 `GL_PIXEL_PACK_BUFFER`-Slots + `glFenceSync`, nicht-blockierend abgefragt (`glClientWaitSync(..., 0, 0)`), um `OclusionHiZ` ohne GPU-Stall zu speisen.
 - **Zustand und Tiefenkopien**: `clearScreenRgba(rgba)` löscht FBOs mit beliebigem Alphakanal (Impostor-Baking), und `copyDepthTarget(origen, destino, cara)` kopiert Tiefenpuffer per `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)`, um statische Shadow-Maps ohne zusätzliche Textur-Einheiten wiederzuverwenden.
@@ -139,7 +140,7 @@ flowchart LR
     SRC["Eingebettetes GLSL / .frag auf Datenträger"] --> PRE["PreprocesadorShaders::preprocesar()<br/>löst #include auf (max. Tiefe 16,<br/>erkennt Zyklen, gibt #line aus)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(unter FUNSHI_GLES3 / Android:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>uniformLocation-Cache +<br/>Wert-Deduplizierung (bis zu 1024 Locations)"]
+    COMP --> SP["ShaderProgram<br/>uniformLocation-Cache ohne temporäre Strings +<br/>Tabellen indizierter Uniforms +<br/>Wert-Deduplizierung (bis zu 1024 Locations)"]
     SP --> GS["GestorShaders (Cache nach Name)"]
 ```
 
@@ -152,6 +153,7 @@ flowchart LR
 - **21 integrierte Programme**:
   `malla`, `terreno`, `terreno_profundidad`, `impostor_hornear_albedo`, `impostor_hornear_normal`, `impostor`, `linea`, `sprite`, `particulas`, `ui3d`, `cielo`, `cubemap`, `profundidad`, `profundidad_cubo`, `resaltado_silueta`, `resaltado_silueta2d`, `resaltado_distancia`, `resaltado_borde`, `copia_pantalla`, `hiz_reducir`, `efecto_paso`.
 - **Transparenz und benutzerdefinierte Material-Shader**: `"malla"` stellt `uTime`, `uUseTextureAlpha` und `uAlphaCutoff` bereit (`IMaterial::ModoTransparencia`: `Opaco`, `RecorteAlfa` mit `discard`, `Transparente` mit Alpha-Blending und `DepthMask = OFF`). `CacheShadersMaterial` kompiliert benutzerdefinierte `.frag`- und optionale `.vert`-Programme pro Material mit `#include "iluminacion"`, Hot-Reload alle `500 ms`, Fehler-Cache und automatischem Fallback auf `"malla"`.
+- **Materialien pro Durchlauf**: Der Objektdurchlauf löst das Material jedes Bereichs einmal pro Objekt auf (`MeshRenderer::resolverMateriales`) und verwendet es für Sortierung, Instanzierung, statischen Batch und Zeichnen; `MeshRenderer` speichert pro Material die GPU-Texturen seiner vier Slots, solange sich weder `IMaterial::revision` (neu bei jedem Setter von `Material` und beim Lesen von der Festplatte) noch die Texturgeneration (Bereinigung oder Wechsel des `TextureManager`) ändert.
 
 ### Textur-Einheiten-Zuordnung pro Shader
 
@@ -179,7 +181,7 @@ flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + 3D-Listener synchronisieren + FrameContext"]
     F2["2. SceneRenderer::render() — öffnet CronometroEstadisticas und abrirPasadaEscena()"]
     F3["3. PasadaSombras::ejecutar() (1x pro Frame)<br/>bis zu 4 Schattenwerfer (Dir + Nähe) · stat./dyn. CacheSombras (copyDepthTarget) · Instancing + Schatten-LOD + Terrain"]
-    F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 für jedes CameraComponent mit pintar==true"]
+    F4["4. dibujarViewportsPrevios()<br/>FBO 400x250 für jedes CameraComponent mit pintar==true (nur mit Editoroberfläche)"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. Routing des Hauptziels<br/>(Effekt-FBO / Panel-FBO / destinoVentana_ für Tiefe / Fenster-FBO)"]
 
@@ -294,6 +296,7 @@ flowchart TD
   - Gruppiert statische Sub-Meshes verschiedener Meshes mit derselben `(celdaX, celdaZ)` (Zelle von `24.0f` m), `firmaMaterial`, `prioridadRender`, `flagsAtributos` (UVs, Tangenten, UVs2) und `particion` (Limit `65535` Vertices pro Batch).
   - Transformiert Vertices (`M * p`), Normalen (`transpose(inverse(M3)) * n`) und Tangenten/Bitangenten (`M3 * t/b`) in den Weltkoordinatenraum; bei `det(M3) < 0` wird die Reihenfolge `(tri[1], tri[2])` invertiert, um die Vorderseite bei `uModel = Identität` beizubehalten.
   - Berechnet `huellaPiezasLote` (64-Bit-FNV-1a über IDs, `mesh->idInstancia`, Bereiche, Signatur und Matrix). Solange diese unverändert bleibt, werden `Mesh` und `MeshGPU` ohne Neubau oder erneuten VBO-Upload wiederverwendet; ungenutzte Einträge werden nach `120` Frames verworfen und über `MeshRenderer::descartarMallaGpu()` gemeldet.
+  - Jede Ansicht hat ihren eigenen Cache (`CacheLotesPorVista`): der Hauptdurchlauf und die Vorschau jeder Kamera, weil jede mit ihrer Kamera aussortiert und andere Teile sieht, sodass zwei Ansichten derselben Zelle und desselben Materials den Batch nicht in jedem Frame neu backen. Der Cache einer Vorschau, die im Frame nicht gezeichnet wurde, wird samt ihren `MeshGPU` verdrängt.
 - **`Clusteres` (`Rendering/Mallas/Clusteres.{h,cpp}`)**:
   - Erzeugt Meshlets mit `meshoptimizer` (`64` Vertices / `124` Dreiecke oder Feinmodus `32`/`32`), bewertet die Sichtbarkeit mit Guard-Band (`margenFrustum = 0.15f`) + Nahbereichs-Vorladen (`radioCercano = 2.5f`), Normalenkegel und Hi-Z; erreichen die sichtbaren Indizes `>= 95 %` des Bereichs, wird der gesamte Bereich in einem einzigen Draw-Call gezeichnet.
 - **`OclusionHiZ` (`OclusionHiZ.{h,cpp}` + `PiramideProfundidad.{h,cpp}`)**:
@@ -311,8 +314,9 @@ flowchart TD
 - **CDLOD-Terrain (`Rendering/Terreno/`)**:
   - `QuadtreeTerreno` wählt sichtbare Knoten über dem `(2^n + 1)`-Gitter mit `kCeldasGrilla = 32` und Strugar-Geomorphing (`kInicioMorph = 0.66f`) aus und zeichnet einzelne Quadranten über Indexbereiche auf einem einzigen `33×33`-Mesh.
   - `TerrenoRenderer` wendet bei Pinselbearbeitung partielle Aktualisierungen (`subirRegion`, `subirPinturaRegion`) an, nutzt triplanares Texturing mit stochastischem Anti-Tiling (`textureGrad`) und gibt Caches nach `120` ungenutzten Frames frei.
-- **2D (`SpriteRenderer`, `TilemapRenderer`)**: teilen sich den Shader `"sprite"`, sortiert nach aufsteigendem Welt-`Z` mit aktivem Alpha-Blending und `DepthMask = OFF`. `TilemapRenderer` bäckt ein einziges GPU-Mesh pro Tilemap-`id` und baut es nur bei Änderung von `revision` neu auf.
-- **Partikel (`ParticulasRenderer`)**: ein `GpuParticulasBatch` pro `const PerfilParticula*`; Pass 0 mit Alpha-Blending, sortiert von hinten nach vorne nach View-Space-Z, und Pass 1 mit additivem Blending (`BlendMode::Additive`) auf kameraausgerichteten Billboards.
+  - Mit Instanzierung im Backend und ohne Lichter pro Knoten gehen aufeinanderfolgende Knoten mit gleichem Indexbereich (der ganze Knoten oder derselbe Quadrant) in einen einzigen instanzierten Aufruf, mit `uNodo` und `uMorph` jeder Kopie in den Spalten 0 und 1 der Attribute `7..10`; nur aufeinanderfolgende Knoten werden zusammengefasst, daher entspricht die Rasterreihenfolge der Auswahl. Der Tiefendurchlauf macht dasselbe; ohne Instanzierung werden sie einzeln gezeichnet.
+- **2D (`SpriteRenderer`, `TilemapRenderer`)**: teilen sich den Shader `"sprite"`, sortiert nach aufsteigendem Welt-`Z` mit aktivem Alpha-Blending und `DepthMask = OFF`. `TilemapRenderer` bäckt ein einziges GPU-Mesh pro Tilemap-`id` und baut es nur bei Änderung von `revision` neu auf. Aufeinanderfolgende Sprites mit gleicher Textur, Filter, Bereich und Tönung (`agruparSpritesContiguos`) werden in einem einzigen instanzierten Aufruf gezeichnet (Attribute `7..10`, `uInstanciado = 1`), der die Rasterreihenfolge beibehält; ohne Instanzierung einzeln.
+- **Partikel (`ParticulasRenderer`)**: ein `GpuParticulasBatch` pro `const PerfilParticula*`; Pass 0 mit Alpha-Blending, sortiert von hinten nach vorne nach View-Space-Z, und Pass 1 mit additivem Blending (`BlendMode::Additive`) auf kameraausgerichteten Billboards. Die Gruppen werden aus den Profil- und eigenen Pfadindizes gebildet, die jedes Partikel in den Tabellen von `SistemaParticulas` speichert, und nach Profiladresse und Pfad sortiert gezeichnet.
 - **3D-SDF-Canvas (`CanvasRenderer3D`, `AtlasFuente`, `GeometriaCanvas`)**: `AtlasFuente` erzeugt einen einkanaligen SDF-Atlas (`1024 px` breit, Kontur `128`) mit `stb_truetype` aus `NotoSans-Regular.ttf`; `GeometriaCanvas` fasst zusammenhängende Abschnitte (`Color`, `Imagen`, `Texto`) zu Quads auf `PlanoCanvas` zusammen, die mit `"ui3d"` (`fwidth`-Smoothstep bei `0.5`) gezeichnet werden.
 - **Auswahl-Hervorhebung (`ResaltadoSeleccion` + `SceneRendererResaltado.cpp`)**: 3 Passes in Hilfs-Render-Targets (`resaltado_silueta`/`resaltado_silueta2d` → horizontales `resaltado_distancia` → vertikales `resaltado_borde` mit sichtbarem Außen-Halo und gestricheltem diagonalem Umriss bei verdecktem Objekt).
 - **Post-Processing (`PasadaEfectos` + `EfectosPantalla` + `ResolucionEfectos` + `ReflexionUniforms`)**:

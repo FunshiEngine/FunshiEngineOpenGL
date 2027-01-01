@@ -397,7 +397,6 @@ Description of a discovered project: name, path of its folder, path of its `src<
 
 | Function | Description |
 |---|---|
-| `std::error_code makeEc()` | Returns an empty `std::error_code`. |
 | `bool crearDirs(const std::string & path,std::error_code & ec)` | Creates `path` and its parent directories; returns `true` if there was no error and leaves the error in `ec`. |
 | `bool existeDir(const std::string & path)` | Returns `true` if `path` exists and is a directory, without throwing exceptions. |
 

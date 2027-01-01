@@ -10,21 +10,27 @@ Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und
 
 ### `class Binario`
 
-Wrapper einer über ihren Pfad identifizierten Binärdatei, der einen bei Bedarf erzeugten `std::ofstream` und `std::ifstream` zum Schreiben oder Lesen besitzt. Nicht kopierbar.
+Wrapper einer über ihren Pfad identifizierten Binärdatei, der einen bei Bedarf erzeugten `std::ofstream` und `std::ifstream` zum Schreiben oder Lesen besitzt. Nicht kopierbar. Er kann auch in einen bereits geöffneten externen `std::ostream`/`std::istream` (zum Beispiel im Speicher), den er nicht besitzt, schreiben oder daraus lesen, mit denselben Bytes wie in der Datei.
 
 | Funktion | Beschreibung |
 |---|---|
 | `explicit Binario(std::string path)` | Speichert den Pfad der Datei, ohne einen Stream zu öffnen. |
+| `explicit Binario(std::ostream & salida)` | Verwendet `salida` als Schreibstrom, ohne ihn zu besitzen, ohne Pfad (`getPath()` gibt eine leere Zeichenkette zurück). Der Strom muss bis `ofCloseBinary()` bestehen. |
+| `explicit Binario(std::istream & entrada)` | Verwendet `entrada` als Lesestrom, ohne ihn zu besitzen, ohne Pfad (`getPath()` gibt eine leere Zeichenkette zurück). Der Strom muss bis `ifCloseBinary()` bestehen. |
 | `~Binario()` | Schließt die erstellten Schreib- und Lese-Streams und gibt sie frei. |
 | `Binario(const Binario &) = delete` | Gelöschter Kopierkonstruktor: `Binario` kann nicht kopiert werden. |
 | `Binario & operator =(const Binario &) = delete` | Gelöschter Kopierzuweisungsoperator: `Binario` kann nicht kopiert werden. |
 | `std::string getPath()` | Gibt den Pfad der Datei zurück. |
-| `bool ofOpenBinary()` | Verwirft den vorherigen Schreibstream und öffnet einen neuen im Binärmodus, wobei die Datei gekürzt wird. Gibt `false` zurück und meldet dies über `std::cerr`, wenn er nicht geöffnet werden kann; in diesem Fall bleibt die vorhandene Datei unverändert. |
-| `bool ifOpenBinary()` | Verwirft den vorherigen Lesestream und öffnet einen neuen im Binärmodus. Gibt `false` zurück und meldet dies über `std::cerr`, wenn er nicht geöffnet werden kann. |
-| `void ofCloseBinary()` | Schließt den Schreibstream, falls vorhanden, ohne ihn freizugeben. |
-| `void ifCloseBinary()` | Schließt den Lesestream, falls vorhanden, ohne ihn freizugeben. |
-| `std::ofstream * getOfBinariFile()` | Gibt den Schreibstream zurück (im Besitz von `Binario`) oder `nullptr`, wenn er nie geöffnet wurde. |
-| `std::ifstream * getIfBinariFile()` | Gibt den Lesestream zurück (im Besitz von `Binario`) oder `nullptr`, wenn er nie geöffnet wurde. |
+| `bool ofOpenBinary()` | Verwirft den vorherigen Schreibstrom und öffnet einen neuen im Binärmodus, wobei die Datei gekürzt wird. Gibt `false` zurück und meldet es über `std::cerr`, wenn sie nicht geöffnet werden kann; in diesem Fall bleibt die vorhandene Datei unverändert. Mit einem externen Strom öffnet er nichts und gibt zurück, ob der Strom in gutem Zustand ist. |
+| `bool ifOpenBinary()` | Verwirft den vorherigen Lesestrom und öffnet einen neuen im Binärmodus. Gibt `false` zurück und meldet es über `std::cerr`, wenn sie nicht geöffnet werden kann. Mit einem externen Strom öffnet er nichts und gibt zurück, ob der Strom in gutem Zustand ist. |
+| `void ofCloseBinary()` | Schließt den Schreibstrom, falls vorhanden, ohne ihn freizugeben. Einen externen Strom leert er mit `flush()` und gibt ihn ab, ohne ihn zu schließen. |
+| `void ifCloseBinary()` | Schließt den Lesestrom, falls vorhanden, ohne ihn freizugeben. Einen externen Strom gibt er ab, ohne ihn zu schließen. |
+| `std::ofstream * getOfBinariFile()` | Gibt den Datei-Schreibstrom zurück (im Besitz von `Binario`) oder `nullptr`, wenn er nie geöffnet wurde oder ein externer Strom verwendet wird. |
+| `std::ifstream * getIfBinariFile()` | Gibt den Datei-Lesestrom zurück (im Besitz von `Binario`) oder `nullptr`, wenn er nie geöffnet wurde oder ein externer Strom verwendet wird. |
+| `std::ostream * getSalida()` | Gibt den aktuellen Schreibstrom zurück: den externen oder den der Datei (auch wenn sie nicht geöffnet werden konnte); `nullptr`, wenn keiner vorhanden ist. |
+| `std::istream * getEntrada()` | Gibt den aktuellen Lesestrom zurück: den externen oder den der Datei (auch wenn sie nicht geöffnet werden konnte); `nullptr`, wenn keiner vorhanden ist. |
+| `bool salidaAbierta() const` | Gibt an, ob ein nutzbarer Schreibstrom vorhanden ist: der externe oder die geöffnete Datei. |
+| `bool entradaAbierta() const` | Gibt an, ob ein nutzbarer Lesestrom vorhanden ist: der externe oder die geöffnete Datei. |
 
 ## [`GestorDeArchivos/Carpeta.h`](../../FunshiEngineGL/src/GestorDeArchivos/Carpeta.h)
 

@@ -46,6 +46,27 @@ Von `adb` aufgelistetes Android-Gerät: Seriennummer, Zustand (`device`, `offlin
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | Gibt den empfohlenen minimalen freien Speicherplatz in MB zum Herunterladen und Entpacken der Toolchain zurück (0 für die Desktop-Toolchain). |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | Formatiert eine Anzahl von MB als Text: ab 1024 MB in GB mit einer Nachkommastelle, darunter in MB. |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+Führt die Geräteabfrage (`adb devices`) im `MotorHilos` aus und hinterlegt das Ergebnis, damit das Fenster es in einem späteren Frame abholt. Eine Anfrage während einer laufenden Abfrage startet keine zweite parallel: Die laufende wird nach ihrem Ende wiederholt, sodass das zuletzt abgeholte Ergebnis jünger ist als die letzte Anfrage. Nimmt der Pool die Aufgabe nicht an, läuft die Abfrage im anfragenden Thread.
+
+| Funktion | Beschreibung |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | Speichert die Funktion, die die Geräte auflistet, und den Pool, in dem sie läuft; bei `hilos` gleich null wird `MotorHilos::compartido()` verwendet. |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | Gelöschter Kopierkonstruktor: `ConsultaDispositivosAdb` kann nicht kopiert werden. |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | Gelöschter Kopierzuweisungsoperator: `ConsultaDispositivosAdb` kann nicht kopiert werden. |
+| `void solicitar()` | Fordert eine neue Abfrage an: Läuft bereits eine, wird sie zur Wiederholung nach ihrem Ende markiert; sonst wird sie in den Pool eingereiht oder, falls das nicht möglich ist, sofort ausgeführt. |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | Ist ein noch nicht abgeholtes Ergebnis eingetroffen, verschiebt sie es nach `destino` und gibt `true` zurück; andernfalls bleibt `destino` unverändert und sie gibt `false` zurück. |
+| `bool enCurso() const` | Gibt an, ob eine angeforderte Abfrage noch nicht beendet ist. |
+| `bool huboResultado() const` | Gibt an, ob bereits mindestens ein Ergebnis abgeholt wurde. |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | Führt die Abfrage aus und veröffentlicht das Ergebnis unter dem mutex des Zustands; ist inzwischen eine weitere Anfrage eingetroffen, führt sie sie erneut aus, bevor die Laufmarkierung gelöscht wird. |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+Zwischen `ConsultaDispositivosAdb` und der Pool-Aufgabe geteilter Zustand: mutex, Markierungen für laufende Abfrage, ausstehende Wiederholung, neues und bereits abgeholtes Ergebnis sowie die Geräte des letzten Ergebnisses.
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`
@@ -78,7 +99,7 @@ Toolchain-Verwaltung: erkennt den Zustand jeder Toolchain, ermittelt die Pfade v
 | `static ResultadoEspacioDisco verificarEspacioEnRuta(const std::string & ruta,std::uint64_t requeridoMB)` | Fragt den verfügbaren Speicherplatz auf dem Datenträger von `ruta` (oder des ersten existierenden Vorfahren) ab und vergleicht ihn mit `requeridoMB`, wobei die entsprechende Meldung erstellt wird; kann er nicht abgefragt werden, wird das Ergebnis als nicht geprüft und ausreichend zurückgegeben. |
 | `ResultadoEspacioDisco verificarEspacioPara(IdToolchain id,bool actualizar=false) const` | Prüft, ob Platz für die Installation der Toolchain vorhanden ist, wobei der von den anderen aktiven Installationen reservierte Platz addiert wird. |
 | `static std::vector<DispositivoAndroid> parsearSalidaAdbDevices(const std::string & salida)` | Interpretiert die Ausgabe von `adb devices -l` und gibt die Geräte mit Seriennummer, Status, Modell und der Angabe, ob es Emulatoren sind, zurück, wobei Kopfzeilen und Dienstzeilen ignoriert werden. |
-| `std::vector<DispositivoAndroid> listarDispositivosAdb() const` | Führt `adb devices -l` aus, schreibt die Ausgabe in ein Log und gibt die gefundenen Geräte zurück; gibt eine leere Liste zurück, wenn kein `adb` vorhanden ist oder der Befehl fehlschlägt. |
+| `std::vector<DispositivoAndroid> listarDispositivosAdb() const` | Führt `adb devices -l` aus, schreibt die Ausgabe in eine eigene temporäre Datei des Aufrufs in `logs` (mit Prozess-ID und Laufnummer), löscht sie nach dem Lesen und gibt die gefundenen Geräte zurück; gibt eine leere Liste zurück, wenn kein `adb` vorhanden ist oder der Befehl fehlschlägt. |
 | `bool iniciarInstalacion(IdToolchain id,bool actualizar=false)` | Startet in einem neuen Thread die Installation oder Aktualisierung der Toolchain, reserviert den geschätzten Speicherplatz und protokolliert das Ergebnis in ihrem Log und ihrem Zustand. Gibt `false` zurück, wenn die Kennung ungültig ist oder für sie bereits eine aktive Aufgabe läuft. |
 | `bool instalarSincronico(IdToolchain id,bool actualizar,std::string & mensajeOut,std::vector<std::string> * logOut=nullptr)` | Startet die Installation, wartet auf ihr Ende und gibt zurück, ob sie erfolgreich war, mit der abschließenden Meldung in `mensajeOut` und optional den Logzeilen in `logOut`. |
 | `void cancelarTarea()` | Markiert alle Aufgaben zum Abbruch. |
@@ -130,6 +151,7 @@ Aufgabenbereich pro Toolchain: ihr Zustand, das atomare Abbruch-Flag, der Instal
 
 | Funktion | Beschreibung |
 |---|---|
+| `long pidActualToolchains()` | Gibt die Kennung des aktuellen Prozesses zurück (`_getpid` unter Windows, `getpid` auf den übrigen Systemen). |
 | `std::string buscarEjecutableEnPath(const std::vector<const char * > & nombres)` | Sucht in jedem Verzeichnis der Variable `PATH` die erste Datei mit einem der gegebenen Namen und gibt ihren Pfad zurück oder eine leere Zeichenkette, wenn sie nicht gefunden wird. |
 | `std::string buscarBinarioRecursivo(const fs::path & raiz,const std::vector<const char * > & nombres,int maxProfundidad=3)` | Sucht eine Datei mit einem der Namen in `raiz` oder in ihrem Ordner `bin` und andernfalls rekursiv in ihren Unterordnern bis zu `maxProfundidad` Ebenen; gibt den Pfad oder eine leere Zeichenkette zurück. |
 | `std::string leerTextoArchivo(const fs::path & p)` | Gibt den vollständigen Inhalt einer Textdatei zurück oder eine leere Zeichenkette, wenn sie nicht geöffnet werden kann. |

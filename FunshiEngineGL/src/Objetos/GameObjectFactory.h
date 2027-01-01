@@ -44,6 +44,10 @@ public:
     // mismo criterio que el nombre por defecto.
     static std::unique_ptr<GameObject> createSimpleObject(const GameObject* raiz,
                                                           const std::string& nombre);
+    // Crea un objeto simple sin nombre, para quien lo nombra enseguida. El
+    // contador de "Objeto N" avanza igual que en createSimpleObject(raiz),
+    // asi los nombres por defecto que se pidan despues no cambian.
+    static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject* raiz);
 };
 
 #endif

@@ -6,7 +6,34 @@
 
 ## Rendering/Backend
 
-エンジンのグラフィックス抽象化層。`IRenderBackend` は、メッシュ、ラインとパーティクルのバッチ、2D テクスチャ、配列と cubemap、shader プログラムと uniform、render target、シャドウマップ、ピクセルの読み取り、パイプラインの状態について、不透明な handle による契約を定義する。`OpenGL3Backend` はそれをポインタでロードした関数を用いて OpenGL 3.3 core または OpenGL ES 3 上に実装し、`CapacidadesGrafico` は実際のコンテキストのオプション機能を記述する。
+エンジンのグラフィックス抽象化層。`IRenderBackend` は、メッシュ、ラインとパーティクルのバッチ、2D テクスチャ、配列と cubemap、shader プログラムと uniform、render target、シャドウマップ、ピクセルの読み取り、パイプラインの状態について、不透明な handle による契約を定義する。`OpenGL3Backend` はそれをポインタでロードした関数を用いて OpenGL 3.3 core または OpenGL ES 3 上に実装し、`CapacidadesGrafico` は実際のコンテキストのオプション機能を記述し、`CacheEstadoGL` は呼び出しを繰り返さないよう描画ごとに変わる GL の状態を記録する。
+
+### [`Rendering/Backend/CacheEstadoGL.h`](../../FunshiEngineGL/src/Rendering/Backend/CacheEstadoGL.h)
+
+#### `class Rendering::Backend::CacheEstadoGL`
+
+バックエンドが描画ごとに変更する OpenGL の状態のコピー。使用中のプログラム、ブレンドとその関数、深度テストとマスク、ポリゴンオフセット、アクティブなテクスチャユニット、先頭 32 ユニットの各（ユニット、ターゲット）にバインドされたテクスチャを持つ。GL は呼ばない。各メソッドは設定したい値を受け取って記録し、記録済みの値と異なるか記録が不明な場合、つまり GL の呼び出しが必要な場合にのみ `true` を返す。その状態の変更がすべてここを通る場合にのみ有効で、GL を独自に操作するコードの後や新しいコンテキストでは無効化される。
+
+| 関数 | 説明 |
+|---|---|
+| `CacheEstadoGL()` | すべての状態が不明なコピーを構築する。 |
+| `void invalidar()` | アクティブユニットとテクスチャを含む記録済みの状態をすべて忘れる。各状態の次の呼び出しは `true` を返す。 |
+| `bool programa(std::uint32_t nombre)` | 使用中のプログラム（`glUseProgram`）を記録する。変わった場合は `true` を返す。 |
+| `void programaBorrado(std::uint32_t nombre)` | `nombre` が記録済みのプログラムなら不明にする（GL は名前を再利用することがある）。 |
+| `bool mezcla(bool activa)` | `GL_BLEND` が有効かを記録する。変わった場合は `true` を返す。 |
+| `bool funcionMezcla(int modo)` | バックエンドのブレンドモードで識別されるブレンド関数を記録する。変わった場合は `true` を返す。 |
+| `bool pruebaProfundidad(bool activa)` | `GL_DEPTH_TEST` が有効かを記録する。変わった場合は `true` を返す。 |
+| `bool mascaraProfundidad(bool escribe)` | `glDepthMask` の値を記録する。変わった場合は `true` を返す。 |
+| `bool desplazamiento(bool activo)` | `GL_POLYGON_OFFSET_FILL` が有効かを記録する。変わった場合は `true` を返す。 |
+| `bool valoresDesplazamiento(float factor,float unidades)` | `glPolygonOffset` の係数と単位を記録する。どちらかが変わった場合は `true` を返す。 |
+| `bool unidadActiva(int unidad)` | アクティブなテクスチャユニット（`glActiveTexture`）を記録する。変わった場合は `true` を返す。 |
+| `bool textura(ObjetivoTextura objetivo,std::uint32_t nombre)` | アクティブユニットのターゲットにバインドされたテクスチャ（`glBindTexture`）を記録する。そこにバインドする作成やアップロードでも使う。変わった場合は `true` を返す。アクティブユニットが不明か記録範囲外の場合は記録せずに `true` を返す。 |
+| `void texturaBorrada(std::uint32_t nombre)` | テクスチャ `nombre` がバインドされていたユニットとターゲットを不明にする。 |
+| `static bool cambiarBool(int & anotado,bool valor)` | 真偽値の状態を記録し、記録済みの値と異なっていた場合は `true` を返す。 |
+
+#### `enum Rendering::Backend::CacheEstadoGL::ObjetivoTextura`
+
+ユニット内でのテクスチャのバインドターゲット：`Textura2D`、`Cubo`、`Arreglo2D`。それぞれ別々に記録される。
 
 ### [`Rendering/Backend/CapacidadesGrafico.h`](../../FunshiEngineGL/src/Rendering/Backend/CapacidadesGrafico.h)
 
@@ -124,6 +151,7 @@ GPU にアップロードするための CPU 上のジオメトリ。頂点、�
 | `virtual void clearScreenRgba(const float color[4])` | RGBA カラーでフレームバッファをクリアする。デフォルト実装は `clearScreen` に委譲する。 |
 | `virtual void clearDepth()` | 深度 buffer のみをクリアする。デフォルト実装は何もしない。 |
 | `virtual void applyBaseState() = 0` | 純粋仮想メソッド。作成されたばかりのコンテキストの基本状態（深度テストとマルチサンプル）を適用する。 |
+| `virtual void invalidarEstadoCacheado()` | 呼び出しを繰り返さないためにバックエンドが記録している状態（プログラム、ブレンド、深度、ユニットごとのテクスチャ）を忘れる。ImGui の描画など、バックエンドを通さずに状態を変えるコードの後に呼ぶ。デフォルト実装は何もしない。 |
 | `virtual void setClearColor(const float color[3]) = 0` | 純粋仮想メソッド。framebuffer のクリア色を設定する。 |
 | `virtual const char * diagnosticoGPU() const = 0` | 純粋仮想メソッド。起動ログ用に、GPU とコンテキストの情報を含むテキストを返す。 |
 | `virtual void setBlendEnabled(bool enabled) = 0` | 純粋仮想メソッド。framebuffer のブレンドを有効または無効にする。 |
@@ -159,11 +187,11 @@ GPU にアップロードするための CPU 上のジオメトリ。頂点、�
 
 #### `class Rendering::Backend::OpenGL3Backend`
 
-OpenGL 3.3 core または OpenGL ES 3 上の `IRenderBackend` の実装。ハンドルを実際の GL 名に変換し、メッシュ、バッチ、レンダーターゲット、深度ターゲット、テクスチャ、配列のテーブルをそのサイズとともに保持し、面とブレンドの状態をキャッシュし、インスタンスの VBO、全画面の VAO、カラーの非同期コピーを管理する。
+OpenGL 3.3 core または OpenGL ES 3 上の `IRenderBackend` の実装。ハンドルを実際の GL 名に変換し、メッシュ、バッチ、レンダーターゲット、深度ターゲット、テクスチャ、配列のテーブルをそのサイズとともに保持し、プログラム、ブレンド、深度、ポリゴンオフセット、ユニットごとのテクスチャを（面の状態に加えて）`CacheEstadoGL` に記録して変化したときだけ GL を呼び、インスタンスの VBO、全画面の VAO、カラーの非同期コピーを管理する。
 
 | 関数 | 説明 |
 |---|---|
-| `bool init() override` | `GLFuncs::init` で OpenGL 関数を読み込み、成功した場合はフレームバッファ関数も読み込む。メインの読み込みの結果を返す。 |
+| `bool init() override` | 記録済みの状態を無効化し、`GLFuncs::init` で OpenGL の関数をロードし、成功した場合はフレームバッファの関数もロードする。主ロードの結果を返す。 |
 | `bool available() const override` | `GLFuncs::available()` を返す。 |
 | `void shutdown() override` | インスタンスの VBO とフルスクリーンの VAO が存在すれば解放する。 |
 | `Handle createMesh(const MeshData & data) override` | 最大 8 つの buffer を持つ VAO を作成する。位置（属性 0、必須）、法線（1）、UV（2）、タンジェントとバイタンジェント（3 と 4）、ボーンの識別子とウェイト（5 と 6）、およびインデックスである。任意の属性は頂点ごとに 1 つずつある場合にのみアップロードする。VAO をハンドルとして返し、データが欠けている場合やアップロードに失敗した場合は `kInvalidHandle` を返す。 |
@@ -184,21 +212,21 @@ OpenGL 3.3 core または OpenGL ES 3 上の `IRenderBackend` の実装。ハン
 | `void updateParticulasBatch(Handle batch,const float * vertices,std::size_t vertexCount) override` | パーティクルバッチの頂点を動的モードの `glBufferData` で再アップロードする。不明な handle や空のデータは無視する。 |
 | `void drawParticulasBatch(Handle batch,unsigned int vertexCount) override` | パーティクルのバッチの `vertexCount` 個の頂点を三角形として描画し、その描画を統計情報に記録する。 |
 | `Handle createTexture2D(const Image2D & image) override` | 画像の形式、フィルター、境界のラップ設定で 2D テクスチャを作成し（ニアレストフィルターは境界へのクランプを強制する）、要求されていて利用可能であればミップマップを生成し、そのサイズを記録する（OpenGL ES では `R16` を浮動小数点に変換する）。テクスチャ名をハンドルとして返し、画像が無効な場合は `kInvalidHandle` を返す。 |
-| `void destroyTexture2D(Handle texture) override` | 2D テクスチャとそのサイズの記録を削除する。 |
-| `void bindTexture2D(Handle texture,int unit) override` | ユニット `unit` を有効にし、2D テクスチャをバインドする（ハンドルが無効な場合はバインドを解除する）。 |
+| `void destroyTexture2D(Handle texture) override` | 2D テクスチャとそのサイズ記録を削除する。それをバインドしていたユニットは状態キャッシュ上で不明になる。 |
+| `void bindTexture2D(Handle texture,int unit) override` | ユニット `unit` を有効にし、2D テクスチャをバインドする（ハンドルが無効な場合はバインドを解除する）。各 GL 呼び出しは、アクティブユニットまたはそのユニットに記録されたテクスチャが変わる場合にのみ行う。 |
 | `void updateTexture2D(Handle texture,const Image2D & image) override` | 登録されたサイズとフォーマットが一致する場合は `glTexSubImage2D` でテクスチャ全体を書き換え、そうでなければ `glTexImage2D` でストレージを再割り当てして登録を更新する。無効な handle や画像は無視する。 |
 | `Handle createTexture2DArray(const DescArregloTexturas2D & desc) override` | ディスクリプタの寸法、レイヤー数、形式、フィルター、ラップ設定で空の `GL_TEXTURE_2D_ARRAY` を作成し、そのデータを記録する。ディスクリプタが無効な場合、3D の関数が欠けている場合、または GL がエラーを報告した場合は `kInvalidHandle` を返す。 |
-| `void destroyTexture2DArray(Handle texture) override` | テクスチャ配列とその記録を削除する。 |
-| `void bindTexture2DArray(Handle texture,int unit) override` | ユニット `unit` を有効にし、テクスチャ配列をバインドする（ハンドルが無効な場合はバインドを解除する）。 |
+| `void destroyTexture2DArray(Handle texture) override` | テクスチャ配列とその記録を削除する。それをバインドしていたユニットは状態キャッシュ上で不明になる。 |
+| `void bindTexture2DArray(Handle texture,int unit) override` | ユニット `unit` を有効にし、テクスチャ配列をバインドする（ハンドルが無効な場合はバインドを解除する）。各 GL 呼び出しは、アクティブユニットまたはそのユニットに記録された配列が変わる場合にのみ行う。 |
 | `void updateTexture2DArray(Handle texture,int capa,int x,int y,const Image2D & image) override` | `glTexSubImage3D` で配列のレイヤー `capa` の矩形を書き込む。領域やレイヤーが配列外にある場合、フォーマットが一致しない場合、または関数が欠けている場合は何もしない。 |
 | `void generateMipmaps2DArray(Handle texture) override` | 配列がミップマップ付きで作成され、その関数が利用可能であれば、配列のミップマップを再生成する。 |
 | `void updateTexture2DRegion(Handle texture,int x,int y,const Image2D & image) override` | `glTexSubImage2D` で 2D テクスチャの矩形を書き込む。領域が登録されたテクスチャに収まらない場合やフォーマットが一致しない場合は何もしない。 |
 | `Handle createTextureCube(const ImageCube & image) override` | 6 つの面、線形フィルター、境界へのクランプ、任意のミップマップを持つ RGBA8 のキューブマップテクスチャを作成する。寸法が無効な場合や面が欠けている場合は `kInvalidHandle` を返す。 |
-| `void destroyTextureCube(Handle texture) override` | キューブマップテクスチャを削除する。 |
-| `void bindTextureCube(Handle texture,int unit) override` | ユニット `unit` を有効にし、キューブマップテクスチャをバインドする（ハンドルが無効な場合はバインドを解除する）。 |
+| `void destroyTextureCube(Handle texture) override` | キューブマップテクスチャを削除する。それをバインドしていたユニットは状態キャッシュ上で不明になる。 |
+| `void bindTextureCube(Handle texture,int unit) override` | ユニット `unit` を有効にし、キューブマップテクスチャをバインドする（ハンドルが無効な場合はバインドを解除する）。各 GL 呼び出しは、アクティブユニットまたはそのユニットに記録されたキューブマップが変わる場合にのみ行う。 |
 | `Handle createProgram(const char * vertexSource,const char * fragmentSource) override` | 頂点ステージとフラグメントステージをコンパイルし、プログラムにリンクしてそのハンドルを返す。GL が利用できない場合は `ShaderUnavailableException` を、コンパイルに失敗した場合は `ShaderCompileException` を、リンクに失敗した場合はログ付きで `ShaderLinkException` を送出する。 |
-| `void destroyProgram(Handle program) override` | ハンドルが有効であれば shader プログラムを削除する。 |
-| `void useProgram(Handle program) override` | `glUseProgram` でプログラムをアクティブにする。 |
+| `void destroyProgram(Handle program) override` | ハンドルが有効ならシェーダープログラムを削除する。使用中として記録されたプログラムだった場合は不明になる。 |
+| `void useProgram(Handle program) override` | 使用中として記録されたプログラムでない場合にのみ `glUseProgram` でプログラムを有効にする。 |
 | `int uniformLocation(Handle program,const char * name) override` | プログラム内の uniform のロケーションを返す。handle が無効な場合や関数が欠けている場合は -1 を返す。 |
 | `void setUniformMat4(int location,const glm::mat4 & value) override` | uniform に 4x4 行列をアップロードする。負のロケーションは無視する。 |
 | `void setUniformMat4Array(int location,const glm::mat4 * values,int count) override` | 連続する `count` 個の 4x4 行列を uniform にアップロードする。負のロケーション、null ポインタ、正でない個数は無視する。 |
@@ -227,23 +255,27 @@ OpenGL 3.3 core または OpenGL ES 3 上の `IRenderBackend` の実装。ハン
 | `void clearScreen(const float color[3]) override` | `color` が null でなければ、アルファ 1 でクリアカラーを設定し、カラー buffer と深度 buffer をクリアする。 |
 | `void clearScreenRgba(const float color[4]) override` | `color` が null でなければ、RGBA のクリアカラーを設定し、カラー buffer と深度 buffer をクリアする。 |
 | `void clearDepth() override` | 深度 buffer のみをクリアする。 |
-| `void applyBaseState() override` | 比較 `Less` で深度テストを有効にし、反時計回りを前面とする面カリングをそのキャッシュをリセットして無効にし、デスクトップではマルチサンプルを有効にする。 |
+| `void applyBaseState() override` | 記録済みの状態を無効化し、比較 `Less` で深度テストを有効にし、反時計回りを前面とする面カリングをそのキャッシュをリセットして無効にし、デスクトップではマルチサンプルを有効にする。 |
+| `void invalidarEstadoCacheado() override` | `CacheEstadoGL` と記録済みの面の状態を無効化する。各状態の次の呼び出しは GL に送られる。 |
 | `void setClearColor(const float color[3]) override` | クリア色をアルファ 1 で設定する。`color` が null の場合は黒にする。 |
 | `const char * diagnosticoGPU() const override` | レンダラー、GL のバージョン、GLSL のバージョン、コンテキストのプロファイルを含むテキストを、スレッドごとの静的バッファで返す。 |
-| `void setBlendEnabled(bool enabled) override` | 現在のモードを適用してブレンドを有効にするか、無効にする。 |
+| `void setBlendEnabled(bool enabled) override` | 現在のモードを適用してブレンドを有効にするか、無効にする。`glEnable`/`glDisable` は記録済みの値が変わる場合にのみ呼ぶ。 |
 | `void setDescarteCarasTraseras(bool activo) override` | キャッシュされた値が変わる場合にのみ `GL_CULL_FACE` を有効または無効にする。 |
 | `void setFrenteHorario(bool horario) override` | キャッシュされた値が変わる場合にのみ、三角形の表面を時計回り（`GL_CW`）または反時計回り（`GL_CCW`）に設定する。 |
-| `void setBlendMode(BlendMode mode) override` | ブレンドモードを保存し、GL に適用する。 |
-| `void setDepthTestEnabled(bool enabled) override` | `GL_DEPTH_TEST` を有効または無効にする。 |
-| `void setDepthMask(bool enabled) override` | `glDepthMask` で深度 buffer への書き込みを有効または無効にする。 |
-| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | 指定された係数と単位で `GL_POLYGON_OFFSET_FILL` を有効にするか、無効にする。 |
+| `void setBlendMode(BlendMode mode) override` | ブレンドモードを保存し、その関数が現在のものでなければ GL に設定する。 |
+| `void setDepthTestEnabled(bool enabled) override` | 記録済みの値が変わる場合にのみ `GL_DEPTH_TEST` を有効または無効にする。 |
+| `void setDepthMask(bool enabled) override` | 記録済みの値が変わる場合にのみ `glDepthMask` で深度バッファへの書き込みを有効または無効にする。 |
+| `void setPolygonOffset(bool enabled,float factor=0.0f,float units=0.0f) override` | 指定された係数と単位で `GL_POLYGON_OFFSET_FILL` を有効にするか、無効にする。有効化と値は記録済みのものと異なる場合にのみ GL に送る。 |
 | `bool supportsWireframe() const override` | デスクトップ OpenGL では `true`、OpenGL ES では `false` を返す。 |
 | `void setWireframeEnabled(bool enabled) override` | デスクトップでは `glPolygonMode` でポリゴンをラインモードまたは塗りつぶしモードで描画する。OpenGL ES では何もしない。 |
 | `bool readWindowPixels(int width,int height,std::vector<unsigned char> & rgba) override` | デフォルトのフレームバッファのバックバッファを、1 バイトアラインメントの RGBA8 で読み取り、その後アラインメントを元に戻す。寸法が無効な場合や GL がエラーを報告した場合は `false` を返す。 |
 | `void setDepthFunc(DepthFunc func) override` | `func` に応じて `glDepthFunc` を `GL_LEQUAL` または `GL_LESS` に設定する。 |
 | `void drawFullscreenTriangle() override` | 自前の空の VAO（初回使用時に作成）をバインドし、3 つの頂点をビューポートを覆う三角形として描画し、その描画を統計情報に記録する。 |
 | `bool fboFuncionesCargadas()` | フレームバッファの関数（OpenGL ES ではミップマップと 3D テクスチャの関数も）を一度だけ読み込み、必須のものが利用可能になったかどうかを返す。 |
-| `void aplicarBlend()` | 現在のブレンドモードを GL の関数に変換する。加算（`SRC_ALPHA`、`ONE`）またはアルファ（`SRC_ALPHA`、`ONE_MINUS_SRC_ALPHA`）で、利用可能な場合は出力先のアルファを保持するために `glBlendFuncSeparate` を使用する。 |
+| `void aplicarBlend()` | 現在のブレンドモードの関数がすでに設定されていれば何もしない。そうでなければ GL の関数に変換する：加算（`SRC_ALPHA`、`ONE`）またはアルファ（`SRC_ALPHA`、`ONE_MINUS_SRC_ALPHA`）。利用可能な場合は描画先のアルファを保持するため `glBlendFuncSeparate` を使う。 |
+| `void enlazarEnActiva(CacheEstadoGL::ObjetivoTextura objetivo,unsigned int nombre)` | 記録済みと異なる場合、`glBindTexture` でアクティブユニットのターゲットにテクスチャをバインドする。ユニットごとのバインドと、テクスチャ、レンダーターゲット、深度マップ、配列の作成とアップロードが使う。 |
+| `void enlazarEnUnidad(CacheEstadoGL::ObjetivoTextura objetivo,Handle textura,int unidad)` | ユニットがアクティブでなければ有効にし、キャッシュを通してそこにテクスチャ（ハンドルが無効なら 0）をバインドする。`glActiveTexture` がない場合は何もしない。 |
+| `void borrarTextura(unsigned int nombre)` | `glDeleteTextures` でテクスチャを削除し、それをバインドしていたユニットをキャッシュ上で不明にする。名前 0 は無視する。 |
 
 #### `struct Rendering::Backend::OpenGL3Backend::GpuMesh`
 
@@ -604,6 +636,7 @@ GPU にアクセスせずに、ワールド内のボックスに基づいてパ�
 | `Resultado construir(const std::vector<PiezaLoteEstatico> & piezas,const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | ピースをグループ化し、各グループを頂点数の上限を守るブロックに分割し、2 つ以上のピースを持つ各ブロックのメッシュを再利用またはベイクし直して、120 フレームを超えて使われていないエントリを追い出す。その際、破棄した各メッシュの id で `alDescartarMalla` を呼び出す。バッチとグループ化されなかったピースを返す。 |
 | `void limpiar(const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | `alDescartarMalla` が渡されていれば、格納されている各メッシュの id でそれを呼び出しながらキャッシュを空にする。 |
 | `std::size_t cantidadEnCache() const` | キャッシュに保存されたバッチの数を返す。 |
+| `std::size_t bytesEnCache() const` | キャッシュ内のバッチのジオメトリを GPU にアップロードされる形のバイト数で返す。位置、法線、UV、2 つ目の UV セット、接線、従接線、インデックスを含む。 |
 
 #### `struct Rendering::CacheLotesEstaticos::Resultado`
 
@@ -612,6 +645,19 @@ GPU にアクセスせずに、ワールド内のボックスに基づいてパ�
 #### `struct Rendering::CacheLotesEstaticos::Entrada`
 
 キャッシュのエントリ。ピースのフィンガープリント、ベイクされたメッシュ、最後に使用されたフレームを持つ。
+
+#### `class Rendering::CacheLotesPorVista`
+
+ビューごとの静的バッチキャッシュ。メインパスと各カメラのプレビューがそれぞれ専用のキャッシュを持つ。ビューごとにカメラでカリングして異なるピースの集合を見るので、キャッシュを分けることで同じセルとマテリアルの 2 つのビューが毎フレームバッチを焼き直すことはない。追加のメモリは生きている各プレビューの焼き込み済みジオメトリである。
+
+| 関数 | 説明 |
+|---|---|
+| `CacheLotesEstaticos & vista(IdVista id)` | ビューのキャッシュを返し、初回に作成する（`nullptr` はメインパス、プレビューはそのカメラのオブジェクトで識別される）。ビューが追い出されない限り参照は有効である。 |
+| `void conservarVistas(const std::vector<IdVista> & vivas,const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | `vivas` に含まれないプレビューのキャッシュを追い出し（カメラが削除された、描画をやめた、エディタのインターフェースがない）、破棄した各メッシュの id で `alDescartarMalla` を呼ぶ。メインパスのキャッシュは追い出さない。 |
+| `void limpiar(const std::function<void (std::uint64_t)> & alDescartarMalla=nullptr)` | メインパスを含むすべてのキャッシュを空にし、破棄した各メッシュを通知する。 |
+| `std::size_t cantidadVistasPrevias() const` | キャッシュを持つプレビューの数を返す（メインパスは数えない）。 |
+| `std::size_t cantidadEnCache() const` | すべてのビューに保存されているバッチの数を返す。 |
+| `std::size_t bytesEnCache() const` | すべてのビューでキャッシュされているジオメトリのバイト数を返す。 |
 
 #### フリー関数と内部関数
 
@@ -666,6 +712,14 @@ GPU にアクセスせずに、ワールド内のボックスに基づいてパ�
 
 インスタンシングのための可視メッシュのデータ。グループ化できるかどうか、メッシュ、マテリアルのシグネチャ、行列が鏡像化されているかどうか、詳細度を持つ。
 
+#### `struct Rendering::TramoDibujo`
+
+シーケンス内の連続した描画の区間。開始位置と個数。
+
+#### `struct Rendering::ClaveSprite`
+
+ソート済みのスプライトのうち、1 回のインスタンス描画のスプライトが共有するデータ。テクスチャのパス（単色なら null または空）、最近傍フィルター、UV 領域、色合い。
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
@@ -675,6 +729,8 @@ GPU にアクセスせずに、ワールド内のボックスに基づいてパ�
 | `void mezclarFirma(std::size_t & firma,std::size_t valor)` | `hash_combine` 方式のハッシュ混合で `valor` を `firma` に組み合わせる。 |
 | `void mezclarFirma(std::size_t & firma,const float * valores,int cantidad)` | `cantidad` 個の各 float のビットを `firma` に組み合わせる。 |
 | `std::vector<std::vector<std::size_t>> agruparInstancias(const std::vector<ClaveInstancia> & claves)` | 同じメッシュ、シグネチャ、鏡像化、詳細度を持つ候補メッシュをグループ化する。グループを `claves` 内の位置として、最初のメンバーの順に返す。候補でないものはそれぞれ独自のグループになる。 |
+| `std::vector<TramoDibujo> agruparSpritesContiguos(const std::vector<ClaveSprite> & claves)` | スプライトのシーケンスを、テクスチャのパス・フィルター・領域・色合いが同じ連続したスプライトの区間に分ける。並べ替えはしない。区間はシーケンスを順に覆うので、各区間を 1 回の呼び出しで描いても同じものが同じ順序でラスタライズされる。 |
+| `std::vector<TramoDibujo> agruparTramosIguales(const std::vector<int> & clases)` | クラスのシーケンスを同じクラスの連続した区間に分ける。並べ替えはしない。地形は各ノードのインデックス範囲で使う。 |
 
 ### [`Rendering/Escena/OrdenDibujo.cpp`](../../FunshiEngineGL/src/Rendering/Escena/OrdenDibujo.cpp)
 
@@ -683,6 +739,8 @@ GPU にアクセスせずに、ワールド内のボックスに基づいてパ�
 | 関数 | 説明 |
 |---|---|
 | `int tramo(float distancia)` | 距離の区間を返す。1 単位までは 0、その後は 2 のべき乗ごとに 1 つずつ増える。 |
+| `bool mismaRuta(const char * a,const char * b)` | 2 つのテクスチャのパスが同じかを返す。null と空は同じ（単色）とみなす。 |
+| `bool spritesCompatibles(const ClaveSprite & a,const ClaveSprite & b)` | 2 つのスプライトが同じ描画に入れるかを返す。パス、フィルター、領域、色合いが厳密に同じであること。 |
 
 ### [`Rendering/Escena/PiramideProfundidad.h`](../../FunshiEngineGL/src/Rendering/Escena/PiramideProfundidad.h)
 
@@ -716,23 +774,29 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 
 #### `class RenderTarget`
 
-カラーと深度のテクスチャを持つ、バックエンドのテクスチャへのレンダー先（OpenGL では FBO）の RAII ラッパー。カメラのプレビュー、ハイライト、Hi-Z オクルージョンが使用する。
+カラーと深度のテクスチャを持つ、バックエンドのテクスチャへのレンダー先（OpenGL では FBO）の RAII ラッパー。カメラのプレビュー、ハイライト、Hi-Z オクルージョンが使用する。使用中のサイズはテクスチャのサイズと同じだが、`resizeReservando` ではテクスチャを大きいまま残し、部分矩形 (0, 0, 幅, 高さ) に描画する。シーンパネルがビューポートの遷移中にこれを使う。
 
 | 関数 | 説明 |
 |---|---|
-| `void destroy()` | バックエンドにターゲットがあれば破棄し、ハンドルを無効にしてサイズを 0 にする。 |
+| `void destroy()` | バックエンドにターゲットがあれば破棄し、ハンドルを無効にして、使用中のサイズとテクスチャのサイズを 0 にする。 |
+| `void crear(int anchoTexturas,int altoTexturas)` | 現在のターゲットを破棄し、`anchoTexturas` × `altoTexturas` のテクスチャで新しいターゲットを作って、そのカラーと深度のテクスチャを取得する。作成に失敗すると空のままになる。 |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | リソースの作成に使うバックエンドに関連付けられた空の描画先を構築する。 |
 | `~RenderTarget()` | デストラクター。バックエンドで描画先を破棄する。 |
 | `RenderTarget(const RenderTarget &) = delete` | 削除されたコピーコンストラクタ。`RenderTarget` はコピーできない。 |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | 削除されたコピー代入演算子。`RenderTarget` はコピーできない。 |
-| `void resize(int w,int h)` | 指定サイズで描画先を再作成し、そのカラーテクスチャと深度テクスチャを取得する。サイズが正でない場合や変わっていない場合は何もしない。作成に失敗した場合は空のままになる。 |
+| `void resize(int w,int h)` | ターゲットのテクスチャを指定したサイズちょうどにし、カラーと深度のテクスチャを取得する。使用中のサイズかテクスチャのサイズが異なれば作り直す。サイズが正でないか、既にそのサイズちょうどなら何もしない。作成に失敗すると空のままになる。 |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | テクスチャが足りる間はターゲットを作り直さずに、使用中のサイズを `w` × `h` にする。足りなければ `max(w, reservaAncho)` × `max(h, reservaAlto)` で作り直す。描画は矩形 (0, 0, `w`, `h`) に行い、表示には `getUvMaxU` と `getUvMaxV` の UV を使う。サイズが正でなければ何もしない。作成に失敗すると空のままになる。 |
 | `void bind()` | 描画先が存在すれば、それを描画用のフレームバッファとしてバインドする。 |
 | `void unbind()` | ウィンドウのデフォルトの framebuffer を再バインドする。 |
 | `Rendering::Backend::Handle getTargetHandle() const` | バックエンドにおける描画先のハンドルを返す。 |
 | `Rendering::Backend::Handle getColorTexture() const` | カラーテクスチャのハンドルを返す。 |
 | `Rendering::Backend::Handle getDepthTexture() const` | 深度テクスチャのハンドルを返す。バックエンドがそれを公開していない場合は `kInvalidHandle` を返す。 |
-| `int getWidth() const` | 現在の幅をピクセル単位で返す。 |
-| `int getHeight() const` | 現在の高さをピクセル単位で返す。 |
+| `int getWidth() const` | 使用中の幅をピクセル単位で返す。 |
+| `int getHeight() const` | 使用中の高さをピクセル単位で返す。 |
+| `int getAllocatedWidth() const` | テクスチャの幅をピクセル単位で返す。`resizeReservando` の場合を除き、使用中の幅と同じ。 |
+| `int getAllocatedHeight() const` | テクスチャの高さをピクセル単位で返す。`resizeReservando` の場合を除き、使用中の高さと同じ。 |
+| `float getUvMaxU() const` | 使用中の幅が終わる U 座標（使用中の幅÷テクスチャの幅）を返す。テクスチャがなければ 1。 |
+| `float getUvMaxV() const` | 使用中の高さが終わる V 座標（使用中の高さ÷テクスチャの高さ）を返す。テクスチャがなければ 1。 |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,24 +838,25 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | メッシュの各領域のマテリアルを決定するリゾルバーを `MeshRenderer` に注入する。 |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | shader マネージャーを保存し、エフェクトパス、`MeshRenderer`、インポスター、グローバルなラインレンダラー、およびスプライト、tilemap、地形、パーティクル、3D canvas の各レンダラーに配布する。 |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | 内部の `TerrenoRenderer` を返す。ブラシツールが、変更された領域のアップロードとブラシのリングの描画に使用する。 |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | アクティブなカメラからフレームをレンダリングする。シャドウを準備し、プレビューを描画し、ハイライトを収集して画面エフェクトを解決したうえで、メインパスをパネルの描画先またはウィンドウに描画する。エフェクト、ハイライト、またはオクルージョンがある場合は独自の描画先を経由する。 |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | 直前のフレームで生成されたカメラプレビューの描画先を返す。 |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | アクティブなカメラからフレームをレンダリングする。シャドウを準備し、プレビューを描画し、ハイライトを収集して画面エフェクトを解決したうえで、メインパスをパネルの描画先またはウィンドウに描画する。エフェクト、ハイライト、またはオクルージョンがある場合は独自の描画先を経由する。コンテキストにパネルのターゲット用の予約があれば、`resizeReservando` で予約し、要求されたサイズの部分矩形に描画する。 |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | 直前のフレームで生成されたカメラプレビューの描画先を返す。フレームにエディタのインターフェースがない場合は空になる。 |
 | `const std::vector<GameObject * > & viewportObjects() const` | 各プレビューを生成したカメラオブジェクトを、`viewportTargets()` と同じ順序で返す。 |
+| `const Rendering::CacheLotesPorVista & lotesEstaticos() const` | メインパスと各プレビューの静的バッチのキャッシュを返す。 |
 | `void limpiarCachesEscena()` | 共有の shader やテクスチャは破棄せずに、現在のシーンに紐づく GPU キャッシュ（静的バッチ、インポスター、タイルマップと `MeshRenderer` のメッシュ、パーティクル、Canvas、地形）を解放する。 |
 | `void purgarTexturasExpiradas()` | 期限切れの共有テクスチャを解放するよう `MeshRenderer` に要求する。 |
 | `void destruir()` | グラフィックスコンテキストがアクティブな状態で、レンダラーのすべての GPU リソースを解放する。バッチ、インポスター、グリッド、エフェクト、スカイボックスのキューブマップと立方体、スプライト、パーティクル、Canvas、タイルマップ、地形、線レンダラーの shader、およびハイライトのターゲットとプログラムである。 |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | フレームのクリアカラーを `out` に書き込む。コンテキストが持っていればその色を、なければ外観プロファイルの実効背景色を使う（プロファイルもない場合は黒）。 |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | プレビューが有効な各カメラについて、同じオブジェクトであれば前のフレームのものを再利用しながら 400x250 のターゲットにシーンを描画し、ターゲットとオブジェクトのリストを置き換える。バックエンドが利用できない場合は何もしない。 |
-| `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | 指定したビューと射影でシーンを描画する。線レンダラーと地平線を設定し、空（2D 以外）とグリッドを描画し、フォグとライトを設定して、オブジェクト、地形、タイルマップ、スプライト（該当する場合はメッシュモード）、パーティクル、3D Canvas、およびメインパスでは軸ガイドを描画する。 |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | プレビューが有効な各カメラについて、同じオブジェクトであれば前のフレームのものを再利用しながら 400x250 のターゲットにシーンを描画し、ターゲットとオブジェクトのリストを置き換える。バックエンドが利用できない場合は何もしない。エディタのインターフェースがない場合（`hayInterfazEditor` が false）は、プレビューを持つ各カメラをそのオブジェクトに結び付けるが、描画もターゲットの作成も行わず、リストを空にする。 最後に、そのフレームで描画されなかったプレビューの静的バッチのキャッシュを追い出す。 |
+| `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | 指定したビューと射影でシーンを描画する。線レンダラーと地平線を設定し、空（2D 以外）とグリッドを描画し、フォグとライトを設定して、オブジェクト、地形、タイルマップ、スプライト（該当する場合はメッシュモード）、パーティクル、3D Canvas、およびメインパスでは軸ガイドを描画する。 オブジェクトはビューの静的バッチのキャッシュを使う。メインのものか、プレビューのカメラのもの。 |
 | `void prepararLucesFrame(const FrameContext & ctx)` | フレームのライトとグローバルな環境光を `MeshRenderer` に渡す。 |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | ライトとその所有者、オブジェクト、地形（2D 以外）、フレームバッファのサイズ、カメラの位置と前方を使って `PasadaSombras` の入力を組み立て、フレームの深度マップを生成するパスを実行する。 |
-| `void dibujarGameObjectsConOjo(const FrameContext & ctx,GameObject * camaraOjo,const float view[16],const float projection[16],int anchoPx,int altoPx)` | 設定に従い、`ConfigRendimiento` のカリング規則、クラスターによるカリング、Hi-Z オクルージョン、描画順序、インスタンシング、静的バッチ、インポスターを適用してオブジェクトのメッシュを描画する。その後デバッグマーカーを描画し、最後に深度をクリアしてから、一人称の射影で一人称レイヤーとオーバーレイレイヤーを描画する。 |
+| `void dibujarGameObjectsConOjo(const FrameContext & ctx,GameObject * camaraOjo,const float view[16],const float projection[16],int anchoPx,int altoPx)` | 設定に従い、`ConfigRendimiento` のカリング規則、クラスターによるカリング、Hi-Z オクルージョン、描画順序、インスタンシング、静的バッチ、インポスターを適用してオブジェクトのメッシュを描画する。その後デバッグマーカーを描画し、最後に深度をクリアしてから、一人称の射影で一人称レイヤーとオーバーレイレイヤーを描画する。 ソート、インスタンス化、バッチのいずれかが有効なとき、見えている各メッシュの各領域のマテリアルを 1 回だけ解決し、ソート、インスタンス化、バッチ、描画に使う。 |
 | `void dibujarObjectConOjo(const FrameContext & ctx,GameObject * object,GameObject * camaraOjo,const float view[16],const float projection[16],bool mallas=true,bool marcadores=true)` | アクティブなオブジェクトを処理する。`mallas` が真であれば、そのメッシュを解決し、カリングするか、インポスターへ送るか、そのレイヤーの保留リストに入れるか、選択した詳細度レベルで直接描画する。`marcadores` が真であれば、ライトとカメラのマーカーと表示されているコライダーを描画する。 |
 | `bool cajaMalla(const Mesh * malla,const float modelo[16],glm::vec3 & minimo,glm::vec3 & maximo)` | 指定された行列でメッシュのワールドボックスを計算する。ローカルボックスは頂点数とジオメトリのリビジョンに応じてメッシュごとにキャッシュする。メッシュが null の場合、ボーンを持つ場合、または境界を計算できない場合は `false` を返す。 |
 | `bool descartarMalla(const FrameContext & ctx,GameObject * object,const glm::vec3 & minimo,const glm::vec3 & maximo)` | そのボックスを持つオブジェクトが視錐台、距離、サイズ、またはオクルージョンによって描画されないかどうかを示し、その理由を統計情報に記録する。選択中のオブジェクトは決してカリングされない。 |
 | `void dibujarCanvas3D(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | カメラモード（そのカメラからのみ、またはエディターのビューで）とワールドモードの Canvas を、遠いものから近いものの順に描画する。エディターのメインパスでは、選択された Canvas と選択された要素の輪郭を追加する。 |
 | `void dibujarParticulas(const FrameContext & ctx,const float view[16],const float projection[16])` | シーンのパーティクルシステムが存在しパーティクルを持つ場合は、そのパーティクルを描画する。 |
-| `void dibujarSprites(const FrameContext & ctx,const float view[16],const float projection[16])` | `SpriteRenderer` を持つアクティブなオブジェクトを集め、そのワールド行列の Z で安定ソートし（奥から手前へ）、各スプライトをそのテクスチャ、色調、サイズ、UV 矩形（水平反転がある場合は反転）、フィルターで描画する。 |
+| `void dibujarSprites(const FrameContext & ctx,const float view[16],const float projection[16])` | `SpriteRenderer` を持つアクティブなオブジェクトを集め、そのワールド行列の Z で安定ソートし（奥から手前へ）、各スプライトをそのテクスチャ、色調、サイズ、UV 矩形（水平反転がある場合は反転）、フィルターで描画する。 テクスチャ、フィルター、領域、色合いが同じ連続したスプライトの区間（`agruparSpritesContiguos`）ごとに、順序を変えずに `SpriteRenderer::dibujarLote` で描く。 |
 | `void dibujarTilemaps(const FrameContext & ctx,const float view[16],const float projection[16])` | `Tilemap` とベイク済みメッシュを持つアクティブなオブジェクトを集め、そのワールド行列の Z で安定ソートして、各メッシュをそのタイルセットの画像で描画する。 |
 | `void dibujarTerrenos(const FrameContext & ctx,const float view[16],const float projection[16])` | `TerrenoRenderer` のフレームを開始し、データを持つアクティブな各 `Terreno` コンポーネントを、そのオブジェクトのワールド行列と `MeshRenderer` のライト環境を使って描画する。 |
 | `bool recogerResaltado(const FrameContext & ctx)` | 選択されたオブジェクトとそのアクティブな子孫のメッシュ（ポーズがあればそのボーンも含む）、スプライト、タイルマップを収集する。ハイライトするものがある場合は `true` を返し、選択がない場合、デバッグ表示が無効な場合、または shader が失敗した場合は `false` を返す。 |
@@ -813,7 +878,7 @@ Hi-Z オクルージョン用の CPU 上の深度ピラミッド。半分のサ�
 
 #### `struct SceneRenderer::FrameContext`
 
-レンダーの 1 フレームのためのシーンのデータで、`render` の間のみ有効である。オブジェクトのリスト、外観プロファイル、`AssetManager`、時間デルタ、選択、ライトとその所有者、フレームバッファのサイズとパネルの任意の描画先、軸ガイド、2D モード、パーティクルシステム、シーンのプロパティ、背景色、ゲームのカメラ、エディタのビューのフラグ、グリッドとメッシュモード、インターフェースのスケールを持つ。
+レンダーの 1 フレームのためのシーンのデータで、`render` の間のみ有効である。オブジェクトのリスト、外観プロファイル、`AssetManager`、時間デルタ、選択、ライトとその所有者、フレームバッファのサイズとパネルの任意の描画先、軸ガイド、2D モード、パーティクルシステム、シーンのプロパティ、背景色、ゲームのカメラ、エディタのビューのフラグ、グリッドとメッシュモード、インターフェースのスケール、カメラプレビューを表示するエディタのインターフェースがあるかどうかを持つ。オプションでリストを所有するレジストリを持ち、その場合、地形、タイルマップ、スプライト、3D キャンバスのパスはリスト全体ではなくその型別ビューを走査する。
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1359,7 +1424,7 @@ shader を使うグラフィックスバックエンド上のメッシュレン�
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | エンジンの shader マネージャーを割り当て、マテリアルの shader キャッシュに伝播する。 |
 | `void avanzarTiempo(float deltaTime)` | `deltaTime` が正かつ有限であれば、`uTime` としてアップロードされる累積クロックに加算する。 |
 | `float tiempoAcumulado() const` | レンダラーの累積時間を秒単位で返す。 |
-| `void setTextureManager(TextureManager * textureManager)` | 共有画像マネージャーを割り当てる。マネージャーがない場合、マテリアルはテクスチャなしで描画される。 |
+| `void setTextureManager(TextureManager * textureManager)` | 共有画像マネージャーを割り当てる。マネージャーがない場合、マテリアルはテクスチャなしで描画される。 マテリアルごとのキャッシュのテクスチャ世代を更新する。 |
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | 各領域のマテリアルを決定するリゾルバーを割り当てる。リゾルバーがない場合、領域はマテリアルなしで描画される。 |
 | `void setLuces(const LightData * luces,int lucesCount,const float * globalAmbient)` | パスのライトとグローバル環境光（`nullptr` の場合は 0.15）を保存し、各ライトの環境光成分を環境光の合計に加算し、プログラムが存在すればライトをアップロードする。 |
 | `void setHorizonteVisual(float inicio,float fin)` | 水平線フェードの開始距離と終了距離を割り当てる。その先のピクセルは破棄される。 |
@@ -1367,13 +1432,15 @@ shader を使うグラフィックスバックエンド上のメッシュレン�
 | `float horizonteFin() const` | 地平線フェードの終了距離を返す。 |
 | `void setNiebla(bool activa,const float color[3],float inicio,float fin)` | フォグを設定する。有効化、色（`nullptr` でない場合）、開始距離と終了距離を設定する。 |
 | `void fijarVistaClusteres(const Rendering::VistaClusteres * vista)` | 大きなメッシュをクラスターでカリングするためにメインパスのカメラビューを割り当て、メインパス外では `nullptr` を割り当てる。ビューは割り当てられている間有効である必要がある。 |
-| `bool intentarRenderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],float deltaTime,float distanciaLejana=-1.0f,int nivelDetalle=0)` | 指定したワールド行列と、オブジェクトをコンテキストとして解決した各領域のマテリアルを使い、指定した詳細レベルでオブジェクトのメッシュを描画する。`deltaTime` は使用しない。`contexto` が null の場合やメッシュを描画できない場合は `false` を返す。 |
-| `const IMaterial * materialPrincipal(GameObject * contexto,const Mesh * mesh) const` | メッシュの最初の領域のマテリアルを返す。領域がない場合はメッシュ全体のマテリアルを返す。 |
-| `bool esTransparente(GameObject * contexto,const Mesh * mesh) const` | メッシュの空でない領域のいずれかが、`Transparente` モードによって、または切り抜きモードなしで拡散アルファが 1 未満であることによって、透明として描画される場合は `true` を返す。 |
+| `bool intentarRenderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],float deltaTime,float distanciaLejana=-1.0f,int nivelDetalle=0,const IMaterial * const * materiales=nullptr)` | 指定したワールド行列と、オブジェクトをコンテキストとして解決した各領域のマテリアルを使い、指定した詳細レベルでオブジェクトのメッシュを描画する。`deltaTime` は使用しない。`contexto` が null の場合やメッシュを描画できない場合は `false` を返す。 `materiales` を渡すと、`resolverMateriales` で解決済みの各領域のマテリアルを使う。 |
+| `void resolverMateriales(GameObject * contexto,const Mesh * mesh,std::vector<const IMaterial * > & salida) const` | オブジェクトをコンテキストとして解決した各領域のマテリアルを `salida` に追加する。サブメッシュごとに 1 つ、領域がなければ 1 つだけ。オブジェクトパスはオブジェクトごとに 1 回呼び、そのリストを `materialPrincipal`、`esTransparente`、`firmaMateriales` と描画に渡す。ポインタはパスの間だけ有効である。 |
+| `const IMaterial * materialPrincipal(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | メッシュの最初の領域のマテリアルを返す。領域がない場合はメッシュ全体のマテリアルを返す。 `materiales` を渡すと、`resolverMateriales` で解決済みの各領域のマテリアルを使う。 |
+| `bool esTransparente(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | メッシュの空でない領域のいずれかが、`Transparente` モードによって、または切り抜きモードなしで拡散アルファが 1 未満であることによって、透明として描画される場合は `true` を返す。 `materiales` を渡すと、`resolverMateriales` で解決済みの各領域のマテリアルを使う。 |
 | `bool puedeInstanciar(const Mesh * mesh) const` | バックエンドがインスタンス描画をサポートし、メッシュが存在し、ボーンを持たず、動的でない場合に `true` を返す。 |
-| `bool renderMeshInstanciada(GameObject * contexto,const Mesh * mesh,const float * modelos,unsigned int cantidad,const float view[16],const float projection[16],float distanciaLejana,int nivelDetalle=0)` | `modelos` の `cantidad` 個の行列それぞれについてメッシュを 1 回ずつ描画する。オブジェクト `contexto` のマテリアルを使い、領域ごとに 1 回の呼び出しを行う。インスタンス化できない場合や行列がない場合は `false` を返す。 |
-| `std::size_t firmaMateriales(GameObject * contexto,const Mesh * mesh) const` | 空でない各領域を描画する値（マテリアル、オブジェクトの色、またはデフォルト値）とモデルのレンダー優先度のハッシュを返す。同じ署名を持つオブジェクトはまとめて描画できる。 |
+| `bool renderMeshInstanciada(GameObject * contexto,const Mesh * mesh,const float * modelos,unsigned int cantidad,const float view[16],const float projection[16],float distanciaLejana,int nivelDetalle=0,const IMaterial * const * materiales=nullptr)` | `modelos` の `cantidad` 個の行列それぞれについてメッシュを 1 回ずつ描画する。オブジェクト `contexto` のマテリアルを使い、領域ごとに 1 回の呼び出しを行う。インスタンス化できない場合や行列がない場合は `false` を返す。 `materiales` を渡すと、`resolverMateriales` で解決済みの各領域のマテリアルを使う。 |
+| `std::size_t firmaMateriales(GameObject * contexto,const Mesh * mesh,const IMaterial * const * materiales=nullptr) const` | 空でない各領域を描画する値（マテリアル、オブジェクトの色、またはデフォルト値）とモデルのレンダー優先度のハッシュを返す。同じ署名を持つオブジェクトはまとめて描画できる。 `materiales` を渡すと、`resolverMateriales` で解決済みの各領域のマテリアルを使う。 |
 | `std::size_t firmaMaterialRegion(GameObject * contexto,const std::string & nombreRegion) const` | 単一の領域の描画値とモデルのレンダー優先度のハッシュを返す。 |
+| `std::size_t firmaMaterialResuelto(GameObject * contexto,const IMaterial * material) const` | マテリアルが解決済みの領域について `firmaMaterialRegion` と同じシグネチャを返す。 |
 | `bool renderMeshConMaterial(const Mesh * mesh,const IMaterial * material,const float modelo[16],const float view[16],const float projection[16])` | コンテキストオブジェクトや領域を使わず、指定された単一のマテリアルでメッシュ全体を描画する。マテリアルのプレビューで使用する。 |
 | `bool intentarRenderSombra(const Mesh * mesh,const float modelo[16],const ParametrosProfundidad & pase,int nivelDetalle=0)` | ディレクショナルまたはキューブマップのシャドウ用プログラムで、深度パスにメッシュを描画する。ボーンがあればボーンを使い、ボーンがない場合は指定した詳細レベルを使い、連続する範囲をまとめる。ブレンドを無効にする。プログラムがない場合、行列が有限でない場合、またはメッシュを描画できない場合は `false` を返す。 |
 | `bool intentarRenderSombraInstanciada(const Mesh * mesh,const float * modelos,unsigned int cantidad,const ParametrosProfundidad & pase,int nivelDetalle=0)` | 深度パスで、ボーンを持たないメッシュの複数のコピーをインスタンス描画する。ライトの行列を渡し、指定した詳細レベルを使う。インスタンス化できない場合、プログラムがない場合、またはメッシュを描画できない場合は `false` を返す。 |
@@ -1384,17 +1451,17 @@ shader を使うグラフィックスバックエンド上のメッシュレン�
 | `void aplicarLucesPara(ShaderProgram & programa,const float centro[3],float radio,LucesSubidas & subidas) const` | 描画ごとの選択がある場合、指定された球に最も強く届くライトを選び、`subidas` に記録されたものと異なる場合にのみプログラムにアップロードする。描画ごとの選択がない場合は何もしない。 |
 | `void setSombras(const Rendering::ProyectorSombra * proyectores,int cantidad)` | パスのシャドウプロジェクターを、有効なテクスチャを持たないものを除いて保存し、プログラムが存在すればそれにアップロードする。 |
 | `void aplicarEntorno(ShaderProgram & programa)` | プログラムを有効にして、ライト、シャドウのサンプラーと uniform、フォグをアップロードし、シャドウマップのテクスチャをバインドする。プログラムは使用中のままにする。 |
-| `void clearCache()` | GPU 上のすべてのメッシュとテクスチャ、詳細度レベル、クラスター、ローカルボックス、失敗記録を解放し、マテリアルの shader キャッシュを消去する。 |
-| `void limpiarMallas()` | GPU 上のテクスチャは維持したまま、GPU 上のメッシュをその詳細レベル、クラスター、ローカルボックスとともに解放する。 |
+| `void clearCache()` | GPU 上のすべてのメッシュとテクスチャ、詳細度レベル、クラスター、ローカルボックス、失敗記録を解放し、マテリアルの shader キャッシュを消去する。 マテリアルごとのテクスチャも忘れ、テクスチャ世代を更新する。 |
+| `void limpiarMallas()` | GPU 上のテクスチャは維持したまま、GPU 上のメッシュをその詳細レベル、クラスター、ローカルボックスとともに解放する。 マテリアルごとのテクスチャも忘れる。 |
 | `void descartarMallaGpu(std::uint64_t idInstancia)` | 識別子 `idInstancia` のメッシュの GPU 上のメッシュと関連データを解放する。 |
-| `void purgarTexturasExpiradas()` | 画像が解放された GPU 上のテクスチャを削除し、失敗したパスを破棄して、テクスチャマネージャーのバージョンと同期する。 |
+| `void purgarTexturasExpiradas()` | 画像が解放された GPU 上のテクスチャを削除し、失敗したパスを破棄して、テクスチャマネージャーのバージョンと同期する。 テクスチャ世代を更新するので、マテリアルごとのテクスチャは解決し直される。 |
 | `bool inicializar()` | マネージャーからプログラム `malla` と、任意で深度用のプログラムを取得し、サンプラー、ライト、シャドウを設定する。メインのプログラムが失敗した場合はエラーを記録し、再試行しない。プログラムが利用可能であれば `true` を返す。 |
-| `bool renderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],const ProveedorMaterial & proveedor,float distanciaLejana=-1.0f,const float * modelosInstancias=nullptr,unsigned int cantidadInstancias=0,int nivelDetalle=0)` | プロバイダーのマテリアルを使ってメッシュを領域ごとに描画する。標準またはカスタムのプログラムを選び、行列、カメラ、時間、ボーン、ライトをアップロードし、ブレンド、深度、面、ポリゴンオフセットを設定する。状況に応じて LOD、インスタンシング、またはクラスタによるカリングを使う。終了時に GL の状態を復元する。メッシュに法線がない場合やアップロードできない場合は `false` を返す。 |
+| `bool renderMesh(GameObject * contexto,const Mesh * mesh,const float modelo[16],const float view[16],const float projection[16],const ProveedorMaterial & proveedor,float distanciaLejana=-1.0f,const float * modelosInstancias=nullptr,unsigned int cantidadInstancias=0,int nivelDetalle=0,const IMaterial * const * materialesRegion=nullptr)` | プロバイダーのマテリアルを使ってメッシュを領域ごとに描画する。標準またはカスタムのプログラムを選び、行列、カメラ、時間、ボーン、ライトをアップロードし、ブレンド、深度、面、ポリゴンオフセットを設定する。状況に応じて LOD、インスタンシング、またはクラスタによるカリングを使う。終了時に GL の状態を復元する。メッシュに法線がない場合やアップロードできない場合は `false` を返す。 `materialesRegion` を渡すと、各領域のマテリアルをプロバイダーではなくそのリストから取る。 |
 | `const IMaterial * materialDeRegion(GameObject * contexto,const std::string & nombreRegion) const` | オブジェクトをコンテキストとしてリゾルバーが解決した領域のマテリアルを返す。リゾルバーがない場合は `nullptr` を返す。 |
 | `void configurarSamplers(ShaderProgram * programa=nullptr)` | 指定したプログラム（または標準のもの）を有効にし、拡散、鏡面反射、発光、法線、シャドウマップの各サンプラーにテクスチャユニットを割り当てる。 |
 | `void aplicarLuces()` | 標準プログラムを有効にしてライトをアップロードし、描画ごとの選択を再アップロードする必要があることをマークする。 |
 | `void subirLuces(ShaderProgram & programa) const` | 環境光の合計をアップロードし、すべてのライトが収まる場合はそれぞれの位置にアップロードする。描画ごとの選択を使う場合はライト数を 0 に設定する。 |
-| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | 指定されたインデックスのライト（種類、位置、方向、ディフューズ、鏡面反射、減衰、コーンのコサイン。環境光は除く）をプログラムの先頭の位置にアップロードし、各シャドウマップにそのライトの位置または -1 を割り当てる。 |
+| `void subirSlotsLuces(ShaderProgram & programa,const int * indices,int cantidad) const` | 指定されたインデックスのライト（種類、位置、方向、ディフューズ、鏡面反射、減衰、コーンのコサイン。環境光は除く）をプログラムの先頭の位置にアップロードし、各シャドウマップにそのライトの位置または -1 を割り当てる。 プログラムのスロットごとの location テーブルを使い、アップロードのたびに名前を組み立てない。 |
 | `bool esferaDibujo(const Mesh * mesh,const float * modelos,unsigned int cantidad,float centro[3],float & radio)` | メッシュのすべてのコピーを各行列に従って包むワールド空間の球を計算する。キャッシュされたローカルボックスを使い、メッシュがボーンを持つ場合は 25 % 拡大する。データが欠けている場合やメッシュが境界を持たない場合は `false` を返す。 |
 | `void aplicarMaterial(GameObject * objeto,const IMaterial * material,ShaderProgram * programa=nullptr)` | マテリアルの uniform（色、光沢、UV 変換、テクスチャのアルファの使用、カットアウトのしきい値）をアップロードする。マテリアルがない場合は、淡い環境光で鏡面なしのオブジェクトの `Color`、または `Material` のデフォルト値を使用する。 |
 | `void aplicarSombras()` | シャドウマップの uniform を標準プログラムにアップロードし、ライトの選択を再アップロードする必要があることをマークする。 |
@@ -1402,8 +1469,13 @@ shader を使うグラフィックスバックエンド上のメッシュレン�
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | メッシュのキャッシュ済み `MeshGPU` を返すか作成する。設定に従ってクラスターと詳細レベルを構築し（動的メッシュを除く）、ボーンの識別子を変換して、すべての buffer をアップロードする。リビジョンが変わった場合、詳細レベルが有効になった場合、またはクラスターのしきい値が変わった場合は再アップロードする。メッシュまたはバックエンドがない場合は `nullptr` を返す。 |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | クラスタービューが割り当てられ、設定でカリングが有効で、メッシュがクラスターを持つ場合は、その領域のクラスターを返す。そうでなければ `nullptr` を返す。 |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | マージン付きの視錐台、法線コーン（均一スケールかつ背面をカリングする場合）、および近傍ゾーン外での Hi-Z オクルージョンによって、領域のどのクラスターが可視かを判定し、統計情報を記録して、それらの範囲のみを描画する。すべてが可視である場合や範囲が 95 % を覆う場合は、領域全体を描画する。 |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | 4 つのテクスチャスロットを無効にし、マネージャ、マテリアルがあり、メッシュが UV を持つ場合は拡散・鏡面・発光のテクスチャを、メッシュが接線を持つ場合は法線マップをバインドし、結果に応じて各使用を有効にする。 |
-| `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | マネージャーから `path` の画像を取得し、キャッシュになければ GPU にアップロードして、`unit` にバインドし、サンプラーを割り当てる。読み込みで例外が送出された場合は、再試行しないようにそのパスを失敗として記録する。バインドされた場合は `true` を返す。 |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | 4 つのテクスチャスロットそれぞれの使用フラグを、描画ごとに最終値で 1 回だけ送る。マネージャとマテリアルがあり、メッシュが UV を持つ場合は拡散・鏡面・発光のテクスチャを、メッシュが接線を持つ場合は法線マップをバインドし、結果に応じて各使用を有効にする。そうでない場合は無効のままにする。 マテリアルがリビジョンを持つ場合、初回に解決した各スロットの GPU テクスチャをマテリアルごとに保存し、リビジョンとテクスチャ世代が変わらない限り再利用する。その前に、マネージャーのバージョンが変わっていればパージする。 |
+| `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | マネージャーから `path` の画像を取得し、キャッシュになければ GPU にアップロードして、`unit` にバインドし、サンプラーを割り当てる。読み込みで例外が送出された場合は、再試行しないようにそのパスを失敗として記録する。バインドされた場合は `true` を返す。 テクスチャは `texturaGpu` から得る。 |
+| `TextureGL * texturaGpu(const std::string & path)` | `path` の画像の GPU テクスチャを返す。初回にアップロードし、マネージャーのバージョンが変わっていれば先にパージする。読み込みが例外を投げた場合はパスを失敗として記録し、再試行しない。パスが空、マネージャーやバックエンドがない、または読み込みに失敗した場合は `nullptr` を返す。 |
+
+#### `struct MeshRenderer::TexturasMaterial`
+
+マテリアルの 4 つのスロット（ディフューズ、スペキュラー、エミッション、法線）の GPU テクスチャ。初回の描画時に解決され、有効なマテリアルのリビジョンとテクスチャ世代を持つ。マップのキーはマテリアルのアドレスで比較にのみ使う。同じアドレスの新しいマテリアルは別のリビジョンを持つ。
 
 #### `struct MeshRenderer::ParametrosProfundidad`
 
@@ -1526,13 +1598,18 @@ GUI が OpenGL に依存せずに使用するマテリアルプレビューサ�
 | `void setBackend(Backend::IRenderBackend * backend)` | バッチの作成と描画に使うレンダーバックエンドを割り当てる。 |
 | `void setGestorShaders(GestorShaders * gestor)` | パーティクル用プログラムの取得元となる shader マネージャーを割り当てる。 |
 | `void setTextureManager(TextureManager * manager)` | プロファイルのテクスチャのロードに使う画像マネージャーを割り当てる。 |
-| `void dibujar(const SistemaParticulas & sistema,const float view[16],const float projection[16])` | 生存しているパーティクルを描画する。プロファイルとテクスチャごとにグループ化し、アルファブレンドのものを深度順に並べ替え、カメラ向きのクアッドを生成し（プロファイルが複数のコマを持つ場合はアトラスの領域を使う）、プロファイルのバッチを作成または更新して、アルファブレンドまたは加算ブレンド、深度テストあり、深度書き込みなしで描画する。その後、ブレンドの状態を復元する。 |
-| `void limpiarEscena()` | shader は維持したまま、バックエンドでパーティクルのバッチを破棄し、バッチ、テクスチャ、失敗したパスのキャッシュを空にする。 |
+| `void dibujar(const SistemaParticulas & sistema,const float view[16],const float projection[16])` | 生存しているパーティクルを描画する。プロファイルとテクスチャごとにグループ化し、アルファブレンドのものを深度順に並べ替え、カメラ向きのクアッドを生成し（プロファイルが複数のコマを持つ場合はアトラスの領域を使う）、プロファイルのバッチを作成または更新して、アルファブレンドまたは加算ブレンド、深度テストあり、深度書き込みなしで描画する。その後、ブレンドの状態を復元する。 グループは各パーティクルのキー（プロファイルのインデックス、パスの id）でパスをコピーせずに作り、`grupoAntes` の順に描く。 |
+| `static bool grupoAntes(const PerfilParticula * perfilA,const std::string & rutaA,const PerfilParticula * perfilB,const std::string & rutaB)` | パス内でグループ A がグループ B より先に描かれるかを返す。プロファイルのアドレス（null が先）、次に専用テクスチャのパス（空が先）で比べる。これがグループ同士のブレンド順である。 |
+| `void limpiarEscena()` | shader は維持したまま、バックエンドでパーティクルのバッチを破棄し、バッチ、テクスチャ、失敗したパスのキャッシュを空にする。 フレームのグループも空にする。 |
 | `void destruir()` | `limpiarEscena()` でバッチとテクスチャを解放し、shader を手放す。 |
 
 #### `struct Rendering::ParticulasRenderer::Lote`
 
 パーティクルプロファイルのジオメトリバッチ。バックエンドにおける buffer のハンドルと、アップロードされた頂点数を持つ。
+
+#### `struct Rendering::ParticulasRenderer::Grupo`
+
+同じプロファイルと同じ専用テクスチャを持つフレームのパーティクルのグループ。プロファイル、パス、パーティクルを持つ。グループはフレーム間で再利用される。
 
 ### [`Rendering/Render2D/SpriteRenderer.h`](../../FunshiEngineGL/src/Rendering/Render2D/SpriteRenderer.h)
 
@@ -1554,6 +1631,7 @@ GUI が OpenGL に依存せずに使用するマテリアルプレビューサ�
 | `void setBackend(Rendering::Backend::IRenderBackend & backend)` | GPU リソースの作成、描画、破棄に使うレンダーバックエンドを割り当てる。 |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | shader マネージャーを割り当てる。マネージャーがない場合、レンダラーはプログラムを取得できず描画しない。 |
 | `bool dibujar(const SpriteDraw & sprite)` | スプライトを描画する。必要であればパイプラインを初期化し、テクスチャをバインドし（ない場合や読み込めない場合は単色を使う）、モデルをサイズでスケーリングして、行列、UV 領域、色調を設定する。アルファブレンドを有効にし、深度を書き込まずにクアッドを描画する。行列が欠けている場合やパイプラインが利用できない場合は `false` を返す。 |
+| `bool dibujarLote(const SpriteDraw * sprites,std::size_t cantidad)` | テクスチャのパス、フィルター、領域、色合い、ビューとプロジェクションを共有する連続した `cantidad` 個のスプライトを描く。バックエンドがインスタンス化に対応していれば 1 回の描画にまとめ、各スプライトの行列（サイズ込み）をインスタンス属性にして `uInstanciado` を 1 にする。コピーは配列の順にラスタライズされる。インスタンス化がない場合やスプライトが 1 つの場合は `dibujar` で 1 つずつ描く。`uInstanciado` を 0 に戻し、何も描かなければ `false` を返す。 |
 | `bool dibujarSilueta(const SpriteDraw & sprite,ShaderProgram & programa)` | 選択のハイライト用に、同じスプライトのクアッドを、その領域、色調、ユニット 0 のテクスチャとともに、受け取ったプログラムで描画する。行列が欠けている場合やパイプラインが利用できない場合は `false` を返す。 |
 | `void destruir()` | バックエンドでクアッドのメッシュを破棄し、キャッシュされたテクスチャを解放して、shader を手放す。 |
 | `bool inicializar()` | バックエンドを初期化し、shader `sprite` を取得して 2D クアッドのメッシュを一度だけ作成する。バックエンドまたはマネージャーがない場合、shader が利用できない場合（再試行しない）、またはメッシュを作成できなかった場合は `false` を返す。 |
@@ -1669,7 +1747,6 @@ GLSL 330 core のソースを、Android と `FUNSHI_GLES3` のビルドで使用
 |---|---|
 | `std::string recortar(const std::string & texto)` | 先頭と末尾の空白、タブ、改行を除いた `texto` を返す。それらの文字のみを含む場合は空文字列を返す。 |
 | `std::string nombreDeInclude(const std::string & linea)` | `linea` が `#include` で始まり、その後に二重引用符で囲まれた名前が続く場合はその名前を返す。それ以外の場合は、`#include <...>` も含めて空文字列を返す。 |
-| `std::size_t contarLineas(const std::string & texto)` | `texto` に含まれる `\n` 文字の数を返す。 |
 | `std::string preprocesarInterno(const std::string & fuente,const PreprocesadorShaders::Fragmentos & fragmentos,std::unordered_set<std::string> & enCurso,NumerosFuente & numeros,int profundidad,const std::string & nombreOrigen)` | `fuente` の各 `#include "nombre"` を、そのソース番号を示すコメントと元の行番号を保持する `#line` ディレクティブで囲んだ対応するフラグメントで再帰的に置き換える。フラグメントが存在しない場合、include の循環がある場合、または最大深度 16 を超えた場合は `ShaderIncludeException` をスローする。 |
 
 ### [`Rendering/Shaders/ShaderException.h`](../../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h)
@@ -1710,24 +1787,29 @@ shader のソースの組み立て時のエラー（登録されていない sha
 
 #### `class ShaderProgram`
 
-RAII の shader プログラム。注入された `IRenderBackend` を通じて `fromSource` で作成され、デストラクタでハンドルを解放する。ムーブのみ可能である。uniform の setter はロケーションをキャッシュし、値がアクティブなプログラムに既に設定されている場合はバックエンドの呼び出しを省略する。
+RAII の shader プログラム。注入された `IRenderBackend` を通じて `fromSource` で作成され、デストラクタでハンドルを解放する。ムーブのみ可能である。uniform の setter はロケーションを（渡された名前のまま文字列を作らずに検索して）キャッシュし、インデックス付き uniform をプログラムごとのテーブルで解決し、値がアクティブなプログラムに既に設定されている場合はバックエンドの呼び出しを省略する。
 
 | 関数 | 説明 |
 |---|---|
 | `bool yaSubido(int loc,std::uint8_t tipo,const void * datos,std::size_t bytes)` | このプログラムがアクティブで、ロケーション `loc` がすでに同じ型とバイト列を持つ場合は `true` を返す。そうでなければ新しい値を記録して `false` を返す。別のプログラムがアクティブな場合や `loc` が 1024 以上の場合は、記録せずに `false` を返す。 |
-| `int findUniform(const char * name) const` | uniform `name` の location を返す。初回はバックエンドに問い合わせてキャッシュする。uniform が存在しない場合やプログラムが無効な場合は -1 を返す。 |
+| `int findUniform(const char * name) const` | uniform `name` の location を返す。渡された名前のまま（`std::string` を作らずに）キャッシュを検索し、バックエンドへの問い合わせは初回のみ行う。名前が null の場合、uniform が存在しない場合、プログラムが無効な場合は -1 を返す。 |
 | `Rendering::Backend::IRenderBackend & backend() const` | プログラムの作成に使ったレンダーバックエンドを返す。 |
 | `ShaderProgram() = default` | プライベートなデフォルトコンストラクタ。無効なハンドルとバックエンドなしのプログラムを作る。`fromSource` のみが使用する。 |
 | `~ShaderProgram()` | プログラムが有効であればバックエンドで破棄し、アクティブなプログラムであった場合はその登録を解除する。 |
 | `ShaderProgram(const ShaderProgram &) = delete` | 削除されたコピーコンストラクタ。`ShaderProgram` はコピーできない。 |
 | `ShaderProgram & operator =(const ShaderProgram &) = delete` | 削除されたコピー代入演算子。`ShaderProgram` はコピーできない。 |
-| `ShaderProgram(ShaderProgram && other)` | ムーブコンストラクタ。`other` からハンドル、バックエンド、キャッシュを引き継ぎ、移動元は無効なハンドルとバックエンドなしの状態になる。 |
-| `ShaderProgram & operator =(ShaderProgram && other)` | ムーブ代入。自身のプログラムが有効であれば破棄し、`other` のハンドルとバックエンドを引き取り（引き取り元は無効になる）、location と値のキャッシュを空にする。`*this` を返す。 |
+| `ShaderProgram(ShaderProgram && other)` | ムーブコンストラクタ：`other` のハンドル、バックエンド、キャッシュ（location、インデックス付きテーブル、値）を引き取る。`other` は無効なハンドル、バックエンドなし、空のキャッシュの状態になる。 |
+| `ShaderProgram & operator =(ShaderProgram && other)` | ムーブ代入：自身のプログラムが有効なら破棄し、`other` のハンドルとバックエンドを引き取り（`other` は無効になる）、両方の location、インデックス付きテーブル、値のキャッシュを空にする。`*this` を返す。 |
 | `static ShaderProgram fromSource(Rendering::Backend::IRenderBackend & backend,const char * vertexSource,const char * fragmentSource)` | `backend.createProgram` によって vertex と fragment のソースでプログラムをコンパイル・リンクして返し、アクティブなプログラムの記録をリセットする。バックエンドが送出するコンパイル、リンク、またはサポート不足の例外は伝播する。 |
 | `Rendering::Backend::Handle getProgramId() const` | バックエンドにおけるプログラムのハンドルを返す。 |
 | `bool isValid() const` | プログラムのハンドルが有効な場合に `true` を返す。 |
 | `void use() const` | バックエンドでプログラムをアクティブにし、アクティブなプログラムとして登録する。handle が無効な場合は何もしない。 |
 | `static void unbind(Rendering::Backend::IRenderBackend & backend)` | バックエンドのパイプラインからアクティブなプログラムを外し、アクティブなプログラムの記録をクリアする。 |
+| `const int * ubicacionesIndexadas(const char * formato,int cantidad) const` | `formato`（`%d` を 1 つ含む `printf` 形式）がインデックス 0 から `cantidad`-1 で組み立てる uniform の location を返す。例：`uLightTypes[%d]` や `uShadowMap%d`。プログラムと形式ごとに 1 回、名前による同じ検索で解決する。プログラムにないものは -1。同じ形式をより多いインデックスで要求するか、このオブジェクトに別のプログラムを代入するまでポインタは有効。 |
+| `void setMat4En(int location,const glm::mat4 & value)` | 解決済みの location に 4x4 行列を読み込む。-1 の場合やすでにその値を持つ場合は何もしない。 |
+| `void setVec3En(int location,const glm::vec3 & value)` | 解決済みの location に 3 成分ベクトルを読み込む。-1 の場合やすでにその値を持つ場合は何もしない。 |
+| `void setFloatEn(int location,float value)` | 解決済みの location に float を読み込む。-1 の場合やすでにその値を持つ場合は何もしない。 |
+| `void setIntEn(int location,int value)` | 解決済みの location に整数を読み込む。-1 の場合やすでにその値を持つ場合は何もしない。 |
 | `void setMat4(const char * name,const glm::mat4 & value)` | uniform `name` に 4x4 行列を設定する。uniform が存在しない場合やすでにその値を持つ場合は何もしない。 |
 | `void setMat4Array(const char * name,const glm::mat4 * values,int count)` | 配列型の uniform `name` に `count` 個の 4x4 行列を、値のキャッシュなしで設定する。`values` が null の場合、`count` が正でない場合、または uniform が存在しない場合は何もしない。 |
 | `void setMat3(const char * name,const glm::mat3 & value)` | uniform `name` に 3x3 行列を設定する。uniform が存在しない場合やすでにその値を持つ場合は何もしない。 |
@@ -1794,6 +1876,14 @@ uniform のロケーションに最後にアップロードされた値。型コ
 
 投影器を選んだ結果。選ばれた数と、上限により除外された数を持つ。
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+マップ数の上限によって除外された影付きライトについて、いつ警告するかを決める。除外された数が変化し 0 でないときに警告し、0 に戻った後は次に上限を超えたときに再び警告する。
+
+| 関数 | 説明 |
+|---|---|
+| `bool debeAvisar(int porLimite)` | そのフレームで除外されたライトの数を受け取り、前回と異なり 0 より大きい場合に `true` を返す。次のフレームのためにその数を記憶する。 |
+
 #### `class Rendering::MapaSombras`
 
 バックエンドにおけるシャドウマップの深度ターゲットの所有者。スロットごとに、存在しないか解像度や種類が変わった場合に 2D マップまたはキューブマップを作成し、使われなくなったものを解放する。
@@ -1839,7 +1929,7 @@ GPU 上のシャドウマップ。深度ターゲットのハンドル、その�
 | 関数 | 説明 |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | 通常のマップと静的マップのマネージャを伴う、バックエンドに関連付けられたパスを作成する。 |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | パスを実行する。候補とジオメトリを収集し、ディレクショナルライトをカメラの前方に合わせ、最大 4 つのプロジェクターを選び、各マップを準備して描画または再利用し、余ったスロットを解放し、ウィンドウのフレームバッファとビューポートを復元して、プロジェクターを `MeshRenderer` に渡す。破棄したライトと作成できなかったマップをエラー出力に報告する。 |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | パスを実行する。候補とジオメトリを収集し、ディレクショナルライトをカメラの前方に合わせ、最大 4 つのプロジェクターを選び、各マップを準備して描画または再利用し、余ったスロットを解放し、ウィンドウのフレームバッファとビューポートを復元して、プロジェクターを `MeshRenderer` に渡す。上限により破棄したライト（その数が変わったときのみ）と作成できなかったマップをエラー出力に報告する。 |
 | `const std::vector<ProyectorSombra> & proyectores() const` | 直前のフレームでマップを持つプロジェクターを返す。 |
 | `int mallasDibujadas() const` | 直前のフレームのマップで描画されたメッシュの数を、面とライトにわたって合計して返す。 |
 | `void recogerCandidatos(const Entrada & entrada)` | 所有者オブジェクトが `Sombras` コンポーネントを有効にしているライトで候補のリストを構築し、プロジェクトのパフォーマンス上限を適用する。 |
@@ -1882,8 +1972,8 @@ GPU 上のシャドウマップ。深度ターゲットのハンドル、その�
 
 | 関数 | 説明 |
 |---|---|
-| `void configurarSamplers(ShaderProgram & shader)` | プログラムを有効にし、サンプラー `uShadowMap<s>` にユニット 4〜7、`uShadowCube<s>` にユニット 8〜11 を割り当てる。 |
-| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | プログラムをアクティブにし、`uShadowCount` と、各スロットについて行列、cubemap かどうか、ライトのインデックス、バイアス、強さ、テクセルサイズ、ワールドでのテクセル、視野のタンジェント、ライトの位置、到達距離をアップロードする。 |
+| `void configurarSamplers(ShaderProgram & shader)` | プログラムを有効にし、サンプラー `uShadowMap<s>` にユニット 4〜7、`uShadowCube<s>` にユニット 8〜11 を割り当てる。 スロットごとの location はプログラムごとに 1 回解決する。 |
+| `void subir(ShaderProgram & shader,const std::vector<ProyectorSombra> & proyectores)` | プログラムをアクティブにし、`uShadowCount` と、各スロットについて行列、cubemap かどうか、ライトのインデックス、バイアス、強さ、テクセルサイズ、ワールドでのテクセル、視野のタンジェント、ライトの位置、到達距離をアップロードする。 スロットごとの location はプログラムごとに 1 回解決する。 |
 | `void enlazarTexturas(Backend::IRenderBackend & backend,const std::vector<ProyectorSombra> & proyectores)` | 各プロジェクターのテクスチャをそのユニットにバインドする。キューブマップはユニット 8 にスロットを加えた位置、2D はユニット 4 にスロットを加えた位置である。テクスチャを持たないものはスキップする。 |
 
 ### [`Rendering/Sombras/UniformsSombras.cpp`](../../FunshiEngineGL/src/Rendering/Sombras/UniformsSombras.cpp)
@@ -1893,7 +1983,6 @@ GPU 上のシャドウマップ。深度ターゲットのハンドル、その�
 | 関数 | 説明 |
 |---|---|
 | `int cantidadSlots(const std::vector<ProyectorSombra> & proyectores)` | `kMaxProyectoresSombra` に制限した投影器の数を返す。 |
-| `void nombre(char * destino,std::size_t tam,const char * formato,int indice)` | インデックスで書式化した uniform の名前を `destino` に書き込む。 |
 
 ## Rendering/Terreno
 
@@ -1969,8 +2058,8 @@ CDLOD で `Terreno` コンポーネントを描画する。地形ごとに、GPU
 | `void setGestorShaders(GestorShaders * gestor)` | shader `terreno` と `terreno_profundidad` の取得元となるマネージャーを設定する。 |
 | `void setTextureManager(TextureManager * manager)` | レイヤーの画像をロードするテクスチャマネージャーを設定する。 |
 | `void iniciarFrame()` | フレームカウンターを増やし、120 フレームを超えて描画されていない地形の GPU リソースを解放する。描画前にフレームごとに 1 回呼び出す必要がある。 |
-| `bool dibujar(const Terreno & terreno,const float modelo[16],const float view[16],const float projection[16],MeshRenderer & entorno)` | GPU を地形と同期し、カメラから見える CDLOD ノードを選択し、`MeshRenderer` の環境（該当する場合はノードごとのライト）、テクスチャ、ブラシを適用して、共有グリッドで各ノードまたは象限を描画する。データ、shader、または GPU リソースがない場合は `false` を返す。 |
-| `bool dibujarProfundidad(const Terreno & terreno,const float modelo[16],const glm::mat4 & matrizLuz,const glm::vec3 & camaraMundo,bool esCubo,const glm::vec3 & posicionLuz,float alcance)` | shader `terreno_profundidad` を使って、バインドされたシャドウマップに地形の深度を描画する。ノードはビューのカメラと `matrizLuz` の視錐台で選択する。ポイントライトのキューブでは、距離を到達範囲で割った値を書き込む。shader またはデータが欠けている場合は `false` を返す。 |
+| `bool dibujar(const Terreno & terreno,const float modelo[16],const float view[16],const float projection[16],MeshRenderer & entorno)` | GPU を地形と同期し、カメラから見える CDLOD ノードを選択し、`MeshRenderer` の環境（該当する場合はノードごとのライト）、テクスチャ、ブラシを適用して、共有グリッドで各ノードまたは象限を描画する。データ、shader、または GPU リソースがない場合は `false` を返す。 バックエンドがインスタンス化に対応し、ノードごとのライトがない場合、同じインデックス範囲の連続したノードを 1 回のインスタンス描画にまとめる（`dibujarNodosInstanciados`）。それ以外は 1 つずつ描く。 |
+| `bool dibujarProfundidad(const Terreno & terreno,const float modelo[16],const glm::mat4 & matrizLuz,const glm::vec3 & camaraMundo,bool esCubo,const glm::vec3 & posicionLuz,float alcance)` | shader `terreno_profundidad` を使って、バインドされたシャドウマップに地形の深度を描画する。ノードはビューのカメラと `matrizLuz` の視錐台で選択する。ポイントライトのキューブでは、距離を到達範囲で割った値を書き込む。shader またはデータが欠けている場合は `false` を返す。 バックエンドがインスタンス化に対応していれば、`dibujar` と同様にノードをまとめる。 |
 | `void setPincel(const Terreno * terreno,const glm::vec3 & centroLocal,float radio,const glm::vec3 & color)` | 指定された地形の上に描画するエディターのブラシのリングを、ローカル空間の中心、半径（0 で非表示）、色とともに設定する。 |
 | `std::size_t nodosDibujados() const` | 最後の `dibujar` 呼び出しで選択されたノードの数を返す。 |
 | `void clearCache()` | すべての地形の GPU リソース、キャッシュされたレイヤー画像、失敗したテクスチャのリスト、グリッドのメッシュを解放する。 |
@@ -1981,6 +2070,7 @@ CDLOD で `Terreno` コンポーネントを描画する。地形ごとに、GPU
 | `void subirPinturaRegion(GpuTerreno & gpu,const Terreno & terreno,int x0,int z0,int x1,int z1)` | splatmap テクスチャの各レイヤーに、テクセルの矩形 [`x0`, `x1`] x [`z0`, `z1`] をアップロードする。 |
 | `void subirCapas(GpuTerreno & gpu,const Terreno & terreno)` | レイヤーのディフューズテクスチャと法線テクスチャの配列（パスの重複なし、最大のものの辺長に最大 2048 までリサンプリングし、ミップマップ付き）と、色、テクスチャのインデックス、サイズ、法線のインデックスと強さ、タイリング防止を含む 3 行 RGBA8 のレイヤーテーブルを再作成する。 |
 | `std::shared_ptr<const Image> imagenCapa(const std::string & ruta)` | そのパスのレイヤーテクスチャの画像を、パスごとにキャッシュして返す。パスが空の場合、テクスチャマネージャーがない場合、または読み込みに失敗した場合（パスは失敗としてマークされ、エラーが記録される）は `nullptr` を返す。 |
+| `void dibujarNodosInstanciados(ShaderProgram & s,const Cdlod::QuadtreeTerreno & quadtree,const std::vector<Cdlod::NodoSeleccionado> & nodos,float rangoBase)` | 使用中のプログラムでノードを描く。`agruparTramosIguales` でシーケンスをインデックス範囲ごとに分け、2 つ以上のノードの区間を 1 回のインスタンス描画で描く。各コピーの行列の列 0 に `uNodo`、列 1 に `uMorph` を入れる。単独のノードは uniform で描く。コピーは `nodos` の順にラスタライズされ、`uInstanciado` は 0 に戻る。 |
 
 ### [`Rendering/Terreno/TerrenoRendererCapas.cpp`](../../FunshiEngineGL/src/Rendering/Terreno/TerrenoRendererCapas.cpp)
 

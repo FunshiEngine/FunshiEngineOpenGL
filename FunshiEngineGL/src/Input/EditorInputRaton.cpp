@@ -309,7 +309,6 @@ void EditorInput::onScroll(GLFWwindow* window, double xoffset, double yoffset) {
     // Si radio aumenta (rueda abajo), delta > 0 -> camara se aleja (retrocede).
     if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
         camara->refreshFromTransform();
-        const float* origen = origenOrbita;
         const float radX = camara->getYawX() * (3.14159265358979f / 180.f);
         float horizDir[3] = { std::sin(radX), 0.f, -std::cos(radX) };
         float deltaRadio = radioOrbita - radioAnterior;

@@ -94,10 +94,10 @@ int GameObject::compareTo(GameObject* other) {
     if (!mine || !theirs)
         return 0;
 
-    float* p =
+    const float* p =
         mine->getTranslatef();
 
-    float* q =
+    const float* q =
         theirs->getTranslatef();
 
     const float a =
@@ -132,10 +132,10 @@ float GameObject::distanciaA(GameObject* other) {
     if (!mine || !theirs)
         return FLT_MAX;
 
-    float* p =
+    const float* p =
         mine->getTranslatef();
 
-    float* q =
+    const float* q =
         theirs->getTranslatef();
 
     const float dx =
@@ -207,9 +207,9 @@ bool GameObject::estaActivoEnJerarquia() const noexcept {
     const Entity* padre = parentEntity;
     int profundidad = 0;
     while (padre && profundidad < 256) {
-        if (const auto* objetoPadre = dynamic_cast<const GameObject*>(padre)) {
-            if (!objetoPadre->state) return false;
-        }
+        // GameObject es la unica clase concreta derivada de Entity (que es
+        // abstracta), asi que todo padre es un GameObject.
+        if (!static_cast<const GameObject*>(padre)->state) return false;
         padre = padre->getParentEntity();
         ++profundidad;
     }
@@ -291,7 +291,7 @@ std::uint32_t GameObject::serializeFlags() const {
 void GameObject::serializeLocalAtributes() {
 
     auto* file =
-        myBinario->getOfBinariFile();
+        myBinario->getSalida();
 
     file->write(
         reinterpret_cast<const char*>(&state),
@@ -341,7 +341,7 @@ void GameObject::serializeLocalAtributes() {
 void GameObject::deserializeLocalAtributes() {
 
     auto* file =
-        myBinario->getIfBinariFile();
+        myBinario->getEntrada();
 
     file->read(
         reinterpret_cast<char*>(&state),
@@ -491,3 +491,33 @@ bool GameObject::loadEntity(std::string filename) {
 }
 
 
+bool GameObject::saveEntity(std::ostream& salida) {
+
+    myBinario =
+        std::make_unique<Binario>(salida);
+
+    if (!myBinario->ofOpenBinary())
+        return false;
+
+    serializeEntity();
+
+    salida.flush();
+    const bool ok = salida.good();
+    myBinario->ofCloseBinary();
+    return ok;
+}
+
+
+bool GameObject::loadEntity(std::istream& entrada) {
+
+    myBinario =
+        std::make_unique<Binario>(entrada);
+
+    if (!myBinario->ifOpenBinary())
+        return false;
+
+    deserializeEntity();
+
+    myBinario->ifCloseBinary();
+    return true;
+}

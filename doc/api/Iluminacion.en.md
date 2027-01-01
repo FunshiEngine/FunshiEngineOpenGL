@@ -23,6 +23,7 @@ CPU lighting subsystem, without OpenGL state: traverses the scene objects, takes
 | `void setGlobalAmbient(float r,float g,float b)` | Sets the global ambient light color with alpha 1. |
 | `const float * getGlobalAmbient() const` | Returns a pointer to the four RGBA components of the global ambient light. |
 | `void collectLights(ListaDE<GameObject * > * objects,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Clears `luces` and fills it, in list order, with the data of each object active in the hierarchy that has a `Light`, with no limit on count. If it receives `duenos`, fills it in parallel with the object of each light. |
+| `void collectLights(SceneRegistry & registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos=nullptr) const` | Same as the list version, over the objects of the registry's scene: it traverses its `Light` view (only the objects with a light, in the order of the linear view) instead of all objects. |
 
 ## [`Iluminacion/LightSystem.cpp`](../../FunshiEngineGL/src/Iluminacion/LightSystem.cpp)
 
@@ -32,6 +33,7 @@ CPU lighting subsystem, without OpenGL state: traverses the scene objects, takes
 |---|---|
 | `void rotarAdelante(float anguloGrados,const float * eje,float out[3])` | Rotates the forward vector (0, 0, -1) by the angle in degrees around the given axis (Rodrigues' formula) and writes the result into `out`; if the angle is 0 or the axis is almost zero it leaves (0, 0, -1). |
 | `void extraerDatosLuz(Light * light,Transform * transform,LightData & out)` | Fills a `LightData` with the type, the ambient, diffuse and specular colors, the attenuation and the cutoff angle of the `Light` component, the position of the global transform and, except for point lights, the rotated forward direction; in directional lights the position stores the direction. |
+| `void recogerLuces(ListaDE<GameObject * > * objetos,SceneRegistry * registro,std::vector<LightData> & luces,std::vector<GameObject * > * duenos)` | Clears `luces` (and `duenos`) and collects the lights of the active objects with `Light` in the order of `objetos`, through the light view if `registro` owns it; shared by both `collectLights` overloads. |
 
 ## [`Iluminacion/MatrizLuz.h`](../../FunshiEngineGL/src/Iluminacion/MatrizLuz.h)
 

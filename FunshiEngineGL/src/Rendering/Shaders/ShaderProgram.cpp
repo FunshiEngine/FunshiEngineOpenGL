@@ -18,7 +18,9 @@
 */
 #include "ShaderProgram.h"
 
+#include <cstdio>
 #include <cstring>
+#include <string_view>
 
 #include <glm/gtc/type_ptr.hpp>
 
@@ -49,9 +51,13 @@ ShaderProgram::~ShaderProgram() {
 ShaderProgram::ShaderProgram(ShaderProgram&& other) noexcept
     : program_(other.program_), backend_(other.backend_),
       uniformLocations_(std::move(other.uniformLocations_)),
+      tablasIndexadas_(std::move(other.tablasIndexadas_)),
       valores_(std::move(other.valores_)) {
     other.program_ = kInvalidHandle;
     other.backend_ = nullptr;
+    other.uniformLocations_.clear();
+    other.tablasIndexadas_.clear();
+    other.valores_.clear();
 }
 
 ShaderProgram& ShaderProgram::operator=(ShaderProgram&& other) noexcept {
@@ -62,7 +68,11 @@ ShaderProgram& ShaderProgram::operator=(ShaderProgram&& other) noexcept {
         other.program_ = kInvalidHandle;
         other.backend_ = nullptr;
         uniformLocations_.clear();
+        tablasIndexadas_.clear();
         valores_.clear();
+        other.uniformLocations_.clear();
+        other.tablasIndexadas_.clear();
+        other.valores_.clear();
     }
     return *this;
 }
@@ -95,20 +105,58 @@ bool ShaderProgram::yaSubido(int loc, std::uint8_t tipo, const void* datos,
 }
 
 int ShaderProgram::findUniform(const char* name) const {
-    auto it = uniformLocations_.find(name);
+    if (!name) return -1;
+    const std::string_view clave(name);
+    auto it = uniformLocations_.find(clave);
     if (it != uniformLocations_.end()) return it->second;
 
+    // Solo la primera consulta de un nombre guarda una copia del texto.
     int location = program_ != kInvalidHandle
                        ? backend().uniformLocation(program_, name)
                        : -1;
-    uniformLocations_.emplace(name, location);
+    uniformLocations_.emplace(std::string(clave), location);
     return location;
 }
 
-void ShaderProgram::setMat4(const char* name, const glm::mat4& value) {
-    const int loc = findUniform(name);
+const int* ShaderProgram::ubicacionesIndexadas(const char* formato, int cantidad) const {
+    static const int kNinguna = -1;
+    if (!formato || cantidad <= 0) return &kNinguna;
+    const std::string_view clave(formato);
+    auto it = tablasIndexadas_.find(clave);
+    if (it == tablasIndexadas_.end())
+        it = tablasIndexadas_.emplace(std::string(clave), std::vector<int>()).first;
+    std::vector<int>& tabla = it->second;
+    // Los indices que faltan se resuelven por nombre, como un set por nombre.
+    char nombre[96];
+    for (int i = static_cast<int>(tabla.size()); i < cantidad; ++i) {
+        std::snprintf(nombre, sizeof(nombre), formato, i);
+        tabla.push_back(findUniform(nombre));
+    }
+    return tabla.data();
+}
+
+void ShaderProgram::setMat4En(int loc, const glm::mat4& value) {
     if (loc < 0 || yaSubido(loc, 1, glm::value_ptr(value), sizeof(float) * 16)) return;
     backend().setUniformMat4(loc, value);
+}
+
+void ShaderProgram::setVec3En(int loc, const glm::vec3& value) {
+    if (loc < 0 || yaSubido(loc, 4, glm::value_ptr(value), sizeof(float) * 3)) return;
+    backend().setUniformVec3(loc, value);
+}
+
+void ShaderProgram::setFloatEn(int loc, float value) {
+    if (loc < 0 || yaSubido(loc, 6, &value, sizeof(value))) return;
+    backend().setUniformFloat(loc, value);
+}
+
+void ShaderProgram::setIntEn(int loc, int value) {
+    if (loc < 0 || yaSubido(loc, 7, &value, sizeof(value))) return;
+    backend().setUniformInt(loc, value);
+}
+
+void ShaderProgram::setMat4(const char* name, const glm::mat4& value) {
+    setMat4En(findUniform(name), value);
 }
 
 void ShaderProgram::setMat4Array(const char* name, const glm::mat4* values,
@@ -133,9 +181,7 @@ void ShaderProgram::setVec2(const char* name, float x, float y) {
 }
 
 void ShaderProgram::setVec3(const char* name, const glm::vec3& value) {
-    const int loc = findUniform(name);
-    if (loc < 0 || yaSubido(loc, 4, glm::value_ptr(value), sizeof(float) * 3)) return;
-    backend().setUniformVec3(loc, value);
+    setVec3En(findUniform(name), value);
 }
 
 void ShaderProgram::setVec4(const char* name, const float* value) {
@@ -145,13 +191,9 @@ void ShaderProgram::setVec4(const char* name, const float* value) {
 }
 
 void ShaderProgram::setFloat(const char* name, float value) {
-    const int loc = findUniform(name);
-    if (loc < 0 || yaSubido(loc, 6, &value, sizeof(value))) return;
-    backend().setUniformFloat(loc, value);
+    setFloatEn(findUniform(name), value);
 }
 
 void ShaderProgram::setInt(const char* name, int value) {
-    const int loc = findUniform(name);
-    if (loc < 0 || yaSubido(loc, 7, &value, sizeof(value))) return;
-    backend().setUniformInt(loc, value);
+    setIntEn(findUniform(name), value);
 }

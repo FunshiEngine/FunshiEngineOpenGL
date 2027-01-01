@@ -19,9 +19,11 @@
 #ifndef TILEMAPCOLLIDER_H
 #define TILEMAPCOLLIDER_H
 #include <cstdint>
+#include <memory>
 #include "Collider.h"
 
 class GameObject;
+class LineBuilder;
 
 // Collider de un Tilemap: arma una shape compuesta con cajas (tramos fusionados
 // para tiles completos y cajas a medida para rectangulos) y cascos convexos
@@ -32,13 +34,30 @@ class TilemapCollider : public Collider {
 public:
     TilemapCollider(float radio, Transform* transformOfDadObject,
                     GameObject* owner = nullptr);
+    ~TilemapCollider() override;
+
+    // Cantidad de TilemapCollider vivos en el proceso. Con 0 no hay tilemaps
+    // que sincronizar y el recorrido de la escena se puede saltar.
+    static int instanciasVivas() noexcept;
 
     std::unique_ptr<btCollisionShape> createCollisionShape() override;
     void dibujarCollider(const float color[4]) override;
     // Devuelve true si la revision del Tilemap cambio y se invalido la shape.
     bool sincronizar();
 
+    // Lineas del wireframe armadas en el ultimo dibujarCollider (nullptr si
+    // todavia no se dibujo).
+    const LineBuilder* lineasDepuracion() const noexcept { return lineas_.get(); }
+
 private:
     std::uint64_t ultimaRevision_ = 0;
+    // Lineas de las formas del ultimo dibujo y su clave: el Tilemap (por su
+    // identificador de instancia), su revision (la misma que mira
+    // sincronizar) y el color del trazo. Con la misma clave las formas son
+    // las mismas y no se vuelven a recolectar. Revision 0 = sin lineas.
+    std::unique_ptr<LineBuilder> lineas_;
+    std::uint64_t tilemapLineas_ = 0;
+    std::uint64_t revisionLineas_ = 0;
+    float colorLineas_[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 };
 #endif

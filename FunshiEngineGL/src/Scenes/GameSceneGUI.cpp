@@ -158,7 +158,7 @@ void GameScene::actualizarInterfazNativa() {
     interfazJuego_->actualizarNativa(
         getGameObjectsScene(), interfazNativaHabilitada(),
         managerGUI != nullptr, &simuladorTelefono_, camara, objetoCamara,
-        &inputScripts);
+        &inputScripts, sceneRegistry.get());
 }
 
 void GameScene::actualizarCanvas3D(const EntradaUI& entrada, Vec2UI raton,
@@ -177,7 +177,8 @@ void GameScene::pintarInterfazNativa() {
     if (!interfazJuego_) return;
     interfazJuego_->pintarNativa(getGameObjectsScene(),
                                  interfazNativaHabilitada(),
-                                 managerGUI != nullptr, &simuladorTelefono_);
+                                 managerGUI != nullptr, &simuladorTelefono_,
+                                 sceneRegistry.get());
 }
 
 bool GameScene::ratonSobreInterfazNativa() const noexcept {
@@ -251,7 +252,10 @@ void GameScene::pintarPanelSceneView() {
             sceneViewW_ = avail.x;
             sceneViewH_ = avail.y;
             if (tex != ImTextureID_Invalid && avail.x > 1.0f && avail.y > 1.0f) {
-                ImGui::Image(tex, avail, ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f));
+                // Solo la parte en uso del objetivo: durante la transicion de
+                // viewport esta reservado mas grande que la imagen.
+                ImGui::Image(tex, avail, ImVec2(0.0f, sceneViewTarget_->getUvMaxV()),
+                             ImVec2(sceneViewTarget_->getUvMaxU(), 0.0f));
             }
         }
         if (opcionesVistaEscena_.estadisticas)

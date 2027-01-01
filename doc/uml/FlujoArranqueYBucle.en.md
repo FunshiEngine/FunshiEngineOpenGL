@@ -292,7 +292,7 @@ Location: `src/GUIManager/`, `src/GUI/{DockSpaceGUI,ObjetosGUI,EspaciosTrabajo,T
 
 ```mermaid
 flowchart TD
-    INC["Localizacion/Textos.inc<br/>6 blocks x kCantidadTextos entries (967; 5802 literals)"]
+    INC["Localizacion/Textos.inc<br/>6 blocks x kCantidadTextos entries (968; 5808 literals)"]
     ENUM["enum class Texto (0..kCantidadTextos-1)<br/>generated from block 0 (es)"]
     TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 static_assert verify order and parity"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
@@ -307,7 +307,7 @@ flowchart TD
     API --> ID
 ```
 
-- `Localizacion::kCantidadTextos` (`Localizacion.h`) counts the `TEXTO(...)` entries in one block and is the stride between blocks in `kTextos` (967 entries per language in `Textos.inc`, 5802 literals in total with 6 languages).
+- `Localizacion::kCantidadTextos` (`Localizacion.h`) counts the `TEXTO(...)` entries in one block and is the stride between blocks in `kTextos` (968 entries per language in `Textos.inc`, 5808 literals in total with 6 languages).
 - Languages numbered in strict order: `0` `"es"` (`Español`), `1` `"en"` (`English`), `2` `"pt"` (`Português`), `3` `"ru"` (`Русский`), `4` `"de"` (`Deutsch`), `5` `"ja"` (`日本語`).
 - With the `###<fixedId>` suffix, ImGui keeps the same internal window, modal, and control ID when switching languages live.
 

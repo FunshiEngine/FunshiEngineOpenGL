@@ -241,8 +241,13 @@ Interface mínima de posição em uma estrutura encadeada: permite ler o element
 | `E deleteNode(Position<E> * p) override` | Remove `p` delegando para `deleteInternalNode` ou `deleteExternalNode` conforme tenha filhos ou não, e retorna o elemento removido. |
 | `Position<E> * whatIsPositionOf(E e) override` | Busca em pré-ordem o nó cujo elemento é igual a `e` e retorna sua posição, ou `nullptr` se não existir, se a árvore estiver vazia ou se `e` for nulo. |
 | `virtual void positionToChildOf(Position<E> * dad,Position<E> * pChild)` | Move `pChild` para o final da lista de filhos de `dad`, removendo-o de seu pai atual; não faz nada se `dad` for o próprio `pChild` ou um descendente dele, para não formar ciclos. |
+| `template<typename Visitante> void recorrerDescendientesPreorden(Visitante && visitar)` | Percorre em pré-ordem os nós abaixo da raiz (a raiz não é visitada) e chama `visitar(elementoPadre, elementoHijo)` para cada um, com os irmãos na ordem de sua lista de filhos. Lê os nós diretamente: não valida cada posição com `checkPosition`, não cria listas de filhos temporárias e usa uma pilha própria em vez de recursão. O visitante não deve modificar a árvore. |
 | `bool busquedaDePositionPreOrden(TNodo<E> * root,TNodo<E> * e)` | Retorna `true` se o nó `e` for `root` ou um descendente dele, percorrendo a subárvore em pré-ordem. |
 | `Position<E> * busquedaDeElementoPreOrden(Position<E> * root,E e)` | Busca recursivamente em pré-ordem a partir de `root` o nó cujo elemento é igual a `e` e retorna sua posição, ou `nullptr` se ele não aparecer. |
+
+### `struct ArbolEnlazado::recorrerDescendientesPreorden::Marco`
+
+Elemento da pilha explícita de `recorrerDescendientesPreorden`: o nó pai, a lista de seus filhos e a posição do próximo filho a visitar.
 
 ## [`Estructuras/Trees/Heap/Heap.h`](../../FunshiEngineGL/src/Estructuras/Trees/Heap/Heap.h)
 

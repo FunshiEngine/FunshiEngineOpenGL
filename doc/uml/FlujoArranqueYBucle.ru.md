@@ -292,7 +292,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    INC["Localizacion/Textos.inc<br/>6 блоков x kCantidadTextos записей (967; 5802 литерала)"]
+    INC["Localizacion/Textos.inc<br/>6 блоков x kCantidadTextos записей (968; 5808 литерала)"]
     ENUM["enum class Texto (0..kCantidadTextos-1)<br/>генерируется из блока 0 (es)"]
     TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 static_assert проверяют порядок и паритет"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
@@ -307,7 +307,7 @@ flowchart TD
     API --> ID
 ```
 
-- `Localizacion::kCantidadTextos` (`Localizacion.h`) — число записей `TEXTO(...)` в одном блоке и расстояние между блоками в `kTextos` (967 записей на язык в `Textos.inc`, всего 5802 литерала для 6 языков).
+- `Localizacion::kCantidadTextos` (`Localizacion.h`) — число записей `TEXTO(...)` в одном блоке и расстояние между блоками в `kTextos` (968 записей на язык в `Textos.inc`, всего 5808 литерала для 6 языков).
 - Языки пронумерованы в строгом порядке: `0` `"es"` (`Español`), `1` `"en"` (`English`), `2` `"pt"` (`Português`), `3` `"ru"` (`Русский`), `4` `"de"` (`Deutsch`), `5` `"ja"` (`日本語`).
 - Благодаря суффиксу `###<idFijo>` ImGui сохраняет неизменный внутренний ID окон, модальных диалогов и элементов при смене языка на лету.
 

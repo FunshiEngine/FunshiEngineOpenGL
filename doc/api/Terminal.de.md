@@ -6,6 +6,33 @@ Integriertes Terminal des Editors. `TerminalSession` führt eine Shell in einem 
 
 Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und Enums aufgeführt; unter jedem Typ listet eine Tabelle alle seine Memberfunktionen. Funktionen, die zu keinem Typ gehören (frei, auf Namespace-Ebene oder dateiintern), stehen am Ende jeder Datei.
 
+## [`Terminal/BufferSalidaTerminal.h`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.h)
+
+### `class BufferSalidaTerminal`
+
+Noch nicht gelesene Terminalausgabe, begrenzt auf die letzten `maximo` Bytes (standardmäßig 1 MiB) in einem Ringpuffer: Ist der Puffer voll, überschreibt jeder neue Block die ältesten Bytes, ohne den Rest zu verschieben. Wird das Maximum überschritten, ist das erste behaltene Byte dasjenige `maximo` Bytes vor dem Ende; sind die ihm vorausgehenden Bytes UTF-8-Folgebytes (`0x80`-`0xBF`), weicht der Schnitt über sie zurück, höchstens `kRetrocesoMaximo` (3), und sie werden ebenfalls behalten.
+
+| Funktion | Beschreibung |
+|---|---|
+| `explicit BufferSalidaTerminal(std::size_t maximo=kMaximoPorDefecto)` | Erzeugt den leeren Puffer mit dem angegebenen Maximum (mindestens 1); die Kapazität des vollen Rings ist `maximo` plus `kRetrocesoMaximo`. Bis zum ersten `agregar` wird kein Speicher reserviert. |
+| `void agregar(const char * datos,std::size_t cantidad)` | Hängt `cantidad` Bytes am Ende an. Überschreitet der gespeicherte Inhalt das Maximum, verwirft sie den Anfang nach der Schnittregel; bei vollem Ring kopiert sie nur die neuen Bytes. |
+| `std::string extraer()` | Gibt den gespeicherten Inhalt in Reihenfolge zurück und leert den Puffer; ist der Ring über 64 KiB gewachsen, gibt sie ihn frei. |
+| `std::size_t tamano() const` | Gibt die Anzahl der gespeicherten Bytes zurück. |
+| `bool vacio() const` | Gibt an, ob keine Bytes gespeichert sind. |
+| `std::size_t maximo() const` | Gibt die Anzahl der Bytes zurück, die beim Kürzen behalten werden. |
+| `std::uint64_t bytesMovidos() const` | Gibt die beim Wachsen innerhalb des Puffers kopierten Bytes zurück, ohne die mit `agregar` eingehenden und die mit `extraer` ausgehenden. |
+| `void asegurarCapacidad(std::size_t necesaria)` | Vergrößert den Ring (durch Verdoppeln, ab 4 KiB bis zur Kapazität), damit `necesaria` Bytes passen, und legt den gespeicherten Inhalt an den Anfang des neuen Rings. |
+| `char byteEn(std::uint64_t posicion) const` | Gibt das Byte an der absoluten Stromposition `posicion` zurück. |
+| `void copiarDesde(std::uint64_t posicion,const char * datos,std::size_t cantidad)` | Kopiert `cantidad` Bytes ab der absoluten Position `posicion` in einem oder zwei Abschnitten in den Ring. |
+
+## [`Terminal/BufferSalidaTerminal.cpp`](../../FunshiEngineGL/src/Terminal/BufferSalidaTerminal.cpp)
+
+### Freie und interne Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `bool esContinuacionUtf8(char c)` | Gibt an, ob das Byte ein UTF-8-Folgebyte ist (`0x80`-`0xBF`). |
+
 ## [`Terminal/TerminalEmulator.h`](../../FunshiEngineGL/src/Terminal/TerminalEmulator.h)
 
 ### `class TerminalEmulator`
@@ -105,7 +132,7 @@ Shell-Sitzung auf einem Pseudoterminal: startet die Shell im angegebenen Verzeic
 | `bool iniciar(const std::string & shell,const std::string & directorio,unsigned columnas,unsigned filas,std::string & error)` | Beendet jede vorherige Sitzung und startet `shell` in `directorio` innerhalb eines Pseudoterminals von `columnas` × `filas` mit konfigurierter Terminalumgebung und startet den Lese-Thread. Gibt `false` mit dem Grund in `error` zurück, wenn Shell oder Verzeichnis fehlen, das Verzeichnis nicht existiert oder das Erstellen des Pseudoterminals oder des Prozesses fehlschlägt. |
 | `bool escribir(const std::string & texto)` | Schreibt den gesamten Text unter Sperrung des Steuer-mutex in die Eingabe des Pseudoterminals; unter POSIX wird bei `EAGAIN` bis zu 3-mal mit kurzen Wartezeiten wiederholt und `SIGPIPE` ignoriert. Gibt `false` zurück, wenn die Sitzung nicht aktiv ist oder das Schreiben fehlschlägt. |
 | `void redimensionar(unsigned columnas,unsigned filas)` | Ändert die Größe des Pseudoterminals (mindestens 1 × 1) mit `ResizePseudoConsole` unter Windows oder `TIOCSWINSZ` unter POSIX, unter dem Steuer-mutex. |
-| `std::string leerSalida()` | Gibt die vom Lese-Thread angesammelte Ausgabe zurück und leert sie, wobei der Ausgabe-mutex gesperrt wird. |
+| `std::string leerSalida()` | Gibt die vom Lese-Thread angesammelte Ausgabe (höchstens das letzte MiB) zurück und leert sie, wobei der Ausgabe-mutex gesperrt wird. |
 | `bool estaActiva() const` | Gibt `true` zurück, solange die Shell läuft und ihre Ausgabe weiterhin gelesen wird. |
 | `void detener()` | Hält die Sitzung an: unter Windows wird die Pseudokonsole geschlossen, auf den Leser-Thread gewartet und das Job Object beendet, wenn der Prozess nicht innerhalb von 2 Sekunden endet; unter POSIX wird `SIGHUP` an die Gruppe der Shell gesendet, mit Zeitlimits auf den Leser gewartet, `SIGKILL` gesendet, falls er nicht beendet wurde, das Pseudoterminal geschlossen und der Kindprozess eingesammelt. Kann einige Sekunden blockieren. |
 
@@ -125,8 +152,7 @@ Interner Zustand von `TerminalSession`: Ausgabepuffer und mutex, Aktivitätskenn
 
 | Funktion | Beschreibung |
 |---|---|
-| `std::size_t inicioCodepointUtf8(const std::string & s,std::size_t pos)` | Geht von `pos` bis zum Anfang des UTF-8-Codes zurück, der diese Position enthält, und überspringt dabei Folgebytes. |
-| `void agregarSalida(std::mutex & mutex,std::string & destino,const char * datos,std::size_t cantidad)` | Fügt dem Ausgabepuffer unter dem mutex Bytes hinzu; überschreitet er 1 MiB, verwirft sie den Anfang und schneidet am Beginn eines UTF-8-Zeichens ab. |
+| `void agregarSalida(std::mutex & mutex,BufferSalidaTerminal & destino,const char * datos,std::size_t cantidad)` | Fügt dem Ausgabe-`BufferSalidaTerminal` unter dem mutex Bytes hinzu; der Puffer behält das letzte MiB. |
 | `std::wstring convertirAncho(const std::string & texto)` | Wandelt UTF-8-Text mit `MultiByteToWideChar` in `std::wstring` um; gibt eine leere Zeichenkette zurück, wenn die Eingabe leer ist oder kein gültiges UTF-8 ist. Existiert nur unter Windows. |
 | `inline void ignorarSigpipeUnaVez()` | Legt einmalig im Prozess fest, dass `SIGPIPE` ignoriert wird, damit das Schreiben in ein geschlossenes Pseudoterminal das Programm nicht beendet. |
 

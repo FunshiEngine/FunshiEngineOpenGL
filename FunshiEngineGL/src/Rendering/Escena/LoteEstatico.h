@@ -113,6 +113,10 @@ public:
 
     std::size_t cantidadEnCache() const noexcept { return entradas_.size(); }
 
+    // Bytes de geometria de los lotes en cache tal como se suben a la GPU
+    // (posiciones, normales, UV, UV2, tangentes, bitangentes e indices).
+    std::size_t bytesEnCache() const noexcept;
+
 private:
     struct Entrada {
         std::uint64_t huella = 0;
@@ -121,6 +125,43 @@ private:
     };
     std::unordered_map<ClaveLoteEstatico, Entrada, HashClaveLoteEstatico> entradas_;
     std::uint64_t cuadro_ = 0;
+};
+
+// Caches de lotes estaticos por vista: la pasada principal y la vista previa
+// de cada camara tienen la suya. Cada vista ve su propio conjunto de piezas
+// (descarte por camara); con una cache por vista, dos vistas de la misma
+// celda y material no se pisan la entrada ni vuelven a hornear el lote en
+// cada cuadro. La memoria extra es la de los lotes de cada vista previa viva.
+class CacheLotesPorVista {
+public:
+    // Identidad de la vista: nullptr es la pasada principal; una vista previa
+    // se identifica con el objeto de su camara.
+    using IdVista = const void*;
+
+    // Cache de la vista; la crea la primera vez. La referencia sigue valida
+    // mientras la vista no se desaloje.
+    CacheLotesEstaticos& vista(IdVista id);
+
+    // Desaloja las caches de las vistas previas que no estan en `vivas` (la
+    // camara se borro, dejo de pintar o no hay interfaz que muestre la vista
+    // previa) y avisa de cada malla que descarta. La pasada principal no se
+    // desaloja.
+    void conservarVistas(const std::vector<IdVista>& vivas,
+                         const std::function<void(std::uint64_t)>& alDescartarMalla = nullptr);
+
+    // Vacia todas las caches, la principal incluida.
+    void limpiar(const std::function<void(std::uint64_t)>& alDescartarMalla = nullptr);
+
+    // Vistas previas con cache (sin contar la principal).
+    std::size_t cantidadVistasPrevias() const noexcept { return previas_.size(); }
+    // Lotes en cache entre todas las vistas.
+    std::size_t cantidadEnCache() const noexcept;
+    // Bytes de geometria en cache entre todas las vistas.
+    std::size_t bytesEnCache() const noexcept;
+
+private:
+    CacheLotesEstaticos principal_;
+    std::unordered_map<IdVista, CacheLotesEstaticos> previas_;
 };
 
 }  // namespace Rendering

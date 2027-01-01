@@ -292,7 +292,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    INC["Localizacion/Textos.inc<br/>6 ブロック x kCantidadTextos エントリ (967; 5802 リテラル)"]
+    INC["Localizacion/Textos.inc<br/>6 ブロック x kCantidadTextos エントリ (968; 5808 リテラル)"]
     ENUM["enum class Texto (0..kCantidadTextos-1)<br/>ブロック 0 (es) から生成"]
     TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 つの static_assert で順序と一致を検証"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
@@ -307,7 +307,7 @@ flowchart TD
     API --> ID
 ```
 
-- `Localizacion::kCantidadTextos`（`Localizacion.h`）は 1 ブロック内の `TEXTO(...)` エントリ数を数え、`kTextos` におけるブロック間の距離となります（`Textos.inc` では 1 言語あたり 967 エントリ、6 言語で合計 5802 リテラル）。
+- `Localizacion::kCantidadTextos`（`Localizacion.h`）は 1 ブロック内の `TEXTO(...)` エントリ数を数え、`kTextos` におけるブロック間の距離となります（`Textos.inc` では 1 言語あたり 968 エントリ、6 言語で合計 5808 リテラル）。
 - 言語は厳密な順序で採番されます: `0` `"es"`（`Español`）、`1` `"en"`（`English`）、`2` `"pt"`（`Português`）、`3` `"ru"`（`Русский`）、`4` `"de"`（`Deutsch`）、`5` `"ja"`（`日本語`）。
 - 接尾辞 `###<idFijo>` により、実行中に言語を切り替えても ImGui はウィンドウ、モーダルおよびコントロールの同一内部 ID を維持します。
 

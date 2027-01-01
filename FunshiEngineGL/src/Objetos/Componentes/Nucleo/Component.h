@@ -68,10 +68,13 @@ public:
         deserializeComponent(fileNamePathContentObject);
     }
 
-    // Hook polimorfico de post-carga: se invoca desde deserializeEntityComponents
-    // justo despues de loadComponent() y antes de entregar el componente al
-    // objeto. Los componentes lo usan para aplicar su estado al dueno sin que
-    // el GameObejct tenga que despachar por nombre de tipo.
+    // Hook polimorfico de post-carga. Al cargar una escena,
+    // deserializeEntityComponents lo invoca despues de leer y agregar al objeto
+    // TODOS sus componentes, en el orden en que se leyeron: asi encuentra a sus
+    // hermanos sin importar el orden de serializacion. Al instanciar un prefab
+    // se invoca justo despues de loadComponent() y antes de agregar el
+    // componente al objeto. Los componentes lo usan para aplicar su estado al
+    // dueno sin que el GameObject tenga que despachar por nombre de tipo.
     virtual void onLoaded(GameObject& /*owner*/) {}
 
     // Hook polimorico por frame, invocado desde GameObject::update. Por defecto

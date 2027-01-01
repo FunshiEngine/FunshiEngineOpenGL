@@ -20,13 +20,42 @@ Classe base abstrata das janelas ImGui do editor. Guarda o nome interno, o estad
 | `virtual ~GeneralUserInterface() = default` | Destrutor virtual padrão. |
 | `void setNameGui(string nameGUI)` | Substitui o nome interno da janela. |
 | `void setStateGui(bool stateGUI)` | Altera o estado de visibilidade (aberta ou fechada) da janela. |
-| `string getNameGui() const` | Retorna uma cópia do nome interno da janela. |
+| `const string & getNameGui() const` | Retorna uma referência constante ao nome interno da janela. |
 | `bool getStateGui() const` | Retorna o estado de visibilidade da janela. |
 | `ImGuiWindowFlags getFlagGui() const` | Retorna as flags do ImGui da janela. |
 | `virtual void initGUI()` | Abre a janela com `ImGui::Begin` usando o título traduzido de `WindowNames::titulo`, o estado de visibilidade (que o ImGui pode colocar em `false` ao fechá-la) e as flags. |
 | `virtual void contentGUI() = 0` | Método virtual puro: desenha o conteúdo do painel dentro da janela aberta. |
 | `virtual void printGUI() = 0` | Método virtual puro: desenha a janela completa do painel no frame atual. |
 | `virtual void endGUI()` | Fecha a janela com `ImGui::End`. |
+
+### [`GUI/RutasAbiertas.h`](../../FunshiEngineGL/src/GUI/RutasAbiertas.h)
+
+#### `class RutasAbiertas::FormaCacheada`
+
+Forma canônica do caminho aberto em um espaço de trabalho: é calculada uma vez e reutilizada enquanto o caminho for o mesmo.
+
+| Função | Descrição |
+|---|---|
+| `const std::filesystem::path & de(const std::string & ruta)` | Retorna a forma canônica de `ruta`; só a calcula na primeira vez ou quando `ruta` é diferente da anterior. |
+
+#### `class RutasAbiertas::Consulta`
+
+Compara um caminho com um ou vários caminhos abertos com a mesma regra de `coinciden`: a forma canônica do caminho consultado é calculada no máximo uma vez e a de cada caminho aberto vem da sua `FormaCacheada`.
+
+| Função | Descrição |
+|---|---|
+| `explicit Consulta(const std::string & ruta)` | Prepara a consulta de `ruta`, que precisa continuar viva enquanto a consulta for usada. |
+| `bool coincide(const std::string & abierta,FormaCacheada & formaAbierta)` | Retorna `true` se o caminho consultado e `abierta` nomeiam o mesmo arquivo (iguais como texto ou com a mesma forma canônica); `false` se `abierta` estiver vazio. |
+
+#### Funções livres e internas
+
+| Função | Descrição |
+|---|---|
+| `std::filesystem::path formaCanonica(const std::string & ruta)` | Retorna a forma canônica de `ruta` com `weakly_canonical` (resolve `.`, `..` e os links simbólicos da parte que existe), ou um caminho vazio se falhar. |
+| `bool coinciden(const std::string & ruta,const std::string & abierta)` | Retorna `true` se `ruta` e `abierta` nomeiam o mesmo arquivo: são iguais como texto ou têm a mesma forma canônica, também através de links simbólicos. Um caminho aberto vazio não coincide com nada. |
+| `bool coinciden(const std::string & ruta,const std::filesystem::path & formaRuta,const std::string & abierta,FormaCacheada & formaAbierta)` | Igual à anterior, com a forma canônica de `ruta` já calculada em `formaRuta` e a de `abierta` obtida de `formaAbierta`. |
+| `void calcularFormas(const std::vector<std::string> & rutas,std::vector<std::filesystem::path> & formas)` | Substitui o conteúdo de `formas` pela forma canônica de cada caminho de `rutas`, na mesma ordem. |
+| `std::size_t formasCalculadas() noexcept` | Retorna quantas formas canônicas foram calculadas desde que o processo começou. |
 
 ### [`GUI/WindowNames.h`](../../FunshiEngineGL/src/GUI/WindowNames.h)
 
@@ -290,13 +319,13 @@ Espaço de trabalho em tela cheia para criar e editar grafos de estados de anima
 | `bool guardarComo(const std::string & nombreBase)` | Cria a pasta `Animaciones` se faltar e escreve o grafo como `<nombre>.animgraph.json`, que passa a ser o arquivo aberto. Retorna `false` e mostra o erro se falhar. |
 | `void asignarAObjetoVinculado()` | Salva o grafo se necessário e atribui seu caminho relativo ao animador do objeto vinculado, marcando-o como modificado; informa um erro se não houver objeto ou se ele não tiver animador. |
 | `GameObject * resolverObjetoVinculado() const` | Retorna o objeto da cena com o id vinculado, ou `nullptr`. |
-| `void refrescarArchivosProyecto()` | Percorre de forma recursiva a raiz de assets e remonta, ordenadas, as listas de grafos (`.animgraph.json`), clipes (`.anim.json`) e texturas (`.png`, `.jpg`, `.jpeg`, `.tga`). |
+| `void refrescarArchivosProyecto()` | Percorre recursivamente a raiz de assets e refaz, ordenadas, as listas de grafos (`.animgraph.json`), clipes (`.anim.json`) e texturas (`.png`, `.jpg`, `.jpeg`, `.tga`), e calcula a forma canônica de cada grafo, com a qual a lista destaca o aberto. |
 | `void dibujarBarraSuperior()` | Desenha a barra com o nome do grafo e sua marca de alterações, os botões Novo, Salvar, adicionar estado, Centralizar vista e Atribuir ao objeto, e a mensagem de status. |
 | `void dibujarPanelIzquierdo(float ancho)` | Desenha o painel esquerdo com o seletor de objeto vinculado, a lista filtrável de grafos do projeto e a edição de parâmetros, cujos valores também controlam a pré-visualização ao vivo. |
 | `void dibujarCanvasCentral()` | Desenha a tela com grade, zoom e pan, as transições como arcos com alça arrastável, o nó Qualquer Estado e os nós de estado com suas portas, e gerencia arrastar nós, criar, selecionar e apagar transições e o menu de contexto. |
 | `void dibujarInspectorDerecho(float ancho)` | Desenha o inspector do estado selecionado (nome, tipo, textura e frames, clipe, velocidade, mistura, ossos) ou da transição selecionada (mistura, curva e condições), aplicando as alterações ao grafo. |
 | `void dibujarVistaPrevia(float ancho)` | Desenha a pré-visualização com o estado ativo, os botões de pausa e reinício e, para estados de sprite, o quadro atual da textura sobre um fundo quadriculado. |
-| `void actualizarPreview(float dt)` | Se a pré-visualização estiver em reprodução, avalia as transições da máquina e, para estados de sprite, avança os quadros conforme os FPS, repetindo em loop ou marcando o fim do clip. |
+| `void actualizarPreview(float dt)` | Se a pré-visualização estiver em reprodução, avalia as transições da máquina e, para estados de sprite, avança os quadros conforme os FPS, repetindo em loop ou marcando o fim do clip. Antes de avaliar invalida os índices da máquina, porque o editor modifica o grafo no lugar. |
 | `void asegurarTexturaPreview(const std::string & rutaTextura)` | Carrega como textura de pré-visualização a imagem indicada ou, se o caminho for vazio, a do `SpriteRenderer` do objeto vinculado; não faz nada se ela já tiver sido carregada e libera a anterior ao mudar. |
 | `void liberarTexturaPreview()` | Destrói a textura da pré-visualização no backend de renderização e esquece seu caminho e dimensões. |
 | `void sincronizarPreviewMaquina(bool reiniciar=false)` | Com `reiniciar`, reinicia a máquina de pré-visualização com o grafo e volta o quadro a zero; caso contrário, apenas atualiza sua referência ao grafo. |
@@ -413,7 +442,7 @@ Espaço de trabalho em tela cheia para criar e editar sprites PNG pixel a pixel 
 | `bool guardarActual()` | Se o arquivo aberto mantiver seu nome, sobrescreve o PNG e notifica sua recarga; caso contrário, salva com `guardarComo`. Retorna `false` e mostra o erro se a escrita falhar. |
 | `bool guardarComo(const std::string & nombreBase)` | Cria a pasta `Sprites` se faltar, salva a tela como `<nombre>.png`, deixa-a como arquivo aberto e notifica a recarga da textura. Retorna `false` e mostra o erro se falhar. |
 | `void notificarRecargaTextura(const std::string & rutaAbsoluta)` | Invalida a textura no gerenciador de texturas por seu caminho absoluto e relativo e invoca o callback de sprite salvo. |
-| `void refrescarArchivosProyecto()` | Percorre de forma recursiva a raiz de assets e remonta, ordenada, a lista de imagens `.png`, `.jpg`, `.jpeg`, `.bmp` e `.tga`. |
+| `void refrescarArchivosProyecto()` | Percorre recursivamente a raiz de assets e refaz, ordenada, a lista de imagens `.png`, `.jpg`, `.jpeg`, `.bmp` e `.tga`, e calcula a forma canônica de cada uma, com a qual a lista destaca a aberta. |
 | `void sincronizarTexturaGpu()` | Se a versão ou o tamanho da tela mudou, atualiza sua textura RGBA com filtragem por vizinho mais próximo no backend de renderização, recriando-a quando as dimensões mudam. |
 | `void liberarTexturaGpu()` | Destrói a textura da tela no backend de renderização e reinicia suas dimensões e versão. |
 | `void encuadrarEnCanvas(float canvasAncho,float canvasAlto)` | Calcula um zoom inteiro (entre 1 e 32) que deixa o sprite em 78 % da área da tela e o centraliza. |
@@ -593,8 +622,9 @@ Painel de registro do editor, derivado de `GeneralUserInterface`, desenhado na a
 | `void setEstadoCompilacion(bool enCurso,const std::string & actual,std::size_t hecha,std::size_t total,const std::vector<ScriptRuntime::ResultadoCarga> & resultados,bool overlayProgreso,bool overlayResultado)` | Recebe o estado de carga de scripts: enquanto houver progresso válido, gera uma mensagem temporária com barra e porcentagem, e armazena o script atual, o avanço e os resultados, invalidando o cache se mudaram. Os parâmetros de overlay são ignorados. |
 | `void mostrarMensaje(const std::string & mensaje)` | Mostra `mensaje` como linha temporária do registro durante 4 segundos. |
 | `void dibujarBarraRegistro()` | Desenha a barra de controles do registro: botões Limpar, Recuperar (somente se houver backup) e Copiar, os filtros por nível com sua quantidade e dica flutuante, e o campo de busca alinhado à direita. |
-| `void contentGUI() override` | Desenha as linhas filtradas do registro como linhas com símbolo de nível, hora, texto recortado e selo de repetições; permite escolher uma linha para ver seu detalhe em um campo selecionável, copiar com Ctrl+C ou menu de contexto, e mostra um aviso se não houver mensagens ou resultados. |
+| `void contentGUI() override` | Desenha as linhas filtradas do registro como linhas com símbolo de nível, hora, texto recortado e selo de repetições; permite escolher uma linha para ver seu detalhe em um campo selecionável, copiar com Ctrl+C ou menu de contexto, e mostra um aviso se não houver mensagens ou resultados. Só desenha as linhas que caem na janela, com `ImGuiListClipper` em dois trechos de altura uniforme; a escolhida, mais alta por causa do detalhe, é desenhada à parte entre eles, e a linha com o menu de contexto aberto é desenhada mesmo fora da janela. |
 | `void printGUI() override` | Não desenha janela própria: apenas desconta o tempo da mensagem temporária e a apaga ao expirar, invalidando o cache de linhas. |
+| `std::size_t lineasDibujadas() const` | Retorna quantas linhas do registro o último `contentGUI()` desenhou: as que caem na janela, a escolhida e a que tem o menu de contexto aberto. |
 
 #### `struct StatusBarInterface::EstadoToolchainAsync`
 
@@ -610,6 +640,7 @@ Estado compartilhado entre `StatusBarInterface` e a tarefa de `MotorHilos` que s
 | `Linea info(std::string texto)` | Cria uma `Linea` de nível `Info` com o texto fornecido convertido em uma única linha. |
 | `Nivel nivelDe(NivelDiagnostico nivel)` | Traduz um `NivelDiagnostico` para o nível do Console: `Advertencia` passa a `Aviso`, `Error` e `Critico` passam a `Error`, e o resto a `Info`. |
 | `std::string claveLinea(const Linea & l)` | Retorna a chave que identifica uma linha do registro, formada por seu nível numérico e seu texto separados pelo caractere `\x1f`; é usada para lembrar a linha escolhida. |
+| `bool esClaveDe(const Linea & l,const std::string & clave)` | Indica se `clave` é a chave da linha (a que `claveLinea` retorna) sem montar a string. |
 
 ## GUI/Export
 
@@ -787,6 +818,17 @@ Modal de renomear compartilhado pela árvore e pelo painel de conteúdo: guarda 
 | `inline void publicarReubicacion(EditorEventBus * bus,const std::string & rutaAnterior,const std::string & rutaNueva)` | Publica no barramento um evento `ArchivosReubicados` com o caminho anterior e o novo; não faz nada se o barramento for nulo. |
 | `inline bool ejecutar(FileManager * fileManager,EditorEventBus * bus,const std::string & ruta,const std::string & nombreNuevo)` | Renomeia o elemento de `ruta` para `nombreNuevo` com `FileManager::renombrar` e publica a realocação no barramento. Retorna `false` se o nome estiver vazio, não mudar o caminho ou a renomeação falhar. |
 
+### [`GUI/FileManagerGUI/RevisionFiltroArbol.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/RevisionFiltroArbol.h)
+
+#### `class RevisionFiltroArbol`
+
+Decide quando o painel da árvore de arquivos volta a percorrer as pastas para a quantidade de elementos, as subpastas e o filtro da busca: quando a árvore foi reescaneada, quando é outra árvore, quando o texto mudou ou quando o painel não foi desenhado no quadro anterior.
+
+| Função | Descrição |
+|---|---|
+| `void invalidar() noexcept` | Marca que a árvore mudou: a próxima consulta pede para recalcular. |
+| `bool necesitaRecalcular(const void * arbol,const char * filtro,int cuadro)` | Retorna `true` se é preciso recalcular no quadro `cuadro` com essa árvore e esse filtro (um filtro nulo conta como vazio) e registra o que foi usado para a próxima consulta. |
+
 ### [`GUI/FileManagerGUI/SoltarEnCarpeta.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/SoltarEnCarpeta.h)
 
 #### Funções livres e internas
@@ -813,10 +855,10 @@ Painel de árvore do explorador de arquivos, derivado de `GeneralUserInterface`.
 | `void contentGUI() override` | Atualiza a árvore se o contador mudou ou houve alterações externas, aplica a navegação solicitada, desenha a barra com botão de criar e busca, a caixa da pasta raiz com sua árvore de linhas e executa ao final a exclusão adiada, soltando antes a seleção se ela estava dentro do ramo apagado. |
 | `void endGUI() override` | Fecha a janela do ImGui e restaura o estilo. |
 | `void printGUI() override` | Desenha a janela a cada quadro para que ela preserve sua posição no dock, e seu conteúdo somente se ela ficar visível. |
-| `void refrescarArbol()` | Varre novamente a árvore de `FileManager`, toma a árvore nova, descarta a exclusão enfileirada e registra o contador de alterações já processado. |
+| `void refrescarArbol()` | Reescaneia a árvore do `FileManager`, adota a árvore nova, descarta a exclusão enfileirada, registra o contador de mudanças já processado e marca o filtro para ser recalculado. |
 | `void aplicarNavegacionPendiente()` | Aplica a navegação solicitada na seleção: resolve o caminho contra a árvore atual, define-o como pasta atual e visível e expande todos os seus pais. |
 | `TreeIG::RowResult drawFolderRow(File * element,bool wasOpen)` | Desenha a linha de uma pasta: fundo de seleção, seta se tiver subpastas (aberta à força ao filtrar), ícone, nome e quantidade de elementos. O clique a seleciona, ela pode ser arrastada como origem e recebe elementos soltos. Retorna se o nó ficou aberto e se foi alternado. |
-| `void prepararFiltro()` | Percorre a árvore e calcula, para cada pasta, a quantidade de filhos e se ela tem subpastas; com filtro ativo, marca como visíveis as pastas que coincidem e seus pais e, se não houver correspondências, indica isso. |
+| `void prepararFiltro()` | Se a árvore ou o texto da busca mudaram, ou se o painel não foi desenhado no quadro anterior, percorre a árvore e calcula, para cada pasta, a quantidade de filhos e se tem subpastas; com filtro ativo marca como visíveis as pastas que coincidem e seus pais, e indica quando não há coincidências. Se nada mudou, mantém o que foi calculado. |
 | `void menuCarpeta(Carpeta * carpeta)` | Desenha o menu de contexto de uma pasta com opções para renomear e excluir (exceto na raiz) e criar uma subpasta. |
 | `void destinoSoltar(Carpeta * carpeta)` | Converte o último elemento em destino de arraste: mostra um aviso ao passar com um caminho arrastado e, ao soltar, move o elemento para a pasta com `soltarEnCarpeta`. |
 | `void dibujarMenuCrear()` | Desenha o menu do botão de criar para a pasta selecionada (ou a raiz): nova pasta ou novo script; o script é solicitado ao painel de conteúdo, que é trazido para a frente. |
@@ -1017,7 +1059,7 @@ Visualização ImGui em tela cheia do menu inicial, derivada de `GeneralUserInte
 | `void renderizarPrincipal()` | Desenha o cartão centralizado do menu principal: logo e versão, a caixa do projeto atual (tipo, data e botão Iniciar estúdio, desabilitado sem projeto) e as linhas Configurar projeto, Opções e Sair; Sair marca o fechamento da janela GLFW. |
 | `void renderizarOpciones()` | Desenha a janela de Opções: seletor de idioma e abas Áudio, Aparência (escala, raio da grade, tema, destaque, céu e cores), Controles, Atalhos (perfis, associação por projeto, busca e captura de teclas) e Projetos. Aplica cada alteração ao modelo e oferece Voltar e Restaurar configuração com confirmação modal. |
 | `bool renderizarColoresApariencia(Apariencia & ap)` | Desenha as seções recolhíveis de cores de interface, de status e de vista, com aviso de contraste, e o gerenciamento de temas salvos (salvar, aplicar, excluir, exportar e importar). Modifica `ap` e retorna `true` se algo mudou. |
-| `void renderizarPestanaProyectosOpciones()` | Desenha a aba de toolchains: pasta gerenciada, espaço livre em disco, cartões dos sistemas de exportação e de testes, dispositivos Android, botões para iniciar o emulador e o scrcpy, e o progresso e log dos downloads. Volta a escanear o estado ao iniciar ou quando um download termina. |
+| `void renderizarPestanaProyectosOpciones()` | Desenha a aba de toolchains: pasta gerenciada, espaço livre em disco, cartões dos sistemas de exportação e de testes, dispositivos Android, botões para iniciar o emulador e o scrcpy, e o progresso e log dos downloads. Volta a escanear o estado ao iniciar ou quando um download termina. A lista de dispositivos do `adb` é pedida com `ConsultaDispositivosAdb` e mostrada no quadro em que chega; até o primeiro resultado indica que está consultando. |
 | `void renderizarConfigProyecto()` | Desenha a vista Configurar projeto: à esquerda a lista de seções (Criar, Projetos com sua quantidade, Importar) e o botão Voltar, à direita a seção ativa, e em seguida os modais de renomeação e exclusão. |
 | `void renderizarSeccionCrearProyecto()` | Desenha a seção Criar projeto: cartões para escolher 2D ou 3D, campos de nome e local com seletor de pasta, validação (nome válido e único, local não vazio e pasta livre) e o botão que registra local, nome e intenção `Crear` no modelo; abaixo lista os projetos recentes. |
 | `void renderizarSeccionProyectos()` | Desenha a lista completa de projetos disponíveis com `renderizarListaProyectos`. |
@@ -1137,6 +1179,7 @@ Coleção de janelas `PanelModInterface` para os painéis registrados pelos mods
 | `PanelesModsInterface()` | Constrói a coleção e a sincroniza imediatamente com o registro de painéis. |
 | `void printGUI()` | Sincroniza a coleção com o registro e desenha cada painel. |
 | `std::vector<std::pair<std::string,std::string>> etiquetas() const` | Retorna, para o menu de janelas, os pares (chave de janela, título visível) de todos os painéis registrados. |
+| `bool mismasEtiquetas(const std::vector<std::pair<std::string,std::string>> & etiquetas) const` | Retorna `true` se `etiquetas` tem os mesmos pares (chave da janela, título visível), na mesma ordem, que os painéis registrados, sem montar a lista. |
 | `void sincronizar()` | Remove os wrappers cujo painel não pertence a `RegistroPanelesMods` e cria um `PanelModInterface` para cada painel registrado que ainda não tenha um. |
 
 ## GUI/Navegacion
@@ -2076,13 +2119,35 @@ Painel do Inspetor para `Transform`: posição, rotação (em Euler em 3D ou ape
 | `void terminarEdicion()` | Completa a edição em andamento com o estado atual do transform e a executa no gerenciador de comandos. |
 | `explicit SettingsTransform(Transform * componentTransform,GameObject * ownerObject=nullptr)` | Constrói o painel para o `Transform` indicado e seu objeto dono opcional, e registra `Transform` como tipo editado. |
 | `void setDimension(DimensionProyecto dimension)` | Define a dimensão do projeto, que em 2D limita a rotação ao eixo Z. |
-| `void showDataComponent() override` | Desenha posição, rotação e escala; cada alteração preserva a pose global dos filhos se estiverem congelados, sincroniza o `RigidBody` e abre ou fecha a edição desfazível. Mostra a rotação em Euler sem recalculá-la enquanto não mudar externamente, e as caixas de seleção de congelar filhos e gizmo ativo. |
+| `void showDataComponent() override` | Desenha posição, rotação e escala; cada alteração preserva a pose global dos filhos se estiverem congelados, sincroniza o `RigidBody` e abre ou fecha a edição desfazível. Mostra a rotação em Euler sem recalculá-la enquanto não mudar externamente, e as caixas de seleção de congelar filhos e gizmo ativo. Os campos editam cópias locais e o `Transform` só é escrito com seus setters: a posição e a escala são aplicadas assim que o campo muda, antes de abrir a edição desfazível, e a rotação ao aplicar a edição. |
 | `void alFijarObjetivo() override` | Se o componente alvo definido for um `Transform`, adota-o como transform editado pelo painel. |
 | `Component * getComponent() override` | Retorna o `Transform` que o painel edita. |
 
 ## GUI/SceneGUI
 
 Interfaces do editor ligadas à cena: a barra de menu superior com a barra de ferramentas, os controles de simulação e a barra de status (`SceneMenuBarInterface`), a janela de hierarquia (`SceneSelectedInterface`) com sua árvore de objetos reutilizável (`SceneObjectTree`) e o submenu para criar elementos de interface de usuário. Inclui regras puras de seleção, ícones e aninhamento da árvore que podem ser usadas sem ImGui.
+
+### [`GUI/SceneGUI/FilasJerarquia.h`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.h)
+
+#### `struct FilaJerarquia`
+
+Linha da hierarquia decidida antes de desenhar: o objeto, a linha de seu pai na mesma lista (-1 se o pai é a raiz), a profundidade, se tem filhos, se está aberta, se o filtro a força aberta e se é a linha que está sendo renomeada.
+
+#### Funções livres e internas
+
+| Função | Descrição |
+|---|---|
+| `void aplanarFilasJerarquia(ArbolEnlazado<GameObject * > * arbol,const std::set<int> & abiertos,const std::unordered_set<const GameObject * > * visibles,const std::unordered_set<const GameObject * > & conHijos,const GameObject * renombrando,std::vector<FilaJerarquia> & filas)` | Achata em pré-ordem as linhas que a hierarquia mostra: os filhos da raiz e, debaixo de cada linha aberta (por estar seu id em `abiertos` ou forçada pelo filtro), seus filhos. Com `visibles` (filtro escrito) só entram esses objetos; `nullptr` mostra todos. A linha de `renombrando` entra mesmo que o filtro não a mostre e sem seus filhos; um nó sem objeto não entra nem deixa entrar seus filhos. |
+
+### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
+
+#### `struct (anônimo)::Aplanador`
+
+Percurso de `aplanarFilasJerarquia`: guarda os nós abertos, o filtro, os objetos com filhos, o objeto que está sendo renomeado e a lista de linhas que é preenchida.
+
+| Função | Descrição |
+|---|---|
+| `void visitar(TNodo<GameObject * > * nodo,int padre,int profundidad)` | Adiciona a linha do nó com seu pai e profundidade e, se ficar aberta, percorre seus filhos; para no objeto que está sendo renomeado e nos que o filtro oculta. |
 
 ### [`GUI/SceneGUI/IconoObjeto.h`](../../FunshiEngineGL/src/GUI/SceneGUI/IconoObjeto.h)
 
@@ -2169,7 +2234,9 @@ Interface das faixas fixas do editor, derivada de `GeneralUserInterface`: a barr
 | `void setPanelEscenas(PanelEscenas * panel)` | Define o painel de cenas usado pelo menu Arquivo para criar e abrir cenas. |
 | `void setDimensionProyecto(bool dosD)` | Indica se o projeto aberto é 2D. |
 | `void setVentanas(const std::map<std::string,bool> & estados)` | Copia o estado aberto ou fechado de cada janela mostrada pelo menu Janelas. |
+| `bool actualizarVentana(const std::string & nombre,bool abierta)` | Altera o estado aberto ou fechado de uma janela que o menu já conhece sem refazer o mapa; retorna `false` se a janela não estiver no mapa. |
 | `void setPanelesMods(const std::vector<std::pair<std::string,std::string>> & paneles)` | Copia a lista de painéis fornecidos pelos mods (chave de janela e rótulo visível). |
+| `const std::vector<std::pair<std::string,std::string>> & panelesMods() const noexcept` | Retorna a lista de painéis de mods (chave da janela e rótulo visível) que o menu mostra. |
 | `void setProyectoActual(const std::string & proyecto)` | Define o projeto ativo e o propaga ao diálogo de exportação se existir. |
 | `void setEspacioActivo(EspacioTrabajoEditor espacio)` | Define o espaço de trabalho que aparece selecionado. |
 | `void setOnCambiarEspacio(std::function<void (EspacioTrabajoEditor)> cb)` | Define o callback invocado ao escolher outro espaço de trabalho. |
@@ -2203,7 +2270,7 @@ Callbacks dos menus Editar e Objeto: desfazer, refazer, selecionar todos os obje
 
 #### `class SceneObjectTree`
 
-Widget reutilizável que desenha a hierarquia da cena dentro da janela ativa: uma linha por `GameObject` com ícone, nome e id, abertura persistente por id, filtro de busca, seleção simples, múltipla e por intervalo, renomeação em linha, menus de contexto, diálogos modais, copiar, recortar e colar e arrastar e soltar. As modificações da árvore são aplicadas por meio de comandos desfazíveis após o percurso; inscreve-se no `EventBus` para descartar ponteiros para objetos removidos.
+Widget reutilizável que desenha a hierarquia da cena dentro da janela ativa: uma linha por `GameObject` com ícone, nome e id, abertura persistente por id, filtro de busca, seleção simples, múltipla e por intervalo, renomeação em linha, menus de contexto, diálogos modais, copiar, recortar e colar e arrastar e soltar. As modificações da árvore são aplicadas por meio de comandos desfazíveis após o percurso; inscreve-se no `EventBus` para descartar ponteiros para objetos removidos. A âncora da seleção por intervalo, a área de transferência e os objetos do diálogo Excluir são guardados como `ObjetoHandle` e resolvidos no registro ao serem usados.
 
 | Função | Descrição |
 |---|---|
@@ -2217,20 +2284,25 @@ Widget reutilizável que desenha a hierarquia da cena dentro da janela ativa: um
 | `void setResolutorIconos(const CatalogoIconos * resolutor)` | Define o catálogo que resolve o ícone de cada linha conforme o componente principal do objeto. |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | Define a função que retorna o mapa de atalhos vigente, usado para os modificadores de seleção múltipla. |
 | `void setFiltro(const char * filtro)` | Define o texto de busca; `nullptr` ou vazio mostra todos os objetos. |
-| `void draw()` | Desenha a linha da cena e a árvore filtrada, resolve ao soltar o mouse a seleção simples, alternada ou por intervalo, aplica as operações adiadas, atende os atalhos, desmarca com um clique no vazio e desenha os diálogos modais. |
+| `void draw()` | Desenha a linha da cena e a árvore filtrada, resolve ao soltar o mouse a seleção simples, alternada ou por intervalo, aplica as operações adiadas, atende os atalhos, desmarca com um clique no vazio e desenha os diálogos modais. As linhas visíveis são achatadas antes de desenhar com `aplanarFilasJerarquia` e só são desenhadas as que caem na janela. |
 | `bool sinResultados() const` | Retorna `true` se o último `draw` com filtro não encontrou nenhum objeto. |
 | `const std::set<int> & nodosAbiertos() const` | Retorna os ids dos objetos com seu nó aberto. |
-| `const std::vector<GameObject * > & ordenVisible() const` | Retorna os objetos na ordem em que foram desenhados no último quadro. |
+| `const std::vector<GameObject * > & ordenVisible() const` | Retorna em pré-ordem os objetos das linhas visíveis do último quadro (nós abertos e filtro), sem a linha que está sendo renomeada, mesmo que estejam fora da janela e não tenham sido desenhadas. |
+| `std::size_t filasDibujadas() const` | Retorna quantas linhas de objetos o último `draw()` desenhou: as que caem na janela, a que está sendo renomeada, a do menu de contexto aberto e a que está sendo arrastada. |
 | `void fijarNodosAbiertos(const std::set<int> & ids)` | Substitui os ids de nós abertos e marca que o ImGui deve sincronizar sua abertura no próximo desenho. |
 | `TreeIG::RowResult drawRow(GameObject * object,bool wasOpen)` | Desenha a linha de um objeto (campo de renomeação em linha se estiver sendo editado, ou fundo, seta, ícone, nome e id), registra o clique para a seleção, abre a renomeação com clique duplo, oferece o menu de contexto e atende o arraste de objetos, arquivos e componentes, deixando as operações adiadas. Retorna o resultado da linha para o percurso. |
+| `void dibujarFilas()` | Desenha as linhas achatadas com `ImGuiListClipper`. A linha que está sendo renomeada (mais alta) é desenhada à parte entre o trecho de cima e o de baixo; a do menu de contexto aberto no quadro anterior e a que está sendo arrastada são incluídas mesmo fora da janela. |
+| `void dibujarFila(std::size_t indice)` | Desenha a linha `indice` com a mesma pilha de IDs e o mesmo recuo que teria dentro dos `TreeNode` abertos de seus ancestrais (para cada ancestral, seu id, o id `##fila` e um nível de recuo) e atualiza os nós abertos se o usuário clicou na seta. |
 | `void dibujarFilaEscena()` | Desenha a linha da raiz com o nome da cena: seleciona-a ao clicar, oferece um menu para criar objetos, ver propriedades ou esvaziar a cena e aceita objetos soltos para movê-los para o nível superior. |
 | `std::string nombreEscenaVisible() const` | Retorna o nome da cena fornecido pela função configurada ou, se for vazio, o nome do objeto raiz. |
 | `void applyDeferredOperations()` | Aplica após o percurso, com comandos desfazíveis e agrupados, as operações pendentes: reparentar, aplicar um arquivo solto, clonar um componente arrastado, criar objetos ou elementos de interface, desaninhar para a raiz, esvaziar a cena, excluir e colar (duplicar e, se foi recortado, apagar os originais). |
 | `void resetState(bool limpiarNodosAbiertos=true)` | Descarta os ponteiros e operações pendentes, a seleção em andamento e a área de transferência; se `limpiarNodosAbiertos`, também esquece os nós abertos. |
 | `void unbind()` | Cancela a inscrição no bus de eventos, se houver. |
-| `void dibujarDialogosModales()` | Desenha o diálogo ativo: mudar id (positivo, ou 0 para a raiz), renomear, excluir um ou vários objetos, esvaziar a cena ou criar um prefab, e ao confirmar aplica a mudança ou deixa a operação adiada. |
+| `void dibujarDialogosModales()` | Desenha o diálogo ativo: mudar id (positivo, ou 0 para a raiz; com um id já usado por outro objeto o diálogo continua aberto e mostra o aviso), renomear, excluir um ou vários objetos, esvaziar a cena ou criar um prefab, e ao confirmar aplica a mudança ou deixa a operação adiada. |
 | `void manejarAtajos()` | Com a janela em foco e sem campo ativo, guarda a seleção sem descendentes na área de transferência com Ctrl+C ou Ctrl+X e, com Ctrl+V, programa colá-la sob o objeto selecionado ou na raiz. |
 | `static bool esDescendiente(GameObject * nodo,GameObject * ancestro)` | Retorna `true` se `ancestro` aparecer entre os pais de `nodo`. |
+| `static std::vector<ObjetoHandle> handlesDe(const std::vector<GameObject * > & objetos)` | Retorna os handles dos objetos não nulos, na mesma ordem. |
+| `std::vector<GameObject * > resolverObjetos(const std::vector<ObjetoHandle> & handles) const` | Retorna os objetos da cena com esses handles, na mesma ordem, omitindo os que não estão mais registrados; sem cena vinculada retorna uma lista vazia. |
 | `void prepararFiltro()` | Percorre a árvore uma vez por quadro para anotar os objetos com filhos e, se houver filtro, os visíveis (os que coincidem e seus ancestrais); marca se não houve correspondências. |
 | `ImTextureID iconoDe(GameObject * object) const` | Retorna o ícone do objeto de acordo com seu componente mais representativo, ou o ícone genérico de objeto se o catálogo não fornecer nenhum. |
 

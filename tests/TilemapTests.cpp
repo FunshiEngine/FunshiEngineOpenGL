@@ -427,6 +427,74 @@ void pincelTilemap(const std::string& rutaTileset) {
     CHECK(t->tileEn(0, 1, 0) == 1, "rehacer vuelve a pintar el trazo");
 }
 
+// Cuenta de TilemapCollider vivos: sube al crear y baja al destruir; con
+// alguno vivo sincronizarTilemaps sigue tomando los cambios del Tilemap.
+void contadorDeTilemapColliders(const std::string& rutaTileset) {
+    const int antes = TilemapCollider::instanciasVivas();
+    {
+        auto obj = GameObjectFactory::createSimpleObject(nullptr);
+        obj->addComponent(std::unique_ptr<Component>(new Tilemap()));
+        Tilemap* tm = obj->getComponent<Tilemap>();
+        tm->setRutaTileset(rutaTileset);
+        const int capa = tm->agregarCapa("Solidos", 2, 2, true);
+        obj->addComponent(std::unique_ptr<Component>(new TilemapCollider(
+            5.0f, obj->getComponent<Transform>(), obj.get())));
+        TilemapCollider* col = obj->getComponent<TilemapCollider>();
+        CHECK(TilemapCollider::instanciasVivas() == antes + 1,
+              "crear un TilemapCollider suma uno a los vivos");
+
+        SceneRegistry registro;
+        EditorController editor(&registro);
+        ListaDE<GameObject*> lista;
+        lista.addLast(obj.get());
+        editor.sincronizarTilemaps(&lista);
+        tm->pintar(capa, 0, 0, 3);
+        editor.sincronizarTilemaps(&lista);
+        CHECK(!col->sincronizar(),
+              "sincronizarTilemaps toma el cambio de revision del Tilemap");
+        obj->deleteComponent(col);
+        CHECK(TilemapCollider::instanciasVivas() == antes,
+              "quitar el TilemapCollider resta uno a los vivos");
+        editor.sincronizarTilemaps(&lista);
+    }
+    CHECK(TilemapCollider::instanciasVivas() == antes,
+          "destruir el objeto no deja TilemapCollider contados");
+}
+
+// Con la vista plana de su escena, sincronizarTilemaps recorre la vista de
+// TilemapCollider del registro: toma los cambios de los tilemaps de la
+// escena, tambien de uno que recibe el collider despues de entrar.
+void sincronizarTilemapsDeLaEscena(const std::string& rutaTileset) {
+    SceneRegistry registro;
+    EditorController editor(&registro);
+    auto crear = [&](GameObject* padre, bool conCollider) {
+        auto obj = GameObjectFactory::createSimpleObject(padre);
+        obj->addComponent(std::unique_ptr<Component>(new Tilemap()));
+        Tilemap* tm = obj->getComponent<Tilemap>();
+        tm->setRutaTileset(rutaTileset);
+        tm->agregarCapa("Solidos", 2, 2, true);
+        if (conCollider)
+            obj->addComponent(std::unique_ptr<Component>(new TilemapCollider(
+                5.0f, obj->getComponent<Transform>(), obj.get())));
+        return registro.createObject(std::move(obj), padre);
+    };
+    GameObject* a = crear(registro.getRoot(), true);
+    GameObject* b = crear(a, false);
+    GameObject* c = crear(registro.getRoot(), true);
+    editor.sincronizarTilemaps(registro.getGameObjects());
+
+    a->getComponent<Tilemap>()->pintar(0, 0, 0, 3);
+    c->getComponent<Tilemap>()->pintar(0, 1, 1, 3);
+    b->addComponent(std::unique_ptr<Component>(new TilemapCollider(
+        5.0f, b->getComponent<Transform>(), b)));
+    b->getComponent<Tilemap>()->pintar(0, 1, 0, 3);
+    editor.sincronizarTilemaps(registro.getGameObjects());
+    CHECK(!a->getComponent<TilemapCollider>()->sincronizar() &&
+              !b->getComponent<TilemapCollider>()->sincronizar() &&
+              !c->getComponent<TilemapCollider>()->sincronizar(),
+          "sincronizarTilemaps toma los cambios de todos los tilemaps de la escena");
+}
+
 int main() {
     TempPruebas::CarpetaPrueba carpeta("funshi_tilemap_tests");
     const std::string base = carpeta.ruta().string();
@@ -441,6 +509,8 @@ int main() {
     tilemapGeometria(rutaTileset);
     tilemapSerializacion(base, rutaTileset);
     tilemapColliderTramos(rutaTileset);
+    contadorDeTilemapColliders(rutaTileset);
+    sincronizarTilemapsDeLaEscena(rutaTileset);
     pincelTilemap(rutaTileset);
     tilesetDesdeImagen(base);
     borrarSeleccionDeCeldas(rutaTileset);
@@ -448,6 +518,7 @@ int main() {
     colisionesDinamicasPorTile(base, rutaTileset);
     tilemapInstanciaUnicaYRecuperacionRenderer(rutaTileset);
     gizmoYOrdenDeCapasTilemap(base, rutaTileset);
+    dibujoDepuracionTilemapCollider(rutaTileset);
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

@@ -41,6 +41,7 @@
 #include "../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.h"
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
+#include "../FunshiEngineGL/src/Scenes/Registro/SceneRegistry.h"
 
 int total = 0;
 int fallos = 0;
@@ -375,9 +376,56 @@ void seleccionSpot() {
           "una spot cuyo cono toca la esfera entra");
 }
 
+// Con el registro de la escena las luces salen de su vista de luces, en el
+// mismo orden que la vista plana (preorden): el mismo resultado que recorrer
+// la lista entera, tambien tras reparentar, desactivar y agregar luces.
+void ordenConRegistro() {
+    LightSystem sistema;
+    SceneRegistry registro;
+    GameObject* raiz = registro.getRoot();
+    auto crear = [&](GameObject* padre, bool luz, float x) {
+        auto obj = luz ? conLuz(LightType::POINT, x) : sinLuz();
+        return registro.createObject(std::move(obj), padre);
+    };
+    GameObject* a = crear(raiz, true, 1.f);
+    GameObject* b = crear(a, false, 2.f);
+    GameObject* c = crear(raiz, true, 3.f);
+    GameObject* d = crear(b, true, 4.f);
+    GameObject* e = crear(raiz, false, 5.f);
+
+    auto comparar = [&](const std::vector<GameObject*>& esperado, const char* caso) {
+        std::vector<LightData> porRegistro;
+        std::vector<GameObject*> duenosRegistro;
+        sistema.collectLights(registro, porRegistro, &duenosRegistro);
+        std::vector<LightData> porLista;
+        std::vector<GameObject*> duenosLista;
+        sistema.collectLights(registro.getGameObjects(), porLista, &duenosLista);
+        CHECK(duenosRegistro == esperado, "luces en preorden con el registro: " << caso);
+        CHECK(duenosLista == duenosRegistro,
+              "el registro y la lista recogen las mismas luces: " << caso);
+        bool mismosDatos = porRegistro.size() == porLista.size();
+        for (std::size_t i = 0; mismosDatos && i < porRegistro.size(); ++i)
+            mismosDatos = vectorCasiIgual(porRegistro[i].worldPos, porLista[i].worldPos[0],
+                                          porLista[i].worldPos[1], porLista[i].worldPos[2]);
+        CHECK(mismosDatos, "las luces tienen los mismos datos: " << caso);
+    };
+
+    comparar({a, d, c}, "escena inicial");
+    registro.reparent(d, raiz);
+    comparar({a, c, d}, "D pasa a colgar de la raiz, al final");
+    a->setState(false);
+    comparar({c, d}, "A inactivo apaga su luz");
+    a->setState(true);
+    e->addComponent(std::make_unique<Light>());
+    comparar({a, c, e, d}, "E recibe una luz");
+    registro.deleteObject(a);
+    comparar({c, e, d}, "se borra A con su hijo");
+}
+
 int main() {
     escenaSinLuces();
     ordenYDuenos();
+    ordenConRegistro();
     datosDesdeElTransform();
     sinTopeDeLuces();
     duenosOpcionales();

@@ -8,14 +8,24 @@ Cada arquivo de `FunshiEngineGL/src/` aparece com suas classes, structs, uniões
 
 ## [`EngineTime.h`](../../FunshiEngineGL/src/EngineTime.h)
 
+### `struct RelojCuadros`
+
+Cálculo do relógio por quadro a partir de instantes em segundos, separado do relógio do sistema para poder testá-lo com instantes escolhidos. Guarda em `double` o instante do último quadro e o início da janela de FPS, para que o delta conserve a resolução em sessões longas, e entrega o delta e os FPS em `float`.
+
+| Função | Descrição |
+|---|---|
+| `void iniciar(double ahora)` | Toma `ahora` como último quadro e início da janela de FPS, e zera o contador de quadros e os FPS. |
+| `void avanzar(double ahora)` | Avança um quadro: o delta é `ahora` menos o último quadro e, quando a janela de FPS dura pelo menos um segundo, recalcula os FPS como quadros divididos pela sua duração e a reinicia. |
+| `double restante(int fpsObjetivo,double ahora) const` | Retorna os segundos que faltam em `ahora` para completar um quadro de duração `1/fpsObjetivo` contado desde o último quadro; é negativo se já passou. |
+
 ### `class Time`
 
-Relógio global do motor com estado estático: mede o tempo entre frames, calcula os FPS com média por segundo e limita a taxa de frames colocando a thread para dormir. É usado pelo loop principal do editor e do jogo exportado.
+Relógio global do motor com estado estático: mede o tempo entre frames, calcula os FPS com média por segundo e limita a taxa de frames colocando a thread para dormir. É usado pelo loop principal do editor e do jogo exportado. O estado fica em um `RelojCuadros` estático.
 
 | Função | Descrição |
 |---|---|
 | `static void start()` | Inicializa o relógio tomando o tempo atual como referência do último frame e da medição de FPS, e zera o contador de frames e os FPS. |
-| `static void update()` | Avança o relógio um frame: calcula `deltaTime` como o tempo decorrido desde o frame anterior e, cada vez que passa pelo menos um segundo, recalcula os FPS como frames divididos pelo tempo decorrido. |
+| `static void update()` | Avança o relógio um frame com o tempo atual por meio de `RelojCuadros::avanzar`: o delta é o tempo decorrido desde o frame anterior e, quando a janela de FPS dura pelo menos um segundo, recalcula os FPS como frames divididos pela sua duração. |
 | `static float getDeltaTime()` | Retorna o tempo do último frame em segundos, com um mínimo de 0.0001 para evitar divisões por zero. |
 | `static float getFPS()` | Retorna os FPS calculados na última janela de um segundo. |
 | `static void limitFPS(int targetFPS)` | Se `targetFPS` for positivo, faz a thread atual dormir o tempo que falta para completar a duração de frame alvo (com meio milissegundo de margem) e depois chama `update`; com `targetFPS` não positivo, não faz nada. |
@@ -35,7 +45,7 @@ Relógio global do motor com estado estático: mede o tempo entre frames, calcul
 | Função | Descrição |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Redireciona `stdout` e `stderr` para um arquivo `FunshiEngineGL_<fechaUTC>.log` aberto em modo de acréscimo, testando em ordem as pastas candidatas de `RutasLog` (raiz de dados, pasta do executável e pasta temporária) e criando-as se faltarem. Escreve um cabeçalho de inicialização e retorna o caminho do log, ou uma string vazia se não conseguiu criá-lo em nenhuma. |
-| `static void registrarExcepcionNoCapturada()` | Manipulador de `std::terminate`: obtém a exceção em andamento (tipo, mensagem e rastreamento se for `RuntimeException`), registra-a uma única vez como evento crítico em `RegistroDiagnosticos`, imprime-a em `stderr` e aborta o processo com `std::abort`. |
+| `static void registrarExcepcionNoCapturada()` | Manipulador de `std::terminate`: obtém a exceção em andamento (tipo, mensagem e rastreamento se for `RuntimeException`), registra-a uma única vez como evento crítico em `RegistroDiagnosticos`, esvazia `std::cout` e `stdout` para não perder as últimas linhas do log, imprime-a em `stderr` e aborta o processo com `std::abort`. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

@@ -23,6 +23,7 @@
 
 #include "../../Objetos/Componentes/Interfaz/CanvasUI.h"
 #include "../../Objetos/GameObject.h"
+#include "../Registro/RecorridoComponentes.h"
 #include "../../UI/LayoutCanvas.h"
 
 namespace RecolectorCanvas {
@@ -217,21 +218,16 @@ bool visitarElementos(GameObject& padre, Visitante&& visitar, int profundidad) {
 
 } // namespace
 
-std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos) {
+std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos,
+                                    SceneRegistry* registro) {
     std::vector<GameObject*> canvases;
     if (!objetos || objetos->isEmpty()) return canvases;
 
-    Position<GameObject*>* posicion = objetos->first();
-    while (posicion != nullptr) {
-        GameObject* objeto = posicion->getElement();
-        if (objeto && objeto->estaActivoEnJerarquia() &&
-            objeto->getComponent<Canvas>()) {
-            auto* padre = dynamic_cast<GameObject*>(objeto->getParentEntity());
-            if (!padre || !canvasQueContiene(*padre)) canvases.push_back(objeto);
-        }
-        posicion = (posicion != objetos->last()) ? objetos->next(posicion)
-                                                 : nullptr;
-    }
+    recorrerConComponente<Canvas>(objetos, registro, [&](GameObject* objeto, Canvas*) {
+        if (!objeto->estaActivoEnJerarquia()) return;
+        auto* padre = dynamic_cast<GameObject*>(objeto->getParentEntity());
+        if (!padre || !canvasQueContiene(*padre)) canvases.push_back(objeto);
+    });
 
     std::stable_sort(canvases.begin(), canvases.end(),
                      [](GameObject* a, GameObject* b) {

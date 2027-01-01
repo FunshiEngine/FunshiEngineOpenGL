@@ -22,6 +22,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <limits>
 
 #include <glm/gtc/quaternion.hpp>
 #include <nlohmann/json.hpp>
@@ -81,6 +82,16 @@ const char* nombreEasing(EasingAnimacion e) {
     return e == EasingAnimacion::Suave ? "suave" : "lineal";
 }
 
+// true si los tiempos de los keyframes no decrecen y ninguno es NaN.
+bool keyframesOrdenados(const std::vector<KeyframeTransform>& keyframes) {
+    float previo = -std::numeric_limits<float>::infinity();
+    for (const KeyframeTransform& k : keyframes) {
+        if (!(k.tiempo >= previo)) return false;
+        previo = k.tiempo;
+    }
+    return true;
+}
+
 }  // namespace
 
 float ClipAnimacion::duracion() const noexcept {
@@ -103,16 +114,45 @@ PoseAnimacion ClipAnimacion::evaluar(float tiempo) const {
     PoseAnimacion pose;
     if (keyframes.empty()) return pose;
 
+    // Con keyframes ordenados por tiempo, `corte` es el primero con tiempo
+    // mayor que `tiempo`: el anterior de cada canal es el ultimo con ese canal
+    // antes del corte y el siguiente el primero desde el corte. Si no estan
+    // ordenados (el editor cambia tiempos sin reordenar) se recorren todos.
+    const bool ordenados = !std::isnan(tiempo) && keyframesOrdenados(keyframes);
+    const std::size_t corte =
+        ordenados ? static_cast<std::size_t>(
+                        std::upper_bound(keyframes.begin(), keyframes.end(), tiempo,
+                                         [](float t, const KeyframeTransform& k) {
+                                             return t < k.tiempo;
+                                         }) -
+                        keyframes.begin())
+                  : 0;
+
     auto evaluarCanal = [&](auto tieneFn, auto escribirUnoFn,
                             auto interpolarFn) {
         const KeyframeTransform* anterior = nullptr;
         const KeyframeTransform* siguiente = nullptr;
-        for (const KeyframeTransform& k : keyframes) {
-            if (!tieneFn(k)) continue;
-            if (k.tiempo <= tiempo) {
-                if (!anterior || k.tiempo >= anterior->tiempo) anterior = &k;
-            } else {
-                if (!siguiente || k.tiempo < siguiente->tiempo) siguiente = &k;
+        if (ordenados) {
+            for (std::size_t i = corte; i > 0; --i) {
+                if (tieneFn(keyframes[i - 1])) {
+                    anterior = &keyframes[i - 1];
+                    break;
+                }
+            }
+            for (std::size_t i = corte; i < keyframes.size(); ++i) {
+                if (tieneFn(keyframes[i])) {
+                    siguiente = &keyframes[i];
+                    break;
+                }
+            }
+        } else {
+            for (const KeyframeTransform& k : keyframes) {
+                if (!tieneFn(k)) continue;
+                if (k.tiempo <= tiempo) {
+                    if (!anterior || k.tiempo >= anterior->tiempo) anterior = &k;
+                } else {
+                    if (!siguiente || k.tiempo < siguiente->tiempo) siguiente = &k;
+                }
             }
         }
         if (!anterior && !siguiente) return;

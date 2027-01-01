@@ -8,12 +8,14 @@
 
 #include <array>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <string>
 #include <vector>
 
 #include "../../Assets/Imagenes/LienzoSprite.h"
 #include "../../Rendering/Backend/IRenderBackend.h"
+#include "../RutasAbiertas.h"
 
 class TextureManager;
 
@@ -161,6 +163,11 @@ private:
     // Archivos PNG del proyecto
     std::string raizProyectoEscaneada_;
     std::vector<std::string> archivosPng_;
+    // Forma canonica de cada archivo de archivosPng_ (mismo orden), calculada
+    // al escanear, y la de la ruta abierta, calculada al cambiar de archivo:
+    // la lista compara contra la ruta abierta sin resolver rutas por fila.
+    std::vector<std::filesystem::path> formasPng_;
+    RutasAbiertas::FormaCacheada formaAbierta_;
     bool archivosEscaneados_ = false;
     char filtroSprites_[64] = "";
 };

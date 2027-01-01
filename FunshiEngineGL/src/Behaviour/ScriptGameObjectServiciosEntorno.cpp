@@ -330,8 +330,8 @@ void serviciosQuitarEfectosPantalla() {
 namespace {
 
 bool estaEnBajasPendientes(const GameObject* objeto) {
-    for (const GameObject* marcado : bajasPendientes_) {
-        if (marcado == objeto) return true;
+    for (const BajaPendiente& marcado : bajasPendientes_) {
+        if (mismoObjeto(marcado.objeto, marcado.handle, objeto)) return true;
     }
     return false;
 }
@@ -372,6 +372,18 @@ void* serviciosObjetoActivoPorNombre(const char* nombre) {
 
 void* serviciosObjetoPorId(int id) {
     if (!g_escena) return nullptr;
+    if (g_escena->indicePorIdCoincideConVista()) {
+        // El id 0 es el de la raiz, que no esta en la vista plana.
+        if (id == 0) return nullptr;
+        // Con la vista al dia y sin ids repetidos, el indice del registro da
+        // el mismo objeto que el recorrido de la vista: se excluye la raiz y
+        // un objeto con baja pendiente no tiene otro con su id detras.
+        GameObject* o = g_escena->getObjectByID(id);
+        if (!o || o == g_escena->getRoot() || estaEnBajasPendientes(o)) return nullptr;
+        return o;
+    }
+    // Vista sin reconstruir (carga en lote o escena recien vaciada) o ids
+    // repetidos: el primer objeto de la vista con ese id.
     auto* lista = g_escena->getGameObjects();
     if (!lista || lista->isEmpty()) return nullptr;
     for (auto* nodo = lista->first(); nodo;

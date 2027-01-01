@@ -8,7 +8,7 @@ OpenGL 3.3/4.3 Core および OpenGL ES 3.0 バックエンドから、フレー
 
 ## 1. グラフィックスバックエンド (`Rendering/Backend/`)
 
-配置場所: `IRenderBackend.h`、`OpenGL3Backend.{h,cpp}`、`OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`、`GLFuncs.h`、`CapacidadesGrafico.h`。
+配置場所: `CacheEstadoGL.{h,cpp}`、`IRenderBackend.h`、`OpenGL3Backend.{h,cpp}`、`OpenGL3Backend{Arreglos,Estado,Lectura,Targets,Texturas}.cpp`、`GLFuncs.h`、`CapacidadesGrafico.h`。
 
 関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用、`..>` 依存（所有を伴わない利用）。
 
@@ -122,6 +122,7 @@ classDiagram
 
 ### 状態管理、非同期リードバックおよび GLES3
 - **分離ブレンド（`aplicarBlend`）**: ImGui に表示する FBO のアルファチャネルを `1.0` に保つため、`Alpha` は `glBlendFuncSeparate(SRC_ALPHA, ONE_MINUS_SRC_ALPHA, ONE, ONE_MINUS_SRC_ALPHA)`、`Additive` は `(SRC_ALPHA, ONE, ZERO, ONE)` を使用します。
+- **GL 状態キャッシュ（`CacheEstadoGL`）**: バックエンドは使用中のプログラム、ブレンドとその関数、深度テストとマスク、ポリゴンオフセット、各（ユニット、ターゲット）のテクスチャを記録し、値が変わったときだけ GL を呼ぶ。アクティブユニットにバインドするテクスチャの作成とアップロードもキャッシュを通り、テクスチャやプログラムを削除するとその名前は不明になる。`init()`、`applyBaseState()`、およびエディター、エクスポートされたゲーム、Android での ImGui 描画後の `invalidarEstadoCacheado()` で無効化される。`drawMesh` は描画ごとに EBO を再バインドする。
 - **テクスチャ**: `RGBA8`、`R8`、`R16`（GLES3/Android では `R16` を `GL_R32F` へ昇格）、`GL_TEXTURE_2D_ARRAY`、`GL_TEXTURE_CUBE_MAP` に対応します。
 - **非同期リードバック（`OpenGL3BackendLectura.cpp`）**: 3 スロットの `GL_PIXEL_PACK_BUFFER` リング + `glFenceSync` をノンブロッキング問い合わせ（`glClientWaitSync(..., 0, 0)`）し、GPU をストールさせずに `OclusionHiZ` へ供給します。
 - **状態と深度コピー**: `clearScreenRgba(rgba)` は任意のアルファ値で FBO をクリアし（インポスターベイク用）、`copyDepthTarget(origen, destino, cara)` は `glBlitFramebuffer(..., GL_DEPTH_BUFFER_BIT, GL_NEAREST)` により追加テクスチャユニットを使わず静的シャドウマップを再利用します。
@@ -139,7 +140,7 @@ flowchart LR
     SRC["組み込み GLSL / ディスク上の .frag"] --> PRE["PreprocesadorShaders::preprocesar()<br/>#include を解決 (最大深度 16,<br/>循環検出, #line 出力)"]
     PRE --> ES3["AdaptadorGlslEs3::adaptar()<br/>(FUNSHI_GLES3 / Android 時:<br/>#version 300 es + precision highp)"]
     ES3 --> COMP["IRenderBackend::createProgram()"]
-    COMP --> SP["ShaderProgram<br/>uniformLocation キャッシュ +<br/>値の重複排除 (最大 1024 location)"]
+    COMP --> SP["ShaderProgram<br/>一時文字列なしの uniformLocation キャッシュ +<br/>インデックス付き uniform テーブル +<br/>値の重複排除 (最大 1024 location)"]
     SP --> GS["GestorShaders (名前別キャッシュ)"]
 ```
 
@@ -152,6 +153,7 @@ flowchart LR
 - **21 の組み込みプログラム**:
   `malla`、`terreno`、`terreno_profundidad`、`impostor_hornear_albedo`、`impostor_hornear_normal`、`impostor`、`linea`、`sprite`、`particulas`、`ui3d`、`cielo`、`cubemap`、`profundidad`、`profundidad_cubo`、`resaltado_silueta`、`resaltado_silueta2d`、`resaltado_distancia`、`resaltado_borde`、`copia_pantalla`、`hiz_reducir`、`efecto_paso`。
 - **マテリアルごとの透過とカスタムシェーダー**: `"malla"` は `uTime`、`uUseTextureAlpha`、`uAlphaCutoff` を提供します（`IMaterial::ModoTransparencia`: `Opaco`、`discard` による `RecorteAlfa`、アルファブレンドと `DepthMask = OFF` による `Transparente`）。`CacheShadersMaterial` は `#include "iluminacion"` 対応のカスタム `.frag` および任意 `.vert` をマテリアル単位でコンパイルし、`500 ms` ホットリロード、エラーキャッシュ、`"malla"` への自動フォールバックを行います。
+- **パスごとのマテリアル**: オブジェクトパスは各領域のマテリアルをオブジェクトごとに 1 回解決し（`MeshRenderer::resolverMateriales`）、ソート、インスタンス化、静的バッチ、描画に使う。`MeshRenderer` は `IMaterial::revision`（`Material` の各セッターとディスクからの読み込みで更新）とテクスチャ世代（パージや `TextureManager` の変更）が変わらない限り、マテリアルごとに 4 つのスロットの GPU テクスチャを保持する。
 
 ### シェーダー別テクスチャユニットマップ
 
@@ -179,7 +181,7 @@ flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + 3D リスナー同期 + FrameContext"]
     F2["2. SceneRenderer::render() — CronometroEstadisticas と abrirPasadaEscena() を開始"]
     F3["3. PasadaSombras::ejecutar() (フレームあたり 1 回)<br/>最大 4 プロジェクター (平行+近傍) · 静的/動的 CacheSombras (copyDepthTarget) · インスタンシング + シャドウ LOD + テレイン"]
-    F4["4. dibujarViewportsPrevios()<br/>pintar==true の各 CameraComponent ごとに 400x250 FBO を描画"]
+    F4["4. dibujarViewportsPrevios()<br/>pintar==true の各 CameraComponent ごとに 400x250 FBO を描画（エディタのインターフェースがある場合のみ）"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. メイン描画先のルーティング<br/>(エフェクト FBO / パネル FBO / 深度用 destinoVentana_ / ウィンドウ FBO)"]
 
@@ -294,6 +296,7 @@ flowchart TD
   - 同一の `(celdaX, celdaZ)`（`24.0f` m セル）、`firmaMaterial`、`prioridadRender`、`flagsAtributos`（UV、タンジェント、UV2）、`particion`（バッチあたり上限 `65535` 頂点）を持つ異なるメッシュの静的サブメッシュを統合します。
   - 頂点（`M * p`）、法線（`transpose(inverse(M3)) * n`）、タンジェント／ビタンジェント（`M3 * t/b`）をワールド空間へ変換します。`det(M3) < 0` の場合は `(tri[1], tri[2])` の巻き順を反転し、`uModel = 単位行列` で表面方向を維持します。
   - ID、`mesh->idInstancia`、範囲、シグネチャ、行列に対する FNV-1a 64 ビットハッシュ `huellaPiezasLote` を計算します。変化がなければ再構築や VBO 再アップロードを行わずに `Mesh` とその `MeshGPU` を再利用し、`120` フレーム未使用のエントリは `MeshRenderer::descartarMallaGpu()` を通知して破棄します。
+  - ビューごとにキャッシュ（`CacheLotesPorVista`）を持つ。メインパスと各カメラのプレビューはそれぞれのカメラでカリングし異なるピースを見る。ビューごとにキャッシュを分けるので、同じセルとマテリアルの 2 つのビューが毎フレームバッチを焼き直すことはない。そのフレームで描画されなかったプレビューのキャッシュは `MeshGPU` ごと追い出される。
 - **`Clusteres`（`Rendering/Mallas/Clusteres.{h,cpp}`）**:
   - `meshoptimizer` でメッシュレットを構築（`64` 頂点／`124` 三角形、または細粒度モード `32`/`32`）し、ガードバンド（`margenFrustum = 0.15f`）+ 近距離プリロード（`radioCercano = 2.5f`）、法線コーン、Hi-Z で可視性を評価します。可視インデックスが領域全体の `>= 95%` に達した場合は単一ドローコールで領域全体を描画します。
 - **`OclusionHiZ`（`OclusionHiZ.{h,cpp}` + `PiramideProfundidad.{h,cpp}`）**:
@@ -311,8 +314,9 @@ flowchart TD
 - **CDLOD テレイン（`Rendering/Terreno/`）**:
   - `QuadtreeTerreno` が `kCeldasGrilla = 32` の `(2^n + 1)` グリッド上で可視ノードを選択し、Strugar のジオモーフィング（`kInicioMorph = 0.66f`）を適用して、単一の `33×33` メッシュ上のインデックス範囲指定により個別クアドラントを描画します。
   - `TerrenoRenderer` はブラシ編集時に部分更新（`subirRegion`、`subirPinturaRegion`）を適用し、確率的アンチタイリング（`textureGrad`）付きトライプラナーマッピングを使用し、`120` フレーム未使用のキャッシュを解放します。
-- **2D（`SpriteRenderer`、`TilemapRenderer`）**: `"sprite"` シェーダーを共有し、アルファブレンド有効・`DepthMask = OFF` でワールド `Z` 昇順に描画します。`TilemapRenderer` はタイルマップの `id` ごとに単一の GPU メッシュをベイクし、`revision` が変化した場合のみ再構築します。
-- **パーティクル（`ParticulasRenderer`）**: `const PerfilParticula*` ごとに 1 つの `GpuParticulasBatch` を使用します。パス 0 はビュー空間 Z の奥から手前順でアルファブレンド、パス 1 はカメラ正対ビルボードへ加算ブレンド（`BlendMode::Additive`）で描画します。
+  - バックエンドがインスタンス化に対応し、ノードごとのライトがない場合、同じインデックス範囲（ノード全体または同じクアドラント）の連続したノードを 1 回のインスタンス呼び出しで描き、各コピーの `uNodo` と `uMorph` を属性 `7..10` の列 0 と 1 に入れる。まとめるのは連続したノードだけなので、ラスタライズ順は選択の順と同じである。深度パスも同様で、インスタンス化がなければ 1 つずつ描く。
+- **2D（`SpriteRenderer`、`TilemapRenderer`）**: `"sprite"` シェーダーを共有し、アルファブレンド有効・`DepthMask = OFF` でワールド `Z` 昇順に描画します。`TilemapRenderer` はタイルマップの `id` ごとに単一の GPU メッシュをベイクし、`revision` が変化した場合のみ再構築します。 テクスチャ、フィルター、領域、色合いが同じ連続したスプライト（`agruparSpritesContiguos`）は、ラスタライズ順を保つ 1 回のインスタンス呼び出し（属性 `7..10`、`uInstanciado = 1`）で描く。インスタンス化がなければ 1 つずつ描く。
+- **パーティクル（`ParticulasRenderer`）**: `const PerfilParticula*` ごとに 1 つの `GpuParticulasBatch` を使用します。パス 0 はビュー空間 Z の奥から手前順でアルファブレンド、パス 1 はカメラ正対ビルボードへ加算ブレンド（`BlendMode::Additive`）で描画します。 グループは各パーティクルが `SistemaParticulas` のテーブルに持つプロファイルと専用パスのインデックスで作り、プロファイルのアドレスとパスの順に描く。
 - **3D SDF Canvas（`CanvasRenderer3D`、`AtlasFuente`、`GeometriaCanvas`）**: `AtlasFuente` が `stb_truetype` を用いて `NotoSans-Regular.ttf` から単一チャネル SDF アトラス（幅 `1024 px`、輪郭 `128`）を生成し、`GeometriaCanvas` が連続区間（`Color`、`Imagen`、`Texto`）を `PlanoCanvas` 上のクワッドに結合して `"ui3d"`（`0.5` での `fwidth` smoothstep）で描画します。
 - **選択ハイライト（`ResaltadoSeleccion` + `SceneRendererResaltado.cpp`）**: 補助レンダーターゲットを用いた 3 パス処理（`resaltado_silueta`/`resaltado_silueta2d` → 水平 `resaltado_distancia` → 垂直 `resaltado_borde` により、可視時は外側ハロー、遮蔽時は斜線破線輪郭を描画）。
 - **ポストプロセス（`PasadaEfectos` + `EfectosPantalla` + `ResolucionEfectos` + `ReflexionUniforms`）**:

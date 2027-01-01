@@ -35,6 +35,7 @@ Implementación de `IPhysicsBackend` sobre un `btDiscreteDynamicsWorld` de Bulle
 | `void addRigidBody(RigidBody * body) override` | Registra el cuerpo (si tiene cuerpo de Bullet), lo inserta en el mundo si corresponde, fuerza `DISABLE_SIMULATION` si su simulación no está activa y le aplica la gravedad vigente del mundo. |
 | `void removeRigidBody(RigidBody * body) override` | Quita el cuerpo del registro y, si estaba insertado, del mundo de Bullet, y olvida todos los contactos de su collider. |
 | `std::vector<EventoContacto> tomarEventosContacto() override` | Devuelve los eventos de contacto acumulados en el último paso y vacía la lista interna. |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida) override` | Deja en `salida` los eventos de contacto acumulados en el último paso intercambiando su almacenamiento con la lista interna, que queda vacía; ninguno de los dos vectores pierde su capacidad. |
 | `void fijarGravedad(float x,float y,float z) override` | Fija la gravedad del mundo de Bullet y la propaga a cada cuerpo registrado mediante `aplicarGravedadMundo`. |
 | `void gravedad(float & x,float & y,float & z) const override` | Escribe en `x`, `y`, `z` la gravedad actual del mundo; sin mundo devuelve (0, `kGravedadPorDefectoY`, 0). |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) override` | Aplica la configuración, sincroniza los cuerpos y lanza un rayo desde el origen en la dirección dada hasta `alcance`, limitado a las capas de `mascaraCapas`. Devuelve el impacto más cercano con distancia, punto, normal y el collider golpeado (el sub-collider exacto si el cuerpo es compuesto); sin impacto, `impacto` queda en `false`. |
@@ -182,6 +183,7 @@ Interfaz del backend de simulación física que usa `PhysicsEngine`: paso de sim
 | `virtual void addRigidBody(RigidBody * body) = 0` | Registra un `RigidBody` en el mundo físico. Virtual pura. |
 | `virtual void removeRigidBody(RigidBody * body) = 0` | Quita un `RigidBody` del mundo físico. Virtual pura. |
 | `virtual std::vector<EventoContacto> tomarEventosContacto() = 0` | Devuelve y consume los eventos de contacto generados por el último paso. Virtual pura. |
+| `virtual void tomarEventosContacto(std::vector<EventoContacto> & salida)` | Reemplaza el contenido de `salida` con los eventos de contacto del último paso y los consume, para que quien llama en cada cuadro conserve la capacidad del vector. La implementación por defecto copia el resultado de `tomarEventosContacto()`. |
 | `virtual void fijarGravedad(float x,float y,float z) = 0` | Fija la gravedad global del mundo. Virtual pura. |
 | `virtual void gravedad(float & x,float & y,float & z) const = 0` | Escribe la gravedad global actual en los tres parámetros de salida. Virtual pura. |
 | `virtual ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas) = 0` | Lanza un rayo desde el origen en la dirección dada hasta `alcance`, contra las capas de `mascaraCapas` (bit 0 = capa 0), y devuelve el impacto. Virtual pura. |
@@ -207,6 +209,7 @@ Fachada del mundo físico que usa el resto del motor sin exponer Bullet. Posee u
 | `void addRigidBody(RigidBody * body)` | Registra el cuerpo en el backend, si existe. |
 | `void removeRigidBody(RigidBody * body)` | Quita el cuerpo del backend, si existe. |
 | `std::vector<EventoContacto> tomarEventosContacto()` | Devuelve y consume los eventos de contacto del backend; sin backend devuelve un vector vacío. |
+| `void tomarEventosContacto(std::vector<EventoContacto> & salida)` | Reemplaza el contenido de `salida` con los eventos de contacto del backend y los consume; sin backend deja `salida` vacía. |
 | `void fijarGravedad(float x,float y,float z)` | Fija la gravedad global en el backend, si existe. |
 | `void gravedad(float & x,float & y,float & z) const` | Escribe la gravedad del backend en los parámetros de salida; sin backend devuelve (0, `kGravedadPorDefectoY`, 0). |
 | `ResultadoRaycast raycast(float ox,float oy,float oz,float dx,float dy,float dz,float alcance,std::uint32_t mascaraCapas=0xFFFFFFFFu)` | Delega el raycast en el backend contra las capas de `mascaraCapas` (todas por defecto); sin backend devuelve un resultado sin impacto. |

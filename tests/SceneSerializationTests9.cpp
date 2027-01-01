@@ -668,6 +668,8 @@ int main() {
     rigidBodySerializaPropiedadesNuevas();
     sensorDetectaSinRespuestaYPlano2D();
     gestionDeObjetosDesdeScripts();
+    nombresDeObjetosDesdeScripts();
+    posicionDeFuenteEspacial();
     siembraPorDimension();
     proyeccionDeCamara();
     spriteRendererSerializaRoundTrip();
@@ -700,6 +702,25 @@ int main() {
     nivelesDetalleAutomaticos();
     clusteresDeMallasGrandes();
     uvLightmapConXatlas();
+    reparentarActualizaElOrdenPorEtiqueta();
+    cambiarIdMantieneElIndicePorId();
+    transformsDerivadosYActivoEnJerarquia();
+    dibujoDepuracionMallaCollider();
+    cargaFob2ConComponentesDesconocidos();
+    validacionDelIndiceDeSnapshot();
+    editorPorCuadroSinDibujar();
+    busquedaPorIdIgualQueLaVista();
+    getComponentPorBaseYOrdenDeInsercion();
+    vistaPlanaConMuchosHermanos();
+    identidadDeObjetosEnLaEscena();
+    listasLargasDelEditor();
+    snapshotDePlayConBytesFijos();
+    binarioDeObjetoEnFlujoIgualQueEnArchivo();
+    snapshotDePlayEnMemoriaIgualQueEnDisco();
+    validacionDelSnapshotEnMemoria();
+    undoSobreviveSnapshotEnMemoria();
+    recorridosPorTipoEnPreorden();
+    transformGlobalEscritoPorSetters();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

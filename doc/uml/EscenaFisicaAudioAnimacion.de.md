@@ -18,12 +18,18 @@ classDiagram
         -ownedGameObjects: vector~unique_ptr~GameObject~~
         -entitys: ArbolEnlazado~GameObject*~
         -gameObjects: ListaDE~GameObject*~
-        -indicePorHandle_: unordered_map~uint64_t, GameObject*~
+        -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
+        -pasadaTransforms_: uint64_t
+        -slotsLibres_: vector~uint32_t~
+        -slotPorHandle_: unordered_map~uint64_t, uint32_t~
         -posicionPorObjeto_: unordered_map~GameObject*, Position*~
         -indicePorId_: unordered_map~int, GameObject*~
         -indicePorEtiqueta_: unordered_map (etiqueta → objetos)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +40,10 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #pasadaGlobal_: uint64_t
+        #globalDePasada_: Transform*
+        #consultasPorTipo_: vector~ConsultaPorTipo~
+        #contadorCambiosComponentes_: uint64_t*
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -42,6 +52,12 @@ classDiagram
         -tag_: string
         -state: bool
         -dirty_: bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class SimpleObject
     class ObjetoEscena
@@ -69,6 +85,7 @@ classDiagram
     GameObject <|-- SimpleObject
     SimpleObject <|-- ObjetoEscena
     SceneRegistry *-- GameObject : ownedGameObjects
+    SceneRegistry *-- VistasComponentes
     SceneRegistry *-- ObjetoEscena : Wurzel
     ObjetoEscena *-- PropiedadesEscena
     Entity *-- Component : componentOwners
@@ -80,17 +97,21 @@ classDiagram
     EditorController --> EventBus : veröffentlicht Änderungen
 ```
 
-- **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`indicePorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden.
+- **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`slotPorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden. `cambiarId()` ändert die ID eines registrierten Objekts, hält `indicePorId_`, `idsLibres_` und die höchste gesehene ID aktuell und lehnt IDs ab, die bereits ein anderes Objekt verwendet. `indicePorIdCoincideConVista()` zeigt an, dass die lineare Ansicht aktuell ist und keine ID wiederholt vorkommt (`idsRepetidos_`); dann löst `objetoPorId` der Skripte mit `getObjectByID` dasselbe Objekt auf wie der Durchlauf der Ansicht.
+- **Dichte Slots und Identität**: Jedes registrierte Objekt belegt einen Slot in `slots_` (Objekt und `ObjetoHandle`); `slotPorHandle_` führt vom Handle zum Slot, und `slotsLibres_` speichert die Slots gelöschter oder mit `takeSubtree()` entnommener Objekte, die wiederverwendet werden, bevor der Vektor wächst. Da sich ein `ObjetoHandle` nie wiederholt, dient es als Generation: `resolver()`/`contiene()` vergleichen das im Slot gespeicherte Handle, sodass ein neues Objekt an der Adresse eines gelöschten mit dessen Handle nicht besteht, obwohl `contains()` (nach Adresse) es akzeptiert. Ein mit `restoreSubtree()` wiederhergestelltes Objekt behält sein Handle und belegt einen freien Slot. `slotDe()`, `objetoEnSlot()`, `handleEnSlot()` und `capacidadSlots()` stellen die Slots bereit. Wer Objekte über Frames hinweg speichert (verzögerte Skriptanforderungen, angeforderte Kamera, szenenübergreifend persistente Objekte, Anker und Zwischenablage des Baums), speichert auch das Handle und prüft damit.
+- **Ansichten pro Komponententyp**: `VistasComponentes` (im Besitz von `SceneRegistry`) hält für jeden mit `vistaComponentes<T>()` angeforderten Typ eine dichte Liste von `ParComponente` (Objekt, Komponente) in der Reihenfolge der linearen Ansicht und innerhalb eines Objekts in Einfügereihenfolge vor, ohne die Wurzel. Jedes registrierte Objekt erhält die Adresse von `revisionComponentes_` (`Entity::fijarContadorCambiosComponentes`) und erhöht sie bei jedem Hinzufügen, Entfernen oder Herauslösen einer Komponente; zusammen mit der strukturellen Revision entscheidet sie, wann die Ansichten neu aufgebaut werden, alle in einem einzigen Durchlauf. `recorrerConComponente<T>()` besucht die Objekte mit einem `T` über die Ansicht, wenn sie die lineare Ansicht der Registry erhält, und sonst über die Liste; Lichter, Terrains, Tilemaps, Sprites, Canvas, Skripte, Emitter und Starrkörper verwenden sie. Der Hauptdurchgang des Renderings und `GameObject::update` durchlaufen weiterhin alle Objekte.
 - **`ObjetoEscena`**: Wurzel der Registrierung (`id = 0`, Name `Scene`), zusammen mit ihrer `PropiedadesEscena` erzeugt.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, vergeben aus dem atomaren Zähler `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` und `dirty_`.
 - **`CatalogoComponentes`** (Singleton): 42 `DescriptorComponente`; `ComponentFactory` erzeugt jede Komponente anhand ihres persistierten Namens.
 - **`EventBus`** (Eigentum von `GameScene`): Ereignisse mit `ObjetoHandle` und maximaler Emissionstiefe 16 (`kMaxProfundidadEmision`).
 
 ### Technische Regeln für `Entity`, `GameObject` und `SceneRegistry`
-- **Eigentümerschaft und Ansichten**: `SceneRegistry::ownedGameObjects` ist der alleinige Eigentümer der `GameObject`-Instanzen. `ArbolEnlazado<GameObject*>` und `ListaDE<GameObject*>` sind nicht-besitzende Ansichten, die bei Bedarf (`viewDirty`) neu aufgebaut und beim Batch-Laden (`iniciarCargaLote()`/`finalizarCargaLote()`) zusammengefasst werden.
+- **Eigentümerschaft und Ansichten**: `SceneRegistry::ownedGameObjects` ist der alleinige Eigentümer der `GameObject`-Instanzen. `ArbolEnlazado<GameObject*>` und `ListaDE<GameObject*>` sind nicht-besitzende Ansichten, die bei Bedarf (`viewDirty`) neu aufgebaut und beim Batch-Laden (`iniciarCargaLote()`/`finalizarCargaLote()`) zusammengefasst werden. Die lineare Ansicht wird mit `ArbolEnlazado::recorrerDescendientesPreorden` neu aufgebaut, einem Preorder-Durchlauf, der nicht jede Position unter ihren Geschwistern prüft.
 - **Globales Transform (`Entity::getGlobalTransform()`)**:
   1. Besitzt die Entität ein aktives `SocketHueso` und ihr Elternteil ein `AnimadorEsqueletico`, wird `obtenerMatrizHueso()` abgefragt und `mGlobal = mParent * mHueso * mLocal` berechnet.
-  2. Ist das Elternteil die Identität, greift ein O(1)-Schnellpfad; andernfalls werden die 10 lokalen und Eltern-Floats per `memcmp` mit `cacheGlobal_` verglichen und `mParent * mLocal` nur bei einer Änderung neu berechnet und zerlegt.
+  2. Ist das Elternteil die Identität, greift ein O(1)-Schnellpfad und das lokale `Transform` wird zurückgegeben; andernfalls werden das verwendete lokale `Transform` und das globale des Elternteils mit ihren Revisionen (`Transform::getRevision()`) mit `cacheGlobal_` verglichen und `mParent * mLocal` nur neu berechnet und zerlegt, wenn sich eines davon geändert hat. Das `Transform` wird nur über seine Setter oder beim Lesen der Binärdatei geschrieben, die bei einer Wertänderung eine neue Revision nehmen; seine Getter geben `const float*` zurück.
+  3. `SceneRegistry::actualizarTransformsGlobales()` (in `GameScene::update` vor dem Ausstoßen der Partikel und in `GameScene::gameScene` vor dem Sammeln der Lichter) berechnet die globalen Transforms in Vorordnung über die lineare Ansicht, jedes aus dem bereits berechneten globalen Transform des Elternteils, und hält sie fest. Solange sich keine `Transform`-Revision und keine Hierarchie (Elternteil, Ursprungs-Transform oder Komponenten) ändert, gibt `getGlobalTransform()` das festgehaltene Ergebnis zurück, ohne die Eltern hinaufzugehen. Objekte mit `SocketHueso` und ihre Nachkommen werden nicht festgehalten.
+- **Abfragen nach Typ (`Entity::getComponent<T>`)**: Sie geben die erste Komponente in Einfügereihenfolge zurück, die ein `T` ist oder von `T` abgeleitet ist (`getComponent<Collider>()` findet jeden Collider). Das Ergebnis, auch ein fehlendes, bleibt in `consultasPorTipo_` und wird bei jedem Hinzufügen, Entfernen oder Herauslösen von Komponenten und in `clearComponents` verworfen.
 - **Eindeutigkeit von Komponenten (`Entity::addComponent`)**:
   - Nur eine von `Collider` abgeleitete Komponente pro Entität (`esCollider == true`).
   - Mehrere Instanzen sind nur dann erlaubt, wenn `permiteMultiples == true`: `Script`, `EfectoPantalla`, `InterfaceComponent`, `InterfazGrafica`.
@@ -118,7 +139,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>relative Pfade zu src&lt;Proyecto&gt;/ (Mesh, 4 Texturen, scripts[],<br/>6 Skybox-Seiten, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["BBDDObjetos.txt in std::ios::binary öffnen (exaktes Look-Ahead)<br/>GuardCargaLote + ObjectN&lt;int&gt;.db validieren"]
-    L1 --> L2["loadEntity(): erkennt das Format FOB2 v2 oder das Format v1<br/>ComponentFactory::create(nombreSimpleTipo) + unbekannte per payloadLen überspringen<br/>onLoaded(owner) auf allen Komponenten nach Registrierung aufrufen"]
+    L1 --> L2["loadEntity(): erkennt das Format FOB2 v2 oder das Format v1<br/>ComponentFactory::create(nombreSimpleTipo) + unbekannte per payloadLen überspringen<br/>v2: Lesen jeder Komponente auf ihre payloadLen begrenzt (AdaptadorFlujo::LimitePayload)<br/>onLoaded(owner) auf allen Komponenten nach Registrierung aufrufen"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (Vorrang vor .db)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + Caches bereinigen"]
 ```
@@ -144,8 +165,8 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (vor den Skripten: die Klicks des Frames erreichen die Skripte im selben Frame)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. Reset oder Flanke von start?"}
-    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (kürzt Undo)<br/>-> inputScripts.avanzarFrame() und Rückkehr"]
-    R_IN["Play-Start (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm oder tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
+    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (kürzt Undo)<br/>-> inputScripts.avanzarFrame() und Rückkehr"]
+    R_IN["Play-Start (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (im Speicher)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Play-Ende (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (kürzt Undo)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (Umgebungslicht + Schwerkraft bei Änderung)"]
     U8["8. Falls start && !gizmoInUse && !simulacionPausada:<br/>phisics->stepSimulation(dtJuego) + detectorColisionesSinCuerpo_->detectar()<br/>onCollision* und EventosScript::emitirColision() dispatchen"]
@@ -185,7 +206,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>und verwirft Paare statisch/kinematisch gegen statisch/kinematisch
     Note over PE: 3. Extrahiert Manifolds (Distanz <= 0.01f), markiert enSuelo (|normal.y|>0.5),<br/>   sortiert kanonische Paare (min, max), wählt größten Impuls,<br/>   vergleicht gegen contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: X-Sweep (Sweep-and-Prune) + Ebenenmaske + btCollisionWorld::contactPairTest<br/>für Paare, bei denen mindestens ein Collider keinen RigidBody besitzt (esSensor=true)
     GS->>EVT: notificarContacto() bei beiden Eigentümern + EventosScript::emitirColision()
@@ -232,7 +253,7 @@ Speicherort: `src/Navegacion/NavGrid2D.{h,cpp}`.
 Speicherort: `src/Particulas/{ParametrosEmisor,Particula}.h`, `src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`, `src/Particulas/Perfil/`.
 
 - `SistemaParticulas`: deterministische reine CPU-Simulation mit `std::mt19937` und begrenzter FIFO-Warteschlange (`kPresupuestoPorDefecto = 4000`; bei Überlauf wird der älteste Partikel entfernt).
-- Jeder Schritt `actualizar(dt)` integriert Dämpfung `v /= (1 + rozamiento * dt)`, Schwerkraft `v += g * dt`, Position sowie Rotation und wertet die Größen- und Farbkurven des `shared_ptr<const PerfilParticula>` aus (unterstützt die Atlas-Modi `Vida`/`Azar`/`Bucle` sowie Alpha- oder additives Blending).
+- Jeder Schritt `actualizar(dt)` integriert Dämpfung `v /= (1 + rozamiento * dt)`, Schwerkraft `v += g * dt`, Position sowie Rotation und wertet die Größen- und Farbkurven des Profils jedes Partikels, das die Profiltabelle von `SistemaParticulas` hält, solange noch ein Partikel davon lebt (das Partikel speichert seinen `indicePerfil` und die ID seiner eigenen Textur), aus (unterstützt die Atlas-Modi `Vida`/`Azar`/`Bucle` sowie Alpha- oder additives Blending).
 
 ---
 

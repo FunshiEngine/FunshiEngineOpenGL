@@ -67,6 +67,8 @@
 | `virtual void update(float deltaTime)` | Если объект активен в иерархии, синхронизирует `RigidBody` с физикой и обходит компоненты, вызывая `actualizar` в скриптах и `onUpdate` во всех. |
 | `bool saveEntity(std::string filename) override` | Сериализует объект в файл `ObjectN<id>.db` внутри папки `filename`. Возвращает `false`, если не удалось открыть или записать. |
 | `bool loadEntity(std::string filename) override` | Считывает объект из файла `ObjectN<id>.db` папки `filename`. Возвращает `false`, если файл не удалось открыть. |
+| `bool saveEntity(std::ostream & salida)` | Записывает в `salida` те же байты, что `saveEntity(filename)` оставляет в `ObjectN<id>.db`. Возвращает `false`, если поток не в исправном состоянии в начале или оказывается в состоянии ошибки. |
+| `bool loadEntity(std::istream & entrada)` | Читает объект из `entrada` так же, как `loadEntity(filename)` из его файла. Возвращает `false`, если поток не в исправном состоянии в начале. |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 
@@ -88,8 +90,18 @@
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Создаёт `SimpleObject` с именем по умолчанию `Objeto N`, выбирая первый свободный номер в дереве `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Создаёт `SimpleObject` с `nombre`; если имя уже используется в дереве `raiz`, добавляет числовой суффикс начиная с 2, а если оно пустое, использует имя по умолчанию `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Создаёт безымянный `SimpleObject` для вызывающего, который сразу даёт ему имя, и продвигает счётчик `Objeto N` так же, как `createSimpleObject(raiz)`, чтобы последующие имена по умолчанию не менялись. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Какие имена вида `base` и `base N` заняты: используется ли сама база и какие числа N заняты.
+
+| Функция | Описание |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Отмечает базу как занятую, если `nombre` равен `baseBuscada`, или добавляет его номер, если `nombre` имеет вид `baseBuscada N`; пустые имена игнорирует. |
+| `int primerLibreDesde(int desde)` | Сортирует занятые номера и возвращает первое N не меньше `desde`, для которого `base N` свободно. |
 
 #### Свободные и внутренние функции
 
@@ -98,6 +110,9 @@
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Добавляет в `nombres` непустые имена `nodo` и всего его поддерева. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Возвращает все непустые имена дерева `raiz`, который может быть null. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Возвращает первое имя `base N`, не используемое в дереве `raiz`, начиная проверку с `contador`, и обновляет `contador` выбранным номером. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Возвращает `true`, если `nombre` — это ровно `base`, пробел и число не меньше 1, записанное так, как его записывает `std::to_string` (без знака и ведущих нулей), и помещает это число в `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Отмечает в `uso` имена `nodo` и всего его поддерева, равные `base` или `base N`, не копируя их. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Устанавливает `contador` в то же значение, что и `porDefecto(base, contador, raiz)`, — первое свободное `base N`, начиная с `contador`, не собирая имя и не копируя имена дерева. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +281,7 @@
 | `void setReproduccionAutomatica(bool b)` | Указывает, воспроизводится ли клип автоматически при входе в play. |
 | `bool isEspacial() const` | Возвращает `true`, если звук пространственный (3D), и `false`, если глобальный (2D). |
 | `void setEspacial(bool b)` | Выбирает между пространственным (3D, `true`) и глобальным (2D, `false`) звуком. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Если звук пространственный и звучит, передаёт движку текущую глобальную позицию `owner` для текущего handle; иначе ничего не делает. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Если звук пространственный и звучит, передаёт движку текущую глобальную позицию `owner` для текущего handle; иначе ничего не делает. Ставит позицию в очередь, только если она изменилась с последней отправленной для того же handle и движка; после каждого `reproducir` или `detener` следующая отправляется всегда. |
 | `void reproducir()` | Останавливает предыдущее воспроизведение и ставит в очередь движка воспроизведение клипа с настроенными громкостью и зацикливанием, сохраняя возвращённый handle. Если движок не назначен, выводит предупреждение в `std::cerr` и не воспроизводит. |
 | `void detener()` | Останавливает в движке звук текущего хэндла, если он есть, и помечает компонент как не воспроизводящийся. |
 | `bool isReproduciendo() const` | Возвращает `true`, если последнее воспроизведение получило допустимый handle и не было остановлено из компонента. |
@@ -366,13 +381,18 @@
 | `void olvidarContacto(const Collider * otro)` | Удаляет `otro` из списка контактов, например когда он покидает физический мир. |
 | `std::size_t cantidadContactos() const` | Возвращает количество соприкасающихся коллайдеров. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Возвращает контактирующий коллайдер в позиции `indice` или `nullptr`, если позиция вне диапазона. |
-| `Transform getGlobalTransform() const` | Возвращает по значению глобальный transform коллайдера: глобальную матрицу владельца, умноженную на локальный transform; без владельца использует transform родителя, а без того и другого возвращает копию локального transform. |
+| `Transform getGlobalTransform() const` | Возвращает по значению глобальный transform коллайдера: глобальную матрицу владельца, умноженную на локальный transform; без владельца использует transform родителя, а без того и другого возвращает копию локального transform. Глобальный transform владельца запрашивается при каждом вызове; композиция выполняется через `componerConPadre`, который повторно использует результат, если ничего не изменилось. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Компонует `padre` с локальным transform и раскладывает матрицу в новый `Transform` (если она не конечна, остаётся значение по умолчанию). Если путь и 10 значений родителя и локального transform побитово совпадают с предыдущим вызовом, возвращает сохранённую копию без пересчёта. |
 | `btCollisionShape * getCollisionShape()` | Возвращает форму Bullet (невладеющий указатель), создавая её с помощью `createCollisionShape` при первом обращении; если производный класс возвращает `nullptr`, использует `btSphereShape` текущего радиуса. Форма существует, пока существует коллайдер или пока она не станет недействительной. |
 | `void invalidateCollisionShape()` | Уничтожает кэшированную форму Bullet, чтобы она была перестроена при следующем `getCollisionShape`; тот, у кого есть твёрдое тело с этой формой, должен его перестроить. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Чисто виртуальный метод: каждый производный класс рисует свой каркас заданным цветом RGBA или зелёным по умолчанию, если цвет равен null. |
 | `virtual bool soloEstatico() const` | Возвращает, допускает ли форма только статическое тело (`RigidBody` симулирует её с массой 0); в базовом классе возвращает `false`. |
 | `virtual bool isCollision(Collider * other)` | Возвращает `true`, если расстояние между глобальными позициями обоих коллайдеров меньше суммы их радиусов; возвращает `false`, если `other` нулевой. |
 | `~Collider() = default` | Виртуальный деструктор по умолчанию, определённый в `.cpp` для уничтожения пакета линий каркаса, формы Bullet и локального transform. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Последний глобальный transform, скомпонованный коллайдером: признак действительности, использованный путь (владелец или transform родителя), 10 значений родителя и локального transform в этом вычислении и результат.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +401,7 @@
 | Функция | Описание |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Возвращает `v`, ограниченное диапазоном от 0 до 1, или `defecto`, если `v` не конечно. |
+| `void capturarTransform10(Transform * t,float out[10])` | Копирует в `out` 10 значений, которые читает `buildMatrixFromTransform`: перенос (3), поворот как угол и ось (4) и масштаб (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +449,8 @@
 | `bool soloEstatico() const override` | Возвращает `true` в вогнутом режиме, поскольку Bullet не симулирует треугольные сетки в динамических телах. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Строит форму на основе `Model` владельца: в вогнутом режиме — `btBvhTriangleMeshShape` с невырожденными треугольниками сетки; в выпуклом режиме — выпуклую оболочку вершин, упрощённую согласно конфигурации производительности. Возвращает `nullptr` без владельца, без модели или без допустимых треугольников. |
 | `~MallaCollider()` | Освобождает форму коллизии раньше треугольной сетки, на которую эта форма ссылается. |
-| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным замкнутую ломаную из точек выпуклой оболочки; если форма не является оболочкой, рисует ограничивающий бокс модели или, если его нет, бокс размером с радиус. |
+| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным замкнутую ломаную из точек выпуклой оболочки; если форма не является оболочкой, рисует ограничивающий бокс модели или, если его нет, бокс размером с радиус. Линии оболочки сохраняются между отрисовками и перестраиваются только при пересоздании формы или смене цвета; рамка строится при каждой отрисовке. |
+| `const LineBuilder * lineasDepuracion() const` | Возвращает линии каркаса, построенные в последнем вызове `dibujarCollider`, или `nullptr`, если отрисовки ещё не было. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +492,12 @@
 
 | Функция | Описание |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Создаёт коллайдер с указанными радиусом, transform родителя и владельцем. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Создаёт коллайдер с указанными радиусом, transform родителя и владельцем. Добавляет экземпляр к счётчику живых `TilemapCollider`. |
+| `~TilemapCollider() override` | Вычитает экземпляр из счётчика живых `TilemapCollider`. |
+| `static int instanciasVivas()` | Возвращает количество живых `TilemapCollider` в процессе; при 0 `EditorController::sincronizarTilemaps` не обходит сцену. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Создаёт составную форму с `btBoxShape` полуглубиной 0,5 для каждого бокса и выдавленной `btConvexHullShape` для каждого полигона тайлмапа и сохраняет использованную ревизию; без тайлмапа возвращает пустую составную форму. |
-| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным рёбра каждого бокса и каждого выдавленного полигона тайлмапа; ничего не делает без владельца или без тайлмапа. |
+| `void dibujarCollider(const float color[4]) override` | Рисует в глобальном transform заданным цветом или зелёным рёбра каждого бокса и каждого выдавленного полигона тайлмапа; ничего не делает без владельца или без тайлмапа. Линии сохраняются между отрисовками и перестраиваются только при смене тайлмапа, его ревизии или цвета. |
+| `const LineBuilder * lineasDepuracion() const` | Возвращает линии каркаса, построенные в последнем вызове `dibujarCollider`, или `nullptr`, если отрисовки ещё не было. |
 | `bool sincronizar()` | Если ревизия тайлмапа изменилась с момента последнего построения, инвалидирует форму коллизии и возвращает `true`; иначе возвращает `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -503,6 +528,7 @@
 | Функция | Описание |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | Обходит слои тайлмапа с коллизией, применяя их позицию, поворот и масштаб, и возвращает боксы (объединяя в участки смежные тайлы с полным боксом в каждой строке и добавляя прямоугольники) и многоугольники тайлов. Возвращает пустой набор, если тайлсет недопустим. |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | Очищает `builder` и добавляет в него цветом `trazo` рёбра форм столкновений тайлмапа в его локальном пространстве: каждый ящик — как призму из 12 рёбер, повёрнутую по Z, а каждый многоугольник — выдавленным по Z, с верхними, нижними и вертикальными рёбрами. |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -575,13 +601,22 @@
 | `bool tienePoseValida() const` | Возвращает `true`, если матрицы костей уже вычислены. |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | Записывает в `outMatrizModelo` глобальное преобразование (в пространстве модели, без матрицы смещения) указанной кости при последнем вычислении. Возвращает `false`, если имя пусто, кости нет или позы ещё нет. |
 | `void marcarDibujado() const` | Отмечает, что анимированный меш был отрисован в этом кадре, чтобы следующее обновление считало его видимым. |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Продвигает конечный автомат и время клипа (с зацикливанием или окончанием клипа), вычисляет позу с помощью `EvaluadorEsqueleto`, смешивая с предыдущим клипом, если идёт переход, и формирует полные матрицы и матрицы камеры со скрытыми костями и их потомками, схлопнутыми в их опорную точку. |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | Продвигает конечный автомат и время клипа (с зацикливанием или окончанием клипа), вычисляет позу с помощью `EvaluadorEsqueleto`, смешивая с предыдущим клипом, если идёт переход, и формирует полные матрицы и матрицы камеры со скрытыми костями и их потомками, схлопнутыми в их опорную точку. Не сохраняет производные данные скелета между вызовами. |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | То же, что версия со ссылкой, но сохраняет между вызовами производные данные скелета (канал каждого узла по клипам, упорядоченность ключей, корневой узел, индекс клипа, карту костей и маску скрытых костей), пока вычисляется один и тот же объект, который при этом не должен изменяться. С другим скелетом или если прежний был уничтожен, вычисляет их заново; с нулевым указателем ничего не делает. |
 | `void onLoaded(GameObject & owner) override` | При загрузке сцены перезагружает граф состояний, если настроен путь. |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Получает меш `Model` владельца и, если у него есть скиннинг, запрашивает у `RitmoFueraDeCamara` время для вычисления в зависимости от того, был ли он отрисован, и от конфигурации качества; при необходимости вызывает `evaluar`. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Получает меш `Model` владельца и, если у него есть скиннинг, запрашивает у `RitmoFueraDeCamara` время для вычисления в зависимости от того, был ли он отрисован, и от конфигурации качества; при необходимости вызывает `evaluar`. Передаёт ему разделяемый скелет меша, чтобы производные данные сохранялись между кадрами. |
 | `void serializeComponent(std::ostream * file) override` | Записывает в двоичном виде маркер компонента, скорость, длительность смешивания, зацикливание, воспроизведение, активный клип, относительный путь к графу, параметры root motion и теней и список скрытых костей. |
 | `void deserializeComponent(std::istream * file) override` | Читает данные компонента, если распознаёт один из маркеров формата (`V1`, `V2` или `V3`); иначе перематывает поток и оставляет значения по умолчанию. Ограничивает слишком длинные строки, пропуская их, и по окончании сбрасывает время. |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | Возвращает индекс клипа с этим именем в скелете, 0, если имя пустое или не найдено, и -1, если в скелете нет клипов. |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | Применяет текущее состояние машины: назначает его скорость и воспроизводит его клип с его зацикливанием, используя `blendOverride` как длительность смешивания, если оно не отрицательно, или длительность состояния в противном случае. |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | Возвращает индекс клипа с этим именем из `cache`, если там хранится то же имя; иначе разрешает его через `resolverIndiceClip` и сохраняет. |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | Продвигает машину состояний и время клипа, вычисляет позу и применяет маску скрытых костей. С `conservar` использует и дополняет производные данные сохранённого скелета; без него вычисляет их при каждом вызове. |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | Отмечает в маске скрытых узлов узлы, имя которых есть в списке скрытых костей, и их потомков. |
+| `void olvidarEsqueleto()` | Отбрасывает сохранённый скелет и его производные данные: кэш вычислителя, индексы клипов, карту костей и маску. |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+Индекс клипа, разрешённый для имени на сохранённом скелете, вместе с именем и признаком действительности.
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 
@@ -888,28 +923,39 @@
 
 #### `class Transform`
 
-Компонент локального преобразования объекта: перенос, поворот в виде угла в градусах плюс ось и масштаб, с публичными копиями, возвращаемыми getter-ами, флагом `childsFreeze` (сериализуется) и `gizmoHabilitado` (только для редактора, не сериализуется).
+Компонент локального преобразования объекта: перенос, поворот в виде угла в градусах плюс ось и масштаб, флаг `childsFreeze` (сериализуется) и `gizmoHabilitado` (только для редактора, не сериализуется). Значения записываются только через сеттеры или при чтении из бинарного файла; геттеры возвращают массивы только для чтения, и каждое изменение берёт новую ревизию.
 
 | Функция | Описание |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Преобразует transform в `funshi::escena::Transform` и записывает его кодеком `FunshiEngineSceneSerialization`. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Читает `funshi::escena::Transform` кодеком `FunshiEngineSceneSerialization` (с маркером `TRF2` или без него) и применяет его. |
 | `funshi::escena::Transform aDatosEscena() const` | Возвращает данные transform как `funshi::escena::Transform`: позиция, поворот, масштаб и заморозка потомков. |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Копирует позицию, вращение, масштаб и заморозку дочерних объектов из `funshi::escena::Transform` и обновляет публичные копии. |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Копирует позицию, вращение, масштаб и заморозку дочерних объектов из `funshi::escena::Transform`, обновляет копии, возвращаемые геттерами, и берёт новую ревизию, если изменились позиция, вращение или масштаб. |
+| `void marcarCambio()` | Берёт новую ревизию из глобального (атомарного) счётчика. |
 | `Transform()` | Создаёт единичный transform: перенос 0, масштаб 1 и нулевой поворот. |
-| `void setTranslatef(float x,float y,float z)` | Устанавливает перемещение и обновляет его публичную копию. |
-| `void setRotatef(float angle,float x,float y,float z)` | Устанавливает вращение как угол в градусах и ось (x, y, z) и обновляет его публичную копию. |
-| `void setScalef(float x,float y,float z)` | Устанавливает масштаб и обновляет его публичную копию. |
-| `float * getTranslatef()` | Возвращает изменяемый указатель на публичную копию переноса (3 float). |
-| `float * getScalef()` | Возвращает изменяемый указатель на публичную копию масштаба (3 float). |
-| `float * getRotatef()` | Возвращает изменяемый указатель на публичную копию поворота (угол и ось, 4 float). |
+| `void setTranslatef(float x,float y,float z)` | Устанавливает перемещение и обновляет копию, возвращаемую `getTranslatef`; берёт новую ревизию, если какое-либо значение изменилось (побитовое сравнение). |
+| `void setRotatef(float angle,float x,float y,float z)` | Устанавливает вращение как угол в градусах и ось (x, y, z) и обновляет копию, возвращаемую `getRotatef`; берёт новую ревизию, если какое-либо значение изменилось (побитовое сравнение). |
+| `void setScalef(float x,float y,float z)` | Устанавливает масштаб и обновляет копию, возвращаемую `getScalef`; берёт новую ревизию, если какое-либо значение изменилось (побитовое сравнение). |
+| `const float * getTranslatef() const` | Возвращает перенос (3 float) только для чтения. |
+| `const float * getScalef() const` | Возвращает масштаб (3 float) только для чтения. |
+| `const float * getRotatef() const` | Возвращает поворот (угол и ось, 4 float) только для чтения. |
+| `std::uint64_t getRevision() const` | Возвращает ревизию позиции, вращения и масштаба: номер из глобального счётчика процесса, который берётся каждый раз, когда сеттер или чтение из бинарного файла меняют какое-либо значение, поэтому два `Transform` с одинаковой ревизией имеют одинаковые значения (копия `Transform` копирует его ревизию). 0 — `Transform` со значениями по умолчанию, который никогда не менялся. |
+| `static std::uint64_t revisionGlobal()` | Возвращает последнюю ревизию, выданную глобальным счётчиком: она меняется каждый раз, когда меняется любой `Transform` процесса. |
 
 #### Свободные и внутренние функции
 
 | Функция | Описание |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | Записывает в `outMatrix` матрицу «перенос на поворот вокруг оси на угол (если ось не почти нулевая) на масштаб» `Transform` в порядке столбцов из 16 float. |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Записывает в `outMatrix` матрицу «перенос на поворот вокруг оси на угол (если ось не почти нулевая) на масштаб» `Transform` в порядке столбцов из 16 float. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Раскладывает матрицу на перенос, вращение ось-угол и масштаб и записывает их в `Transform`. Ничего не изменяет, если матрица или результат содержат неконечные значения; если у какого-либо столбца масштаб почти нулевой, задаёт перенос, нулевое вращение и этот масштаб равным 0. |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### Свободные и внутренние функции
+
+| Функция | Описание |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | Возвращает `true`, если `n` чисел float в `a` и `b` различаются хотя бы одним битом (сравнение через `memcmp`). |
 
 ## Objetos/Componentes/Interfaz
 
@@ -1368,7 +1414,7 @@ Singleton с таблицей всех типов компонентов дви�
 | `virtual ~Component()` | Пустой виртуальный деструктор. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Точка входа движка для сохранения компонента: перенаправляет вызов в `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Точка входа движка для загрузки компонента: перенаправляет в `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Хук, вызываемый после загрузки всех компонентов объекта, для применения состояния к владельцу; базовая реализация ничего не делает. |
+| `virtual void onLoaded(GameObject &)` | Хук для применения состояния к владельцу: при загрузке сцены вызывается после загрузки и добавления всех компонентов объекта в порядке чтения; при создании экземпляра префаба — сразу после загрузки компонента и до его добавления; базовая реализация ничего не делает. |
 | `virtual void onUpdate(GameObject &,float)` | Покадровый хук, вызывающий `GameObject::update` с владельцем и дельтой времени; базовая реализация ничего не делает. |
 
 #### Свободные и внутренние функции
@@ -1438,6 +1484,7 @@ Singleton с таблицей всех типов компонентов дви�
 | `virtual const std::string & getShaderFragmentPath() const` | Возвращает путь к пользовательскому фрагментному shader; по умолчанию пустой, что означает стандартный shader мешей. |
 | `virtual const std::string & getShaderVertexPath() const` | Возвращает путь к пользовательскому вершинному shader; по умолчанию пустой. |
 | `virtual bool hasCustomShader() const` | Возвращает `true`, если материал задаёт какой-либо путь к пользовательскому shader, фрагментному или вершинному. |
+| `virtual std::uint64_t revision() const` | Возвращает ревизию содержимого материала: она меняется при каждом изменении значения и не повторяется ни между материалами, ни между изменениями, поэтому идентифицирует содержимое. 0 означает, что у материала нет ревизии и рендерер ничего не кэширует на его основе. По умолчанию 0. |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1458,11 +1505,12 @@ Singleton с таблицей всех типов компонентов дви�
 
 #### `class Material`
 
-Компонент материала объекта, реализующий `IMaterial`: цвета модели освещения, блеск, пути к четырём текстурам, масштаб и смещение UV, двусторонность, режим прозрачности с порогом и пути к пользовательским shader. Содержит только данные; сериализуется с сигнатурами `FMtC`, `FMtD` или `FMtE` в зависимости от используемых полей и также читает форматы `FMtA`, `FMtB` и формат без сигнатуры.
+Компонент материала объекта, реализующий `IMaterial`: цвета модели освещения, блеск, пути к четырём текстурам, масштаб и смещение UV, двусторонность, режим прозрачности с порогом и пути к пользовательским shader. Содержит только данные; сериализуется с сигнатурами `FMtC`, `FMtD` или `FMtE` в зависимости от используемых полей и также читает форматы `FMtA`, `FMtB` и формат без сигнатуры. Каждый сеттер, чтение с диска и конструктор присваивают ему новую ревизию из глобального счётчика.
 
 | Функция | Описание |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | Считывает путь, предваряемый его 32-битной длиной, и преобразует его в абсолютный. Если длина превышает 4096 байт, пропускает эти байты и оставляет путь пустым. |
+| `void tocar()` | Присваивает ревизии новое значение из глобального атомарного счётчика; вызывается конструктором, каждым сеттером и `deserializeComponent`. |
 | `void serializeComponent(std::ostream * file) override` | Записывает сигнатуру (`FMtE`, если используется прозрачность, порог, отличный от 0.5, или собственные shader-ы; `FMtD`, если материал двусторонний; иначе `FMtC`), цвета, блеск, четыре относительных пути к текстурам, масштаб и смещение UV и, в зависимости от сигнатуры, байт флагов и данные прозрачности и shader-ов. |
 | `void deserializeComponent(std::istream * file) override` | Определяет сигнатуру и читает цвета и блеск; в зависимости от формата читает четыре текстуры, масштаб и смещение UV (нулевой масштаб становится 1), двусторонность, прозрачность и шейдеры или только диффузную текстуру с `FMtA`. Без сигнатуры перематывает поток и читает только цвета и блеск. Отсутствующие поля остаются по умолчанию. |
 | `Material()` | Создаёт материал с фоновой составляющей 0.25, непрозрачным белым диффузным цветом, зеркальной составляющей 0.5, без излучения, с блеском 32, масштабом UV 1 и смещением 0. |
@@ -1506,6 +1554,7 @@ Singleton с таблицей всех типов компонентов дви�
 | `void setShaderVertexPath(const std::string & path)` | Назначает путь к пользовательскому вершинному shader. |
 | `const std::string & getShaderFragmentPath() const override` | Возвращает путь к пользовательскому фрагментному shader. |
 | `const std::string & getShaderVertexPath() const override` | Возвращает путь к пользовательскому вершинному shader. |
+| `std::uint64_t revision() const override` | Возвращает текущую ревизию содержимого материала (никогда не 0). |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 
@@ -1578,10 +1627,6 @@ Singleton с таблицей всех типов компонентов дви�
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Записывает сигнатуру `MDL1`, минимально необходимую версию (от 1 до 4), размер блока и путь относительно проекта, за которыми следуют байты слоя, приоритета и импостера, только если они отличаются от значений по умолчанию. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | С сигнатурой `MDL1` проверяет версию и размер (устанавливает ошибку в потоке, если они недопустимы или путь превышает 4096 байт), читает путь как абсолютный и необязательные поля в зависимости от версии и переходит в конец блока. Без сигнатуры перематывает поток и читает путь, которому предшествует `size_t`. |
 | `void onLoaded(GameObject & owner) override` | Загружает меш по пути после десериализации компонента. |
-
-#### `enum Model::CapaDibujo`
-
-3D-слой отрисовки модели: `Mundo` (основные глубина и проекция), `PrimerPlano` (очищает глубину и использует проекцию переднего плана) и `Overlay3D` (очищает глубину после переднего плана).
 
 #### `enum Model::ModoImpostor`
 
@@ -1661,7 +1706,6 @@ Singleton с таблицей всех типов компонентов дви�
 
 | Функция | Описание |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | Записывает `path` в двоичный поток как длину `uint32_t`, за которой следуют его байты. |
 | `void leerPath(std::istream * file,std::string & path)` | Читает из двоичного потока путь, записанный как длина `uint32_t` плюс байты, и преобразует его в абсолютный с помощью `EditorConfig::absolutizarRuta`. Если длина превышает `kMaxSpritePathLength`, пропускает блок и оставляет `path` пустым. |
 
 ## Objetos/Componentes/RigidBody

@@ -183,12 +183,14 @@ void AudioSource::reproducir() {
     const int handle = motor->reproducir(rutaClip, volume, loop, nullptr);
     handleActual = handle;
     sonando = (handle >= 0);
+    handlePosicionEnviada = -1;
 }
 
 void AudioSource::detener() {
     if (motor && handleActual >= 0) motor->detener(handleActual);
     handleActual = -1;
     sonando = false;
+    handlePosicionEnviada = -1;
 }
 
 void AudioSource::onUpdate(GameObject& owner, float deltaTime) {
@@ -196,6 +198,16 @@ void AudioSource::onUpdate(GameObject& owner, float deltaTime) {
     if (!motor || !sonando || !espacial || handleActual < 0) return;
     if (Transform* t = owner.getGlobalTransform()) {
         const float* p = t->getTranslatef();
+        // Si el objeto no se movio, el sonido sigue en la posicion enviada.
+        if (handlePosicionEnviada == handleActual && motorPosicionEnviada == motor &&
+            posicionEnviada[0] == p[0] && posicionEnviada[1] == p[1] &&
+            posicionEnviada[2] == p[2])
+            return;
         motor->setPosicionSonido(handleActual, p[0], p[1], p[2]);
+        handlePosicionEnviada = handleActual;
+        motorPosicionEnviada = motor;
+        posicionEnviada[0] = p[0];
+        posicionEnviada[1] = p[1];
+        posicionEnviada[2] = p[2];
     }
 }

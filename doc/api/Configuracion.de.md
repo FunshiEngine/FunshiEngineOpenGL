@@ -397,7 +397,6 @@ Beschreibung eines entdeckten Projekts: Name, Pfad seines Ordners, Pfad seines O
 
 | Funktion | Beschreibung |
 |---|---|
-| `std::error_code makeEc()` | Gibt einen leeren `std::error_code` zurück. |
 | `bool crearDirs(const std::string & path,std::error_code & ec)` | Erstellt `path` und seine Elternverzeichnisse; gibt `true` zurück, wenn kein Fehler auftrat, und hinterlegt den Fehler in `ec`. |
 | `bool existeDir(const std::string & path)` | Gibt `true` zurück, wenn `path` existiert und ein Verzeichnis ist, ohne Ausnahmen auszulösen. |
 

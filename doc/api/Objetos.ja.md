@@ -67,6 +67,8 @@
 | `virtual void update(float deltaTime)` | オブジェクトが階層内でアクティブであれば、`RigidBody` を物理から同期し、コンポーネントを走査してスクリプトでは `actualizar` を、すべてのコンポーネントでは `onUpdate` を呼び出す。 |
 | `bool saveEntity(std::string filename) override` | オブジェクトをフォルダ `filename` 内のファイル `ObjectN<id>.db` にシリアライズする。開けなかった場合や書き込めなかった場合は `false` を返す。 |
 | `bool loadEntity(std::string filename) override` | フォルダー `filename` のファイル `ObjectN<id>.db` からオブジェクトを読み込む。ファイルを開けなかった場合は `false` を返す。 |
+| `bool saveEntity(std::ostream & salida)` | `saveEntity(filename)` が `ObjectN<id>.db` に残すのと同じバイトを `salida` に書き込む。開始時にストリームが正常でない場合、または失敗状態になった場合は `false` を返す。 |
+| `bool loadEntity(std::istream & entrada)` | `loadEntity(filename)` がファイルから読むのと同じように、`entrada` からオブジェクトを読み込む。開始時にストリームが正常でない場合は `false` を返す。 |
 
 ### [`Objetos/GameObject.cpp`](../../FunshiEngineGL/src/Objetos/GameObject.cpp)
 
@@ -88,8 +90,18 @@
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | `raiz` のツリー内で最初に空いている番号を選び、デフォルト名 `Objeto N` で `SimpleObject` を作成する。 |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | `nombre` で `SimpleObject` を作成する。`raiz` のツリー内で使用中であれば 2 から始まる数字の接尾辞を付け、空であればデフォルト名 `Objeto N` を使う。 |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | 名前のない `SimpleObject` を作る（すぐに名前を付ける呼び出し側向け）。`createSimpleObject(raiz)` と同じように `Objeto N` のカウンターを進めるので、後の既定名は変わらない。 |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+`base` と `base N` の形の名前のうち使用中のもの。基本名そのものが使われているかどうかと、使用中の番号 N を持つ。
+
+| 関数 | 説明 |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | `nombre` が `baseBuscada` と等しければ基本名を使用中にし、`baseBuscada N` であればその番号を追加する。空の名前は無視する。 |
+| `int primerLibreDesde(int desde)` | 使用中の番号を並べ替え、`desde` 以上で `base N` が空いている最初の N を返す。 |
 
 #### フリー関数と内部関数
 
@@ -98,6 +110,9 @@
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | `nodo` とそのサブツリー全体の空でない名前を `nombres` に追加する。 |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | `raiz`（null でもよい）のツリーにある空でないすべての名前を返す。 |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | `contador` から試し始めて、`raiz` のツリーで使われていない最初の名前 `base N` を返し、`contador` を選んだ番号で更新する。 |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | `nombre` が `base`、空白、`std::to_string` と同じ書式（符号や先頭のゼロなし）の 1 以上の数でちょうど構成されていれば `true` を返し、その数を `sufijo` に入れる。 |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | `nodo` とその部分木全体の名前のうち `base` または `base N` であるものを、コピーせずに `uso` に記録する。 |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | `contador` を `porDefecto(base, contador, raiz)` と同じ値（`contador` から数えて最初に空いている `base N`）にする。名前を組み立てたりツリーの名前をコピーしたりはしない。 |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +281,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `void setReproduccionAutomatica(bool b)` | play 開始時にクリップを自動再生するかを指定する。 |
 | `bool isEspacial() const` | サウンドが空間（3D）の場合は `true` を、グローバル（2D）の場合は `false` を返す。 |
 | `void setEspacial(bool b)` | 空間サウンド（3D、`true`）とグローバルサウンド（2D、`false`）を選択する。 |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | サウンドが空間的で再生中の場合、現在のハンドルについて `owner` の現在のグローバル位置をエンジンに送る。それ以外の場合は何もしない。 |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | サウンドが空間的で再生中の場合、現在のハンドルについて `owner` の現在のグローバル位置をエンジンに送る。それ以外の場合は何もしない。同じハンドルとエンジンに最後に送った位置から変わった場合にだけ位置をキューに入れる。`reproducir` または `detener` の後は、次の位置を必ず送る。 |
 | `void reproducir()` | 以前の再生を停止し、設定された音量とループでクリップの再生をエンジンのキューに入れ、返された handle を保存する。エンジンが割り当てられていない場合は `std::cerr` に警告を書き込み、再生しない。 |
 | `void detener()` | 現在のハンドルのサウンドがあればエンジンで停止し、コンポーネントを再生していない状態としてマークする。 |
 | `bool isReproduciendo() const` | 直近の再生で有効なハンドルが得られ、コンポーネントから停止されていない場合に `true` を返す。 |
@@ -366,13 +381,18 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `void olvidarContacto(const Collider * otro)` | 例えば物理ワールドから出たときなどに、`otro` を接触のリストから取り除く。 |
 | `std::size_t cantidadContactos() const` | 接触中のコライダーの数を返す。 |
 | `Collider * contactoEnIndice(std::size_t indice) const` | 位置 `indice` にある接触中のコライダーを返す。範囲外の場合は `nullptr` を返す。 |
-| `Transform getGlobalTransform() const` | コライダーのグローバルな transform を値で返す。所有者のグローバル行列にローカル transform を掛けたものであり、所有者がない場合は親の transform を使い、どちらもない場合はローカル transform のコピーを返す。 |
+| `Transform getGlobalTransform() const` | コライダーのグローバルな transform を値で返す。所有者のグローバル行列にローカル transform を掛けたものであり、所有者がない場合は親の transform を使い、どちらもない場合はローカル transform のコピーを返す。所有者のグローバル transform は毎回要求し、合成は `componerConPadre` を通るため、何も変わっていなければ結果を再利用する。 |
+| `Transform componerConPadre(int camino,Transform * padre) const` | `padre` とローカル transform を合成し、行列を新しい `Transform` に分解する（有限でない場合は既定値のまま）。経路と、親およびローカルの 10 個の値が前回の問い合わせとビット単位で同じなら、再計算せずに保存済みのコピーを返す。 |
 | `btCollisionShape * getCollisionShape()` | Bullet の形状（非所有）を返す。初回は `createCollisionShape` で作成し、派生クラスが `nullptr` を返した場合は現在の半径の `btSphereShape` を使う。形状はコライダーが存在する間、または無効化されるまで存続する。 |
 | `void invalidateCollisionShape()` | キャッシュされた Bullet の形状を破棄し、次の `getCollisionShape` で再構築されるようにする。その形状を持つ剛体を保持する側は、剛体を再構築する必要がある。 |
 | `virtual void dibujarCollider(const float color[4]) = 0` | 純粋仮想メソッド。各派生クラスが、指定した RGBA カラー（null の場合はデフォルトの緑）でワイヤーフレームを描画する。 |
 | `virtual bool soloEstatico() const` | 形状が静的ボディのみを許容するか（`RigidBody` は質量 0 でシミュレートする）を返す。基本実装では `false` を返す。 |
 | `virtual bool isCollision(Collider * other)` | 両コライダーのグローバル位置間の距離が半径の和より小さい場合に `true` を返す。`other` が null の場合は `false` を返す。 |
 | `~Collider() = default` | デフォルトの仮想デストラクター。ワイヤーフレームのラインバッチ、Bullet の形状、ローカル transform を破棄するために `.cpp` で定義されている。 |
+
+#### `struct Collider::MemoTransformGlobal`
+
+コライダーが最後に合成したグローバル transform。有効かどうか、使用した経路（所有者または親の transform）、その計算における親とローカル transform の 10 個の値、および結果を持つ。
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +401,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | 関数 | 説明 |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | 0 から 1 の範囲に制限した `v` を返す。`v` が有限でない場合は `defecto` を返す。 |
+| `void capturarTransform10(Transform * t,float out[10])` | `buildMatrixFromTransform` が読む 10 個の値（平行移動 3、角度と軸による回転 4、スケール 3）を `out` にコピーする。 |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +449,8 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `bool soloEstatico() const override` | 凹形状モードでは `true` を返す。Bullet は動的ボディで三角形メッシュをシミュレートしないためである。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | 所有者の `Model` から形状を構築する。凹モードではメッシュの縮退していない三角形による `btBvhTriangleMeshShape`、凸モードではパフォーマンス設定に従って簡略化した頂点の凸包である。所有者、モデル、または有効な三角形がない場合は `nullptr` を返す。 |
 | `~MallaCollider()` | コリジョン形状が参照する三角形メッシュより先に、その形状を解放する。 |
-| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、凸包の点を結ぶ閉じた折れ線を描画する。形状が凸包でない場合はモデルの境界ボックスを、それもない場合は半径の大きさのボックスを描画する。 |
+| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、凸包の点を結ぶ閉じた折れ線を描画する。形状が凸包でない場合はモデルの境界ボックスを、それもない場合は半径の大きさのボックスを描画する。凸包の線は描画の間で保持され、形状が作り直されたときか色が変わったときにのみ作り直される。ボックスは描画のたびに作られる。 |
+| `const LineBuilder * lineasDepuracion() const` | 直前の `dibujarCollider` で作ったワイヤーフレームの線を返す。まだ描画していない場合は `nullptr` を返す。 |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +492,12 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 
 | 関数 | 説明 |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | 指定された半径、親の transform、所有者でコライダーを作成する。 |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | 指定された半径、親の transform、所有者でコライダーを作成する。生存中の `TilemapCollider` の数にこのインスタンスを加える。 |
+| `~TilemapCollider() override` | 生存中の `TilemapCollider` の数からこのインスタンスを差し引く。 |
+| `static int instanciasVivas()` | プロセス内で生存中の `TilemapCollider` の数を返す。0 の場合、`EditorController::sincronizarTilemaps` はシーンを走査しない。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | タイルマップの各ボックスに対して半奥行き 0.5 の `btBoxShape` を、各ポリゴンに対して押し出した `btConvexHullShape` を持つ複合形状を作成し、使用したリビジョンを保存する。タイルマップがない場合は空の複合形状を返す。 |
-| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。 |
+| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。線は描画の間で保持され、タイルマップ、そのリビジョン、または色が変わったときにのみ作り直される。 |
+| `const LineBuilder * lineasDepuracion() const` | 直前の `dibujarCollider` で作ったワイヤーフレームの線を返す。まだ描画していない場合は `nullptr` を返す。 |
 | `bool sincronizar()` | 前回の構築以降に tilemap のリビジョンが変わっていれば、コリジョン形状を無効化して `true` を返す。そうでなければ `false` を返す。 |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -503,6 +528,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | 関数 | 説明 |
 |---|---|
 | `FormasTilemap recolectarFormas(const Tilemap & tilemap)` | タイルマップの衝突を持つレイヤーを、その位置、回転、スケールを適用しながら走査し、ボックス（各行で連続する完全ボックスのタイルを区間にまとめ、矩形を追加したもの）とタイルの多角形を返す。タイルセットが有効でない場合は空の集合を返す。 |
+| `void armarLineasFormas(const Tilemap & tilemap,const float trazo[4],LineBuilder & builder)` | `builder` を空にし、タイルマップのローカル空間における衝突形状の辺を色 `trazo` で追加する。各ボックスは Z 回転した 12 辺の角柱、各ポリゴンは Z 方向に押し出して上面・下面・垂直の辺を持つ。 |
 
 ### [`Objetos/Componentes/Colliders/TiposShapeBullet.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TiposShapeBullet.h)
 
@@ -575,13 +601,22 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `bool tienePoseValida() const` | 評価済みのボーン行列がすでにある場合は `true` を返す。 |
 | `bool obtenerMatrizHueso(const std::string & nombreHueso,glm::mat4 & outMatrizModelo) const` | 直近の評価における指定したボーンのグローバル変換（モデル空間、オフセット行列なし）を `outMatrizModelo` に書き込む。名前が空の場合、存在しない場合、またはまだポーズがない場合は `false` を返す。 |
 | `void marcarDibujado() const` | アニメーションするメッシュがこのフレームで描画されたことをマークし、次の更新で可視とみなされるようにする。 |
-| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | ステートマシンとクリップの時間（ループまたはクリップ終了）を進め、`EvaluadorEsqueleto` で姿勢を評価し（遷移がある場合は前のクリップとブレンドする）、完全な行列と、非表示のボーンとその子孫をピボットに縮退させたカメラ用の行列を生成する。 |
+| `void evaluar(const DatosEsqueleto & esqueleto,float deltaTime)` | ステートマシンとクリップの時間（ループまたはクリップ終了）を進め、`EvaluadorEsqueleto` で姿勢を評価し（遷移がある場合は前のクリップとブレンドする）、完全な行列と、非表示のボーンとその子孫をピボットに縮退させたカメラ用の行列を生成する。スケルトンから導かれるデータを呼び出し間で保持しない。 |
+| `void evaluar(const std::shared_ptr<const DatosEsqueleto> & esqueleto,float deltaTime)` | 参照版と同じだが、同じオブジェクトを評価している間は、スケルトンから導かれるデータ（クリップごとの各ノードのチャンネル、キーの整列、ルートノード、クリップのインデックス、ボーンのマップ、非表示ボーンのマスク）を呼び出し間で保持する。その間スケルトンを変更してはならない。別のスケルトンの場合や前のスケルトンが破棄された場合は計算し直す。ヌルポインタの場合は何もしない。 |
 | `void onLoaded(GameObject & owner) override` | シーンの読み込み時に、パスが設定されていればステートグラフを再読み込みする。 |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | 所有者の `Model` のメッシュを取得し、スキニングを持つ場合は、描画されたかどうかと品質設定に応じて評価する時間を `RitmoFueraDeCamara` に問い合わせる。必要であれば `evaluar` を呼び出す。 |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | 所有者の `Model` のメッシュを取得し、スキニングを持つ場合は、描画されたかどうかと品質設定に応じて評価する時間を `RitmoFueraDeCamara` に問い合わせる。必要であれば `evaluar` を呼び出す。メッシュの共有スケルトンを渡すため、導かれるデータはフレーム間で保持される。 |
 | `void serializeComponent(std::ostream * file) override` | コンポーネントのマーカー、速度、ブレンド時間、ループ、再生、アクティブなクリップ、グラフの相対パス、root motion とシャドウのオプション、および非表示ボーンのリストをバイナリで書き込む。 |
 | `void deserializeComponent(std::istream * file) override` | 形式マーカー（`V1`、`V2` または `V3`）のいずれかを認識した場合はコンポーネントのデータを読み込み、そうでなければストリームを巻き戻してデフォルト値のままにする。長すぎる文字列はスキップして制限し、終了時に時間をリセットする。 |
 | `int resolverIndiceClip(const DatosEsqueleto & esqueleto,const std::string & nombre) const` | スケルトン内でその名前を持つクリップのインデックスを返す。名前が空または見つからない場合は 0、スケルトンにクリップがない場合は -1 を返す。 |
 | `void aplicarEstadoActual(float blendOverride=-1.0f)` | マシンの現在の状態を適用する。その速度を割り当て、そのループでクリップを再生する。ブレンド時間には、`blendOverride` が負でなければそれを、そうでなければ状態のブレンド時間を使用する。 |
+| `int indiceClipCacheado(const DatosEsqueleto & esqueleto,const std::string & nombre,IndiceClipCacheado & cache) const` | `cache` が同じ名前を保持していればそこからその名前のクリップのインデックスを返す。そうでなければ `resolverIndiceClip` で解決して保存する。 |
+| `void evaluarEsqueleto(const DatosEsqueleto & esqueleto,float deltaTime,bool conservar)` | ステートマシンとクリップの時間を進め、ポーズを評価し、非表示ボーンのマスクを適用する。`conservar` の場合は保持しているスケルトンの導出データを使い、不足分を補う。そうでない場合は呼び出しごとに計算する。 |
+| `void calcularMascaraOcultos(const DatosEsqueleto & esqueleto)` | 非表示ボーンのリストに名前があるノードとその子孫を、非表示ノードのマスクに記録する。 |
+| `void olvidarEsqueleto()` | 保持しているスケルトンとその導出データ（評価器のキャッシュ、クリップのインデックス、ボーンのマップ、マスク）を破棄する。 |
+
+#### `struct AnimadorEsqueletico::IndiceClipCacheado`
+
+保持しているスケルトン上で名前について解決したクリップのインデックス。名前と有効かどうかを持つ。
 
 ### [`Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Efectos/AnimadorEsqueletico.cpp)
 
@@ -888,28 +923,39 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 
 #### `class Transform`
 
-オブジェクトのローカル変換のコンポーネント。平行移動、度単位の角度と軸による回転、スケールを持ち、getter が返す公開コピー、`childsFreeze` フラグ（シリアライズされる）、`gizmoHabilitado`（エディタ専用で、シリアライズされない）を持つ。
+オブジェクトのローカル変換のコンポーネント。平行移動、度単位の角度と軸による回転、スケール、`childsFreeze` フラグ（シリアライズされる）、`gizmoHabilitado`（エディタ専用で、シリアライズされない）を持つ。値はセッターかバイナリの読み込みでのみ書き込まれ、getter は読み取り専用の配列を返し、変更のたびに新しいリビジョンを取る。
 
 | 関数 | 説明 |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | transform を `funshi::escena::Transform` に変換し、`FunshiEngineSceneSerialization` の codec で書き込む。 |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | `FunshiEngineSceneSerialization` のコーデックで `funshi::escena::Transform` を読み込み（マーク `TRF2` の有無を問わない）、それを適用する。 |
 | `funshi::escena::Transform aDatosEscena() const` | transform のデータを `funshi::escena::Transform` として返す。位置、回転、スケール、子の固定を含む。 |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | `funshi::escena::Transform` から位置、回転、スケール、子の固定状態をコピーし、公開コピーを更新する。 |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | `funshi::escena::Transform` から位置、回転、スケール、子の固定状態をコピーし、getter が返すコピーを更新し、位置、回転、スケールが変わった場合は新しいリビジョンを取る。 |
+| `void marcarCambio()` | グローバル（アトミック）カウンターから新しいリビジョンを取る。 |
 | `Transform()` | 単位 transform を構築する。平行移動 0、スケール 1、回転なしである。 |
-| `void setTranslatef(float x,float y,float z)` | 移動量を設定し、その公開コピーを更新する。 |
-| `void setRotatef(float angle,float x,float y,float z)` | 回転を度単位の角度と軸 (x, y, z) として設定し、その公開コピーを更新する。 |
-| `void setScalef(float x,float y,float z)` | スケールを設定し、その公開コピーを更新する。 |
-| `float * getTranslatef()` | 平行移動の公開コピー（3 つの float）への変更可能なポインターを返す。 |
-| `float * getScalef()` | スケールの公開コピー（3 つの float）への変更可能なポインターを返す。 |
-| `float * getRotatef()` | 回転の公開コピー（角度と軸、4 つの float）への変更可能なポインターを返す。 |
+| `void setTranslatef(float x,float y,float z)` | 移動量を設定し、`getTranslatef` が返すコピーを更新する。いずれかの値が変わった場合（ビット単位で比較）は新しいリビジョンを取る。 |
+| `void setRotatef(float angle,float x,float y,float z)` | 回転を度単位の角度と軸 (x, y, z) として設定し、`getRotatef` が返すコピーを更新する。いずれかの値が変わった場合（ビット単位で比較）は新しいリビジョンを取る。 |
+| `void setScalef(float x,float y,float z)` | スケールを設定し、`getScalef` が返すコピーを更新する。いずれかの値が変わった場合（ビット単位で比較）は新しいリビジョンを取る。 |
+| `const float * getTranslatef() const` | 平行移動（3 つの float）を読み取り専用で返す。 |
+| `const float * getScalef() const` | スケール（3 つの float）を読み取り専用で返す。 |
+| `const float * getRotatef() const` | 回転（角度と軸、4 つの float）を読み取り専用で返す。 |
+| `std::uint64_t getRevision() const` | 位置、回転、スケールのリビジョンを返す。セッターまたはバイナリの読み込みが値を変えるたびにプロセス全体のカウンターから取る番号なので、同じリビジョンを持つ 2 つの `Transform` は同じ値を持つ（`Transform` のコピーはリビジョンもコピーする）。0 は一度も変わっていない既定値の `Transform` である。 |
+| `static std::uint64_t revisionGlobal()` | グローバルカウンターが最後に渡したリビジョンを返す。プロセス内のいずれかの `Transform` が変わるたびに変わる。 |
 
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | `Transform` の平行移動 × 軸角度による回転（軸がほぼ 0 でない場合）× スケールの行列を、16 個の float の列優先で `outMatrix` に書き込む。 |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | `Transform` の平行移動 × 軸角度による回転（軸がほぼ 0 でない場合）× スケールの行列を、16 個の float の列優先で `outMatrix` に書き込む。 |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | 行列を平行移動、軸・角度による回転、スケールに分解し、`Transform` に書き込む。行列または結果に有限でない値がある場合は何も変更しない。いずれかの列のスケールがほぼゼロの場合は、平行移動、ゼロ回転を設定し、そのスケールを 0 にする。 |
+
+### [`Objetos/Componentes/Escena/Transform.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Escena/Transform.cpp)
+
+#### フリー関数と内部関数
+
+| 関数 | 説明 |
+|---|---|
+| `bool difieren(const float * a,const float * b,std::size_t n)` | `a` と `b` の `n` 個の float がいずれかのビットで異なれば `true` を返す(`memcmp` で比較)。 |
 
 ## Objetos/Componentes/Interfaz
 
@@ -1368,7 +1414,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `virtual ~Component()` | 空の仮想デストラクター。 |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | コンポーネントを保存するためのエンジンのエントリポイント。`serializeComponent` に転送する。 |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | コンポーネントを読み込むためのエンジンのエントリーポイント。`deserializeComponent` に転送する。 |
-| `virtual void onLoaded(GameObject &)` | オブジェクトのすべてのコンポーネントが読み込まれた後に、所有者に状態を適用するために呼び出されるフック。基底実装は何もしない。 |
+| `virtual void onLoaded(GameObject &)` | 所有者に状態を適用するためのフック。シーンの読み込みでは、オブジェクトのすべてのコンポーネントを読み込んで追加した後に読み込み順で呼び出され、プレハブのインスタンス化では、コンポーネントを読み込んだ直後、追加する前に呼び出される。基底実装は何もしない。 |
 | `virtual void onUpdate(GameObject &,float)` | 所有者と経過時間を渡して `GameObject::update` が呼び出すフレームごとのフック。基底実装は何もしない。 |
 
 #### フリー関数と内部関数
@@ -1438,6 +1484,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `virtual const std::string & getShaderFragmentPath() const` | カスタムフラグメント shader のパスを返す。デフォルトは空で、これは標準のメッシュ shader を使うことを示す。 |
 | `virtual const std::string & getShaderVertexPath() const` | カスタム頂点 shader のパスを返す。デフォルトは空である。 |
 | `virtual bool hasCustomShader() const` | マテリアルがフラグメントまたは頂点のカスタム shader のパスを定義している場合に `true` を返す。 |
+| `virtual std::uint64_t revision() const` | マテリアルの内容のリビジョンを返す。値が変わるたびに変わり、マテリアル間でも変更間でも重複しないので、内容を識別する。0 はマテリアルがリビジョンを持たず、レンダラーがそこから計算したものを保存しないことを表す。既定は 0。 |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1458,11 +1505,12 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 
 #### `class Material`
 
-`IMaterial` を実装するオブジェクトのマテリアルのコンポーネント。ライティングモデルの色、光沢、4 つのテクスチャのパス、UV のスケールとオフセット、両面、しきい値付きの透明モード、カスタム shader のパスを持つ。データのみを保持する。使用するフィールドに応じてシグネチャ `FMtC`、`FMtD` または `FMtE` でシリアライズされ、`FMtA`、`FMtB`、シグネチャなしの形式も読み取る。
+`IMaterial` を実装するオブジェクトのマテリアルのコンポーネント。ライティングモデルの色、光沢、4 つのテクスチャのパス、UV のスケールとオフセット、両面、しきい値付きの透明モード、カスタム shader のパスを持つ。データのみを保持する。使用するフィールドに応じてシグネチャ `FMtC`、`FMtD` または `FMtE` でシリアライズされ、`FMtA`、`FMtB`、シグネチャなしの形式も読み取る。 各セッター、ディスクからの読み込み、コンストラクターが、グローバルカウンターから新しいリビジョンを与える。
 
 | 関数 | 説明 |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | 32 ビットの長さが前に付いたパスを読み込み、絶対パスに変換する。長さが 4096 バイトを超える場合はそのバイト数をスキップし、パスを空のままにする。 |
+| `void tocar()` | グローバルなアトミックカウンターの新しい値をリビジョンに割り当てる。コンストラクター、各セッター、`deserializeComponent` から呼ばれる。 |
 | `void serializeComponent(std::ostream * file) override` | シグネチャ（透明度、0.5 以外のしきい値、または独自の shader を使う場合は `FMtE`、両面の場合は `FMtD`、それ以外は `FMtC`）、色、光沢、4 つの相対テクスチャパス、UV のスケールとオフセットを書き込み、シグネチャに応じてフラグのバイトと透明度および shader のデータを書き込む。 |
 | `void deserializeComponent(std::istream * file) override` | 署名を検出し、色と光沢度を読み込む。形式に応じて、4 つのテクスチャ、UV のスケールとオフセット（ゼロのスケールは 1 になる）、両面表示、透明度、shader を読み込むか、`FMtA` の場合は拡散テクスチャのみを読み込む。署名がない場合は巻き戻して色と光沢度のみを読み込む。欠けているフィールドはデフォルトのままになる。 |
 | `Material()` | 環境光 0.25、不透明な白の拡散色、鏡面 0.5、発光なし、光沢 32、UV スケール 1、オフセット 0 でマテリアルを作成する。 |
@@ -1506,6 +1554,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `void setShaderVertexPath(const std::string & path)` | カスタムの頂点 shader のパスを割り当てる。 |
 | `const std::string & getShaderFragmentPath() const override` | カスタムフラグメント shader のパスを返す。 |
 | `const std::string & getShaderVertexPath() const override` | カスタム頂点 shader のパスを返す。 |
+| `std::uint64_t revision() const override` | マテリアルの内容の現在のリビジョンを返す（0 にはならない）。 |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 
@@ -1578,10 +1627,6 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | シグネチャ `MDL1`、必要な最小バージョン（1〜4）、ブロックのサイズ、プロジェクトからの相対パスを書き込み、その後にレイヤー、優先度、インポスターのバイトを、デフォルト値と異なる場合にのみ書き込む。 |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | 署名 `MDL1` がある場合はバージョンとサイズを検証し（無効な場合やパスが 4096 バイトを超える場合はストリームに失敗を設定する）、パスを絶対パスとして、またバージョンに応じた任意のフィールドを読み込み、ブロックの末尾にジャンプする。署名がない場合は巻き戻し、`size_t` が前置されたパスを読み込む。 |
 | `void onLoaded(GameObject & owner) override` | コンポーネントのデシリアライズ後に、パスのメッシュを読み込む。 |
-
-#### `enum Model::CapaDibujo`
-
-モデルの 3D 描画レイヤー：`Mundo`（主要な深度と投影）、`PrimerPlano`（深度をクリアし前景の投影を使用する）、`Overlay3D`（前景の後に深度をクリアする）。
 
 #### `enum Model::ModoImpostor`
 
@@ -1661,7 +1706,6 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 
 | 関数 | 説明 |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | `path` を、`uint32_t` の長さとそれに続くバイト列としてバイナリストリームに書き込む。 |
 | `void leerPath(std::istream * file,std::string & path)` | `uint32_t` の長さとバイト列として書き込まれたパスをバイナリストリームから読み取り、`EditorConfig::absolutizarRuta` で絶対パスに変換する。長さが `kMaxSpritePathLength` を超える場合は、ブロックを読み飛ばして `path` を空にする。 |
 
 ## Objetos/Componentes/RigidBody
