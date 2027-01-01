@@ -1364,5 +1364,3 @@ classDiagram
     RuntimeException <|-- ShaderLinkException
     RuntimeException <|-- ShaderIncludeException
 ```
-
-`ExcepcionesCPP/BoundaryViolationException.h`, `ExcepcionesCPP/ClassCastException.h` y `ExcepcionesCPP/NullPointerException.h` solo contienen su guarda de inclusión y no declaran ninguna clase.

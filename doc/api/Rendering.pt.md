@@ -1747,7 +1747,6 @@ Pré-processador GLSL estático que resolve na CPU os `#include "nombre"` contra
 |---|---|
 | `std::string recortar(const std::string & texto)` | Retorna `texto` sem espaços, tabulações nem quebras de linha no início e no final; retorna uma string vazia se ele só contiver esses caracteres. |
 | `std::string nombreDeInclude(const std::string & linea)` | Se `linea` começar com `#include` seguido de um nome entre aspas duplas, retorna esse nome; caso contrário, incluindo os `#include <...>`, retorna uma string vazia. |
-| `std::size_t contarLineas(const std::string & texto)` | Retorna a quantidade de caracteres `\n` de `texto`. |
 | `std::string preprocesarInterno(const std::string & fuente,const PreprocesadorShaders::Fragmentos & fragmentos,std::unordered_set<std::string> & enCurso,NumerosFuente & numeros,int profundidad,const std::string & nombreOrigen)` | Substitui recursivamente cada `#include "nombre"` de `fuente` pelo fragmento correspondente, cercado por um comentário com seu número de fonte e diretivas `#line` que preservam a numeração original. Lança `ShaderIncludeException` se o fragmento não existir, se houver um ciclo de includes ou se a profundidade máxima de 16 for ultrapassada. |
 
 ### [`Rendering/Shaders/ShaderException.h`](../../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h)

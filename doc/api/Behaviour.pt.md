@@ -354,7 +354,6 @@ Cache em memória de um manifesto de scripts pré-compilados lido do disco, inva
 | Função | Descrição |
 |---|---|
 | `std::string aMinusculas(std::string s)` | Retorna uma cópia da string com seus caracteres ASCII convertidos para minúsculas. |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | Compara dois caminhos relativos: no Windows sem diferenciar maiúsculas; em outros sistemas exige igualdade exata, a menos que ambos comecem com `scripts/` em qualquer combinação de maiúsculas e o resto coincida. |
 | `std::string nombreArchivo(const std::string & ruta)` | Retorna o último componente de um caminho, separando por `/` ou `\`. |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | Normaliza um caminho relativo para usá-lo como chave de busca: no Windows converte-o para minúsculas; em outros sistemas apenas reescreve em minúsculas um prefixo `scripts/`. |
 | `std::mutex & mutexCacheManifiesto()` | Retorna o mutex estático que protege o mapa de caches de manifestos. |

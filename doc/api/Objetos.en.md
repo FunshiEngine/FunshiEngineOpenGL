@@ -1628,10 +1628,6 @@ Mesh region with its name and the `Material` it owns.
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | With the `MDL1` signature it validates version and size (setting a failure on the stream if they are invalid or the path exceeds 4096 bytes), reads the path as absolute and the optional fields according to the version, and skips to the end of the block. Without a signature it rewinds and reads a path preceded by a `size_t`. |
 | `void onLoaded(GameObject & owner) override` | Loads the mesh from the path after deserializing the component. |
 
-#### `enum Model::CapaDibujo`
-
-3D draw layer of the model: `Mundo` (main depth and projection), `PrimerPlano` (clears depth and uses the foreground projection) and `Overlay3D` (clears depth after the foreground).
-
 #### `enum Model::ModoImpostor`
 
 Use of the impostor (billboard with a baked normal map) instead of the mesh: `Automatico` according to the project's performance configuration, `Siempre` at any distance, or `Nunca`.
@@ -1710,7 +1706,6 @@ Sky component: paths of the six faces of a cubemap (+X, -X, +Y, -Y, +Z, -Z) whic
 
 | Function | Description |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | Writes `path` to the binary stream as a `uint32_t` length followed by its bytes. |
 | `void leerPath(std::istream * file,std::string & path)` | Reads from the binary stream a path written as a `uint32_t` length plus bytes and converts it to absolute with `EditorConfig::absolutizarRuta`. If the length exceeds `kMaxSpritePathLength`, skips the block and leaves `path` empty. |
 
 ## Objetos/Componentes/RigidBody

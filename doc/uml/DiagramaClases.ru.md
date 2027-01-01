@@ -1364,5 +1364,3 @@ classDiagram
     RuntimeException <|-- ShaderLinkException
     RuntimeException <|-- ShaderIncludeException
 ```
-
-`ExcepcionesCPP/BoundaryViolationException.h`, `ExcepcionesCPP/ClassCastException.h` и `ExcepcionesCPP/NullPointerException.h` содержат только защиту от повторного включения и не объявляют ни одного класса.

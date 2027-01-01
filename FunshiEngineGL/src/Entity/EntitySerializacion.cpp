@@ -33,7 +33,6 @@ namespace {
 
 constexpr std::uint32_t kObjetoMagicV2 = 0x32424F46u; // "FOB2"
 constexpr std::uint32_t kObjetoVersionV2 = 2u;
-constexpr std::uint32_t kObjetoFlagsV2 = 0u;
 constexpr std::uint32_t kMaxComponentesV2 = 4096u;
 constexpr std::uint32_t kMaxPayloadComponente = 16u * 1024u * 1024u;
 

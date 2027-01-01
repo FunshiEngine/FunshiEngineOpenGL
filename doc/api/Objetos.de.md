@@ -1628,10 +1628,6 @@ Komponente für ein 3D-Modell: speichert den Pfad des Assets und das geladene Me
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Mit der Signatur `MDL1` werden Version und Größe geprüft (setzt einen Fehler im Stream, wenn sie ungültig sind oder der Pfad 4096 Byte überschreitet), der Pfad als absoluter und die optionalen Felder je nach Version gelesen und ans Ende des Blocks gesprungen. Ohne Signatur wird zurückgespult und ein Pfad mit vorangestelltem `size_t` gelesen. |
 | `void onLoaded(GameObject & owner) override` | Lädt nach dem Deserialisieren der Komponente das Mesh aus dem Pfad. |
 
-#### `enum Model::CapaDibujo`
-
-3D-Zeichenebene des Modells: `Mundo` (Haupttiefe und -projektion), `PrimerPlano` (leert die Tiefe und verwendet die Vordergrundprojektion) und `Overlay3D` (leert die Tiefe nach dem Vordergrund).
-
 #### `enum Model::ModoImpostor`
 
 Verwendung des Impostors (Billboard mit gebackener Normal-Map) anstelle des Meshes: `Automatico` gemäß der Leistungskonfiguration des Projekts, `Siempre` in jeder Entfernung oder `Nunca`.
@@ -1710,7 +1706,6 @@ Himmelskomponente: Pfade der sechs Seiten einer Cubemap (+X, -X, +Y, -Y, +Z, -Z)
 
 | Funktion | Beschreibung |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | Schreibt `path` als `uint32_t`-Länge, gefolgt von seinen Bytes, in den Binärstream. |
 | `void leerPath(std::istream * file,std::string & path)` | Liest aus dem Binärstream einen als `uint32_t`-Länge plus Bytes geschriebenen Pfad und wandelt ihn mit `EditorConfig::absolutizarRuta` in einen absoluten Pfad um. Übersteigt die Länge `kMaxSpritePathLength`, wird der Block übersprungen und `path` leer gelassen. |
 
 ## Objetos/Componentes/RigidBody

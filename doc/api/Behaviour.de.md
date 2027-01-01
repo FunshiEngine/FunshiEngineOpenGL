@@ -354,7 +354,6 @@ Speicher-Cache eines von der Festplatte gelesenen Manifests vorkompilierter Skri
 | Funktion | Beschreibung |
 |---|---|
 | `std::string aMinusculas(std::string s)` | Gibt eine Kopie der Zeichenkette zurück, in der ihre ASCII-Zeichen in Kleinbuchstaben umgewandelt sind. |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | Vergleicht zwei relative Pfade: unter Windows ohne Berücksichtigung der Groß-/Kleinschreibung; auf anderen Systemen ist exakte Gleichheit erforderlich, es sei denn, beide beginnen mit `scripts/` in beliebiger Groß-/Kleinschreibung und der Rest stimmt überein. |
 | `std::string nombreArchivo(const std::string & ruta)` | Gibt die letzte Komponente eines Pfads zurück, getrennt durch `/` oder `\`. |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | Normalisiert einen relativen Pfad zur Verwendung als Suchschlüssel: unter Windows wird er in Kleinbuchstaben umgewandelt; auf anderen Systemen wird nur ein Präfix `scripts/` in Kleinbuchstaben umgeschrieben. |
 | `std::mutex & mutexCacheManifiesto()` | Gibt den statischen mutex zurück, der die Zuordnung der Manifest-Caches schützt. |

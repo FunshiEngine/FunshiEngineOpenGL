@@ -219,7 +219,6 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
             // Desplazar camara sobre la recta del radio (mismo logico que onScroll).
             if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
                 camara->refreshFromTransform();
-                const float* origen = origenOrbita;
                 const float radX = camara->getYawX() * (3.14159265358979f / 180.f);
                 float horizDir[3] = { std::sin(radX), 0.f, -std::cos(radX) };
                 float deltaRadio = radioOrbita - radioAnterior;
@@ -251,7 +250,6 @@ void EditorInput::onKey(GLFWwindow* window, int key, int scancode, int action,
             // Desplazar camara sobre la recta del radio (mismo logico que onScroll).
             if (CameraComponent* camara = scene ? scene->getViewportCamera() : nullptr) {
                 camara->refreshFromTransform();
-                const float* origen = origenOrbita;
                 const float radX = camara->getYawX() * (3.14159265358979f / 180.f);
                 float horizDir[3] = { std::sin(radX), 0.f, -std::cos(radX) };
                 float deltaRadio = radioOrbita - radioAnterior;

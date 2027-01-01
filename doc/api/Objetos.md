@@ -1628,10 +1628,6 @@ Componente de modelo 3D: guarda la ruta del asset y la malla cargada, compartida
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Con la firma `MDL1` valida versión y tamaño (marca fallo en el flujo si son inválidos o la ruta supera 4096 bytes), lee la ruta como absoluta y los campos opcionales según la versión, y salta al final del bloque. Sin firma rebobina y lee una ruta precedida por un `size_t`. |
 | `void onLoaded(GameObject & owner) override` | Carga la malla de la ruta tras deserializar el componente. |
 
-#### `enum Model::CapaDibujo`
-
-Capa de dibujo 3D del modelo: `Mundo` (profundidad y proyección principales), `PrimerPlano` (limpia profundidad y usa la proyección de primer plano) y `Overlay3D` (limpia profundidad después del primer plano).
-
 #### `enum Model::ModoImpostor`
 
 Uso del impostor (cartel con mapa de normales horneado) en lugar de la malla: `Automatico` según la configuración de rendimiento del proyecto, `Siempre` a cualquier distancia, o `Nunca`.
@@ -1710,7 +1706,6 @@ Componente de sprite 2D: estado editable de un quad texturizado centrado en el o
 
 | Función | Descripción |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | Escribe `path` en el flujo binario como un largo `uint32_t` seguido de sus bytes. |
 | `void leerPath(std::istream * file,std::string & path)` | Lee del flujo binario una ruta escrita como largo `uint32_t` más bytes y la convierte en absoluta con `EditorConfig::absolutizarRuta`. Si el largo supera `kMaxSpritePathLength`, salta el bloque y deja `path` vacío. |
 
 ## Objetos/Componentes/RigidBody

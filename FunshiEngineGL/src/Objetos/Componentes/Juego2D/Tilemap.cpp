@@ -348,7 +348,6 @@ bool Tilemap::construirGeometria(Mesh& out) const {
     out = Mesh{};
     if (!tileset_.esValido()) return false;
 
-    bool hayTiles = false;
     for (const CapaTilemap& c : capas_) {
         if (!c.visible) continue;
 

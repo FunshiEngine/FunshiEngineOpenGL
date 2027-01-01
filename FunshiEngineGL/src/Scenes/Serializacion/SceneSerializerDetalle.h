@@ -38,12 +38,6 @@
 
 namespace {
 
-void recolectarIdsArbol(Position<GameObject*>* root,
-                        std::unordered_set<int>& ids) {
-    (void)root;
-    (void)ids;
-}
-
 void publicarFalloEscena(RegistroDiagnosticos* diagnosticos,
                          const std::string& codigo,
                          const std::string& mensaje,

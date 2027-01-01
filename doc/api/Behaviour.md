@@ -354,7 +354,6 @@ Caché en memoria de un manifiesto de scripts precompilados leído de disco, inv
 | Función | Descripción |
 |---|---|
 | `std::string aMinusculas(std::string s)` | Devuelve una copia de la cadena con sus caracteres ASCII convertidos a minúsculas. |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | Compara dos rutas relativas: en Windows sin distinguir mayúsculas; en otros sistemas exige igualdad exacta, salvo que ambas empiecen por `scripts/` en cualquier combinación de mayúsculas y el resto coincida. |
 | `std::string nombreArchivo(const std::string & ruta)` | Devuelve el último componente de una ruta, separando por `/` o `\`. |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | Normaliza una ruta relativa para usarla como clave de búsqueda: en Windows la pasa a minúsculas; en otros sistemas solo reescribe en minúsculas un prefijo `scripts/`. |
 | `std::mutex & mutexCacheManifiesto()` | Devuelve el mutex estático que protege el mapa de cachés de manifiestos. |

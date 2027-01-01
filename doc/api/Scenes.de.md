@@ -1481,7 +1481,6 @@ Speichert und lädt den Entitätsbaum einer `SceneRegistry`: schreibt einen Text
 
 | Funktion | Beschreibung |
 |---|---|
-| `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Leere Funktion: ignoriert ihre Parameter und fügt keine id hinzu. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Protokolliert einen Diagnosefehler des Moduls `Scenes/SceneSerializer` mit dem angegebenen Code, der Meldung und der Stufe im angegebenen Register oder, wenn es `nullptr` ist, im globalen. |
 | `bool getlineLimpio(std::istream & file,std::string & line)` | Liest eine Zeile mit `std::getline` und entfernt das abschließende `\r`, falls vorhanden. Gibt `false` zurück, wenn nicht gelesen werden konnte. |
 

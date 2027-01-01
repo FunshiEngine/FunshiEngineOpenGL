@@ -1481,7 +1481,6 @@ asset ルート以下に存在するファイルをベース名でグループ�
 
 | 関数 | 説明 |
 |---|---|
-| `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | 空の関数。パラメーターを無視し、id を何も追加しない。 |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | モジュール `Scenes/SceneSerializer` の診断失敗を、指定したコード、メッセージ、レベルで、指定したレジストリ（`nullptr` の場合はグローバルレジストリ）に記録する。 |
 | `bool getlineLimpio(std::istream & file,std::string & line)` | `std::getline` で 1 行を読み込み、末尾に `\r` があれば取り除く。読み込めなかった場合は `false` を返す。 |
 
