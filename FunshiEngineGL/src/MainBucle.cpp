@@ -402,6 +402,9 @@ void ejecutarBucle(ContextoEditor& c) {
         // desreferencia el puntero nulo del backend data.
         if (imguiGl3Listo)
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        // ImGui cambia el estado de GL por su cuenta (programa, mezcla,
+        // texturas): el backend olvida lo que tenia anotado.
+        Rendering::Backend::activeBackend().invalidarEstadoCacheado();
 
         // Capturas pendientes y avances de cuadros del canal de control: con el
         // cuadro ya dibujado y antes de mostrarlo.

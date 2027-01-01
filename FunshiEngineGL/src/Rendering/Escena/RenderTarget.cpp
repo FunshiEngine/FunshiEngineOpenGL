@@ -18,6 +18,8 @@
 */
 #include "RenderTarget.h"
 
+#include <algorithm>
+
 using Rendering::Backend::IRenderBackend;
 using Rendering::Backend::kInvalidHandle;
 
@@ -32,23 +34,41 @@ void RenderTarget::destroy() {
     depthTex_ = kInvalidHandle;
     width = 0;
     height = 0;
+    anchoReservado_ = 0;
+    altoReservado_ = 0;
 }
 
-void RenderTarget::resize(int w, int h) {
-    if (w <= 0 || h <= 0) return;
-    if (width == w && height == h) return;
-
+void RenderTarget::crear(int anchoTexturas, int altoTexturas) {
     destroy();
 
-    target_ = backend_->createRenderTarget(w, h);
+    target_ = backend_->createRenderTarget(anchoTexturas, altoTexturas);
     if (target_ == kInvalidHandle) {
         colorTex_ = kInvalidHandle;
         depthTex_ = kInvalidHandle;
-        width = height = 0;
         return;
     }
     colorTex_ = backend_->renderTargetColorTexture(target_);
     depthTex_ = backend_->renderTargetDepthTexture(target_);
+    anchoReservado_ = anchoTexturas;
+    altoReservado_ = altoTexturas;
+}
+
+void RenderTarget::resize(int w, int h) {
+    if (w <= 0 || h <= 0) return;
+    if (width == w && height == h && anchoReservado_ == w && altoReservado_ == h) return;
+
+    crear(w, h);
+    if (target_ == kInvalidHandle) return;
+    width = w;
+    height = h;
+}
+
+void RenderTarget::resizeReservando(int w, int h, int reservaAncho, int reservaAlto) {
+    if (w <= 0 || h <= 0) return;
+    if (target_ == kInvalidHandle || anchoReservado_ < w || altoReservado_ < h) {
+        crear(std::max(w, reservaAncho), std::max(h, reservaAlto));
+        if (target_ == kInvalidHandle) return;
+    }
     width = w;
     height = h;
 }

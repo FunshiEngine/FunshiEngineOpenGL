@@ -33,6 +33,7 @@ class Position;
 
 template <typename T>
 class ListaDE;
+class SceneRegistry;
 
 // Descripcion CPU de una luz del escenario, lista para uniforms del shader.
 // Es la contraparte de aplicarLightComponent: position/direction se derivan
@@ -74,6 +75,12 @@ public:
     // (por ejemplo, para leer los ajustes de sombra que tiene adjuntos) lo
     // tiene asi sin depender de que dos recorridos coincidan.
     void collectLights(ListaDE<GameObject*>* objects, std::vector<LightData>& luces,
+                       std::vector<GameObject*>* duenos = nullptr) const;
+
+    // Igual que la version con lista, sobre los objetos de la escena del
+    // registro: recorre su vista de luces (solo los objetos con Light, en el
+    // mismo orden que la vista plana) en lugar de todos los objetos.
+    void collectLights(SceneRegistry& registro, std::vector<LightData>& luces,
                        std::vector<GameObject*>* duenos = nullptr) const;
 
 private:

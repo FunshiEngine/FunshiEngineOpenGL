@@ -89,6 +89,7 @@ public:
     // materiales con textura se dibujan sin ellas (no hay loader de imagenes).
     void setTextureManager(TextureManager* textureManager) noexcept {
         textureManager_ = textureManager;
+        ++generacionTexturas_;
     }
 
     // Resolvedor de materiales por region: decide que material se dibuja en
@@ -138,15 +139,31 @@ public:
         vistaClusteres_ = vista;
     }
 
+    // `materiales`: opcional, el material de cada region ya resuelto con
+    // resolverMateriales para este objeto y esta malla en la pasada en curso;
+    // nulo = se resuelve cada region al dibujar.
     bool intentarRenderMesh(GameObject* contexto, const Mesh* mesh,
                             const float modelo[16], const float view[16],
                             const float projection[16], float deltaTime,
-                            float distanciaLejana = -1.0f, int nivelDetalle = 0);
+                            float distanciaLejana = -1.0f, int nivelDetalle = 0,
+                            const IMaterial* const* materiales = nullptr);
+
+    // Agrega a `salida` el material de cada region de la malla resuelto con
+    // el objeto como contexto: uno por sub-malla, o uno solo (la malla
+    // entera) si no tiene regiones. La pasada de objetos lo hace una vez por
+    // objeto y pasa el resultado a materialPrincipal, esTransparente,
+    // firmaMateriales y al dibujo. Los punteros valen mientras no cambien los
+    // componentes del objeto (dentro de la pasada).
+    void resolverMateriales(GameObject* contexto, const Mesh* mesh,
+                            std::vector<const IMaterial*>& salida) const;
 
     // Para ordenar el cuadro: material de la primera region del objeto y si
     // alguna region se dibuja con transparencia (alfa difuso < 1).
-    const IMaterial* materialPrincipal(GameObject* contexto, const Mesh* mesh) const;
-    bool esTransparente(GameObject* contexto, const Mesh* mesh) const;
+    // `materiales`: como en intentarRenderMesh.
+    const IMaterial* materialPrincipal(GameObject* contexto, const Mesh* mesh,
+                                       const IMaterial* const* materiales = nullptr) const;
+    bool esTransparente(GameObject* contexto, const Mesh* mesh,
+                        const IMaterial* const* materiales = nullptr) const;
 
     // Instanciado: dibuja la malla una vez por cada matriz de `modelos` (16
     // floats por copia) en una sola llamada por region, con el material que
@@ -156,13 +173,17 @@ public:
     bool renderMeshInstanciada(GameObject* contexto, const Mesh* mesh, const float* modelos,
                                unsigned int cantidad, const float view[16],
                                const float projection[16], float distanciaLejana,
-                               int nivelDetalle = 0);
+                               int nivelDetalle = 0,
+                               const IMaterial* const* materiales = nullptr);
     // Firma de los valores con que se dibuja una region (colores, brillo, UV,
     // texturas, doble cara): dos objetos con la misma firma por region se
     // pueden dibujar juntos.
-    std::size_t firmaMateriales(GameObject* contexto, const Mesh* mesh) const;
+    std::size_t firmaMateriales(GameObject* contexto, const Mesh* mesh,
+                                const IMaterial* const* materiales = nullptr) const;
     std::size_t firmaMaterialRegion(GameObject* contexto,
                                     const std::string& nombreRegion) const;
+    // La misma firma de una region con su material ya resuelto.
+    std::size_t firmaMaterialResuelto(GameObject* contexto, const IMaterial* material) const;
 
     // Dibuja una malla con un material concreto (no resuelto por region) en las
     // matrices dadas. Es el camino de la vista previa de un material: la esfera
@@ -312,6 +333,21 @@ private:
     // Paths de textura que ya fallaron al cargar: no se reintentan por frame.
     std::unordered_set<std::string> texturasFallidas_;
     std::uint64_t versionTexturas_ = 0;
+    // Texturas GPU de los cuatro slots de cada material (difusa, especular,
+    // emision y normal), resueltas la primera vez que se dibujan: evitan
+    // normalizar la ruta y buscar la imagen en cada dibujo. Valen mientras no
+    // cambien la revision del material ni la generacion de texturas (que sube
+    // al purgar o soltar texturas GPU y al cambiar el TextureManager). La
+    // clave solo se compara: un material borrado deja una entrada que nunca
+    // coincide (la revision de otro material en esa direccion es otra).
+    struct TexturasMaterial {
+        std::uint64_t revision = 0;
+        std::uint64_t generacion = 0;
+        bool resuelta[4] = {false, false, false, false};
+        TextureGL* textura[4] = {nullptr, nullptr, nullptr, nullptr};
+    };
+    std::unordered_map<const IMaterial*, TexturasMaterial> texturasPorMaterial_;
+    std::uint64_t generacionTexturas_ = 1;
     // Mallas sin normales por vertice (no dibujables): el aviso por consola se
     // emite una sola vez por malla, no por frame.
     std::unordered_set<std::uint64_t> mallasSinNormales_;
@@ -357,7 +393,8 @@ private:
                     const ProveedorMaterial& proveedor,
                     float distanciaLejana = -1.0f,
                     const float* modelosInstancias = nullptr,
-                    unsigned int cantidadInstancias = 0, int nivelDetalle = 0);
+                    unsigned int cantidadInstancias = 0, int nivelDetalle = 0,
+                    const IMaterial* const* materialesRegion = nullptr);
     // Material de una region resuelto con el objeto como contexto.
     const IMaterial* materialDeRegion(GameObject* contexto,
                                       const std::string& nombreRegion) const;
@@ -403,6 +440,9 @@ private:
     bool enlazarSlotTextura(const std::string& path, int unit,
                             const char* samplerUniform,
                             ShaderProgram* programa = nullptr);
+    // Textura GPU de la ruta (la sube la primera vez); nullptr si la ruta
+    // esta vacia o la imagen no carga (el fallo se anota y no se reintenta).
+    TextureGL* texturaGpu(const std::string& path);
 };
 
 #endif

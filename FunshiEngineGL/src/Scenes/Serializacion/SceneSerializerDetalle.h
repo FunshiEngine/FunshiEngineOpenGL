@@ -25,6 +25,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <sstream>
 #include <string>
 #include <unordered_set>
 #include <vector>
@@ -36,12 +37,6 @@
 #include "../../Objetos/ObjetoEscena.h"
 
 namespace {
-
-void recolectarIdsArbol(Position<GameObject*>* root,
-                        std::unordered_set<int>& ids) {
-    (void)root;
-    (void)ids;
-}
 
 void publicarFalloEscena(RegistroDiagnosticos* diagnosticos,
                          const std::string& codigo,
@@ -62,10 +57,10 @@ void publicarFalloEscena(RegistroDiagnosticos* diagnosticos,
  * SceneBBDDObjetos.txt se abre en BINARIO (ver load()): la traduccion de
  * CRLF del CRT en modo texto rompe los offsets de tellg/seekg del
  * look-ahead (la releitura de la siguiente linea arranca en un offset
- * erroneo y sale truncada, ver DocuTecnicoBugs.md). En binario los offsets
+ * erroneo y sale truncada). En binario los offsets
  * son bytes exactos y el '\r' queda en la linea: se recorta aca.
  */
-bool getlineLimpio(std::ifstream& file, std::string& line) {
+bool getlineLimpio(std::istream& file, std::string& line) {
     if (!std::getline(file, line))
         return false;
     if (!line.empty() && line.back() == '\r')

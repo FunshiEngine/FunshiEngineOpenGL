@@ -7,7 +7,7 @@
   <br/>
   <strong>Motor e editor de jogos em tempo real</strong>
   <br/>
-  Escrito em C++17 · Dear ImGui · OpenGL 3.3 Core
+  Escrito em C++17 · Dear ImGui · OpenGL 4.3 Core (alternativa 3.3 Core) · OpenGL ES 3.0 no Android
 </div>
 
 ---
@@ -115,14 +115,14 @@ Na CI (GitHub Actions) eles rodam no Ubuntu, no Windows (MSVC, gerador multi-con
 
 ## Documentação
 
+- [doc/api/README.pt.md](doc/api/README.pt.md) – Referência de API: cada classe, struct, enum e função de `FunshiEngineGL/src/`, por módulo
 - [doc/uml/ArquitecturaUML.pt.md](doc/uml/ArquitecturaUML.pt.md) – Arquitetura em camadas, mapa de módulos, dependências e padrões
 - [doc/uml/DiagramaClases.pt.md](doc/uml/DiagramaClases.pt.md) – Diagramas UML de classes de todos os subsistemas
 - [doc/uml/FlujoArranqueYBucle.pt.md](doc/uml/FlujoArranqueYBucle.pt.md) – Inicialização, loop por quadro, estados, entrada, GUI/MVP, localização e comandos
 - [doc/uml/PipelineRenderizado.pt.md](doc/uml/PipelineRenderizado.pt.md) – Backend OpenGL/GLES3, shaders, sombras, visibilidade, `LoteEstatico`, clusters, Hi-Z, terreno e pós-processamento
 - [doc/uml/EscenaFisicaAudioAnimacion.pt.md](doc/uml/EscenaFisicaAudioAnimacion.pt.md) – Entidades, componentes, serialização, simulação, física Bullet, animação, navegação, partículas, áudio e UI
-- [doc/uml/ScriptingEventosYExtension.pt.md](doc/uml/ScriptingEventosYExtension.pt.md) – Runtime de scripts (C++/Java/Kotlin/Rust), ABI `v0.0.44`, reflexão, eventos, threads, mods `.fmod`, rede UDP e WebUI
+- [doc/uml/ScriptingEventosYExtension.pt.md](doc/uml/ScriptingEventosYExtension.pt.md) – Runtime de scripts (C++/Java/Kotlin/Rust), ABI `v0.0.45`, reflexão, eventos, threads, mods `.fmod`, rede UDP e WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.pt.md](doc/uml/PersistenciaHerramientasYExportacion.pt.md) – Assets, arquivos, configuração, projetos, Git, canal UDP de controle, inspeção, terminal, exportação e diagnósticos
-- [doc/DocuTecnicoBugs.pt.md](doc/DocuTecnicoBugs.pt.md) – Registro técnico de falhas por limitações de ferramentas externas
 
 ---
 

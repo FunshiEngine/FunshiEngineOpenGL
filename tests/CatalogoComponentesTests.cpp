@@ -51,8 +51,12 @@
 #include "../FunshiEngineGL/src/Objetos/GameObject.h"
 #include "../FunshiEngineGL/src/Objetos/GameObjectFactory.h"
 #include "../FunshiEngineGL/src/Objetos/PortapapelesComponente.h"
+#include "../FunshiEngineGL/src/Herramientas/TypeUtils.h"
 #include <btBulletDynamicsCommon.h>
 #include <cmath>
+#include <thread>
+#include <typeinfo>
+#include <vector>
 
 int total = 0;
 int fallos = 0;
@@ -384,14 +388,24 @@ void unicidadComponentesYColliders() {
     }
 
     auto obj = GameObjectFactory::createSimpleObject(nullptr);
-    obj->addComponent(ComponentFactory::create("Tilemap", *obj));
+    CHECK(obj->addComponent(ComponentFactory::create("Tilemap", *obj)),
+          "Entity::addComponent devuelve true al agregar el primer Tilemap");
     CHECK(!cat.puedeAgregar(*obj, "Tilemap"), "no permite agregar un segundo Tilemap");
-    obj->addComponent(ComponentFactory::create("Tilemap", *obj));
+    CHECK(!obj->addComponent(ComponentFactory::create("Tilemap", *obj)),
+          "Entity::addComponent devuelve false al rechazar el segundo Tilemap");
     CHECK(contar(*obj, "Tilemap") == 1, "Entity::addComponent rechaza el segundo Tilemap");
+    CHECK(!obj->addComponent(std::unique_ptr<Component>()),
+          "Entity::addComponent devuelve false con un componente nulo");
+    Component* tilemapPropio = obj->getComponentByName("Tilemap");
+    CHECK(tilemapPropio && !obj->addComponent(tilemapPropio) &&
+              obj->getComponentByName("Tilemap") == tilemapPropio &&
+              contar(*obj, "Tilemap") == 1,
+          "Entity::addComponent con un puntero que ya tiene no lo toca");
 
     // Multiples Script e interfaces si estan permitidos.
     obj->addComponent(ComponentFactory::create("Script", *obj));
-    obj->addComponent(ComponentFactory::create("Script", *obj));
+    CHECK(obj->addComponent(ComponentFactory::create("Script", *obj)),
+          "Entity::addComponent devuelve true con un segundo Script");
     CHECK(contar(*obj, "Script") == 2, "un objeto admite multiples Script");
 
     obj->addComponent(ComponentFactory::create("InterfaceComponent", *obj));
@@ -412,7 +426,8 @@ void unicidadComponentesYColliders() {
           "no permite agregar EsfereCollider si ya existe CubeCollider");
     CHECK(!cat.puedeAgregar(*obj, "TilemapCollider"),
           "no permite agregar TilemapCollider si ya existe CubeCollider");
-    obj->addComponent(ComponentFactory::create("EsfereCollider", *obj));
+    CHECK(!obj->addComponent(ComponentFactory::create("EsfereCollider", *obj)),
+          "Entity::addComponent devuelve false al rechazar un segundo Collider");
     CHECK(contar(*obj, "CubeCollider") == 1 && contar(*obj, "EsfereCollider") == 0,
           "Entity::addComponent rechaza un segundo Collider de otro tipo");
 
@@ -502,6 +517,106 @@ void portapapelesCopiarYPegarComponentes() {
     clip.limpiar();
 }
 
+// Nombre persistido de cada tipo del catalogo (I4): es el que el serializer
+// escribe en FOB2 y el que hasComponent/getComponentByName comparan. Se fija
+// la lista completa, byte a byte, para que ningun cambio en el calculo del
+// nombre (cache, normalizacion) altere lo que se guarda.
+void nombresPersistidosDelCatalogo() {
+    static const char* const kEsperados[] = {
+        "Transform", "Color", "CameraComponent", "Material", "Materiales",
+        "Light", "Model", "Grid", "Skybox", "PropiedadesEscena", "Terreno",
+        "Sombras", "SpriteRenderer", "Animador2D", "Tilemap", "EsfereCollider",
+        "CubeCollider", "CapsuleCollider", "MallaCollider", "TilemapCollider",
+        "TerrenoCollider", "RigidBody", "Script", "AudioSource", "Musica",
+        "EmisorParticulas", "EfectoPantalla", "AnimadorTransform",
+        "AnimadorEsqueletico", "SocketHueso", "InterfaceComponent",
+        "InterfazGrafica", "Canvas", "RectTransformUI", "ImagenUI", "PanelUI",
+        "TextoUI", "BotonUI", "GrupoUI", "DeslizadorUI", "CasillaUI",
+        "DesplegableUI",
+    };
+    const std::size_t cantidadEsperada = sizeof(kEsperados) / sizeof(kEsperados[0]);
+    const auto& descriptores = CatalogoComponentes::instancia().descriptores();
+    CHECK(descriptores.size() == cantidadEsperada,
+          "el catalogo tiene la cantidad de tipos fijada");
+
+    // Objeto que cumple todos los requisitos de creacion (luz, sprite,
+    // tilemap, terreno, collider y canvas). Vive mas que los objetos de cada
+    // tipo porque algunos componentes guardan punteros a el.
+    auto proveedor = GameObjectFactory::createSimpleObject(nullptr);
+    for (const char* requisito :
+         {"Light", "SpriteRenderer", "Tilemap", "Terreno", "EsfereCollider", "Canvas"}) {
+        proveedor->addComponent(ComponentFactory::create(requisito, *proveedor));
+    }
+
+    std::vector<const std::type_info*> tipos;
+    for (std::size_t i = 0; i < descriptores.size(); ++i) {
+        const DescriptorComponente& d = descriptores[i];
+        const std::string esperado = i < cantidadEsperada ? kEsperados[i] : "";
+        CHECK(d.nombre == esperado, "nombre del catalogo fijado: " + d.nombre);
+
+        std::unique_ptr<Component> componente = d.crear(*proveedor);
+        CHECK(componente != nullptr, "el catalogo crea " + d.nombre);
+        if (!componente) continue;
+        Component* crudo = componente.get();
+        tipos.push_back(&typeid(*crudo));
+
+        const std::string simple = nombreSimpleTipo(typeid(*crudo));
+        CHECK(simple == esperado, "nombre persistido byte a byte de " + d.nombre);
+        CHECK(simple == demangle(typeid(*crudo).name()),
+              "el nombre simple coincide con el demangle de " + d.nombre);
+        CHECK(nombreSimpleTipo(typeid(*crudo)) == simple,
+              "el nombre simple es estable entre llamadas para " + d.nombre);
+        CHECK(&nombreSimpleTipo(typeid(*crudo)) == &nombreSimpleTipo(typeid(*crudo)),
+              "el nombre simple sale de la cache sin copiarse para " + d.nombre);
+        CHECK(nombreSimpleTipo(std::string(typeid(*crudo).name())) == simple,
+              "el nombre simple por type_info y por nombre crudo coinciden para " +
+                  d.nombre);
+
+        // Transform ya viene sembrado en el objeto nuevo.
+        auto objeto = GameObjectFactory::createSimpleObject(nullptr);
+        Component* buscado = crudo;
+        if (d.nombre == "Transform") {
+            buscado = objeto->getComponent<Transform>();
+        } else {
+            objeto->addComponent(std::move(componente));
+        }
+        CHECK(objeto->hasComponent(d.nombre), "hasComponent por nombre simple: " + d.nombre);
+        CHECK(objeto->getComponentByName(d.nombre) == buscado,
+              "getComponentByName devuelve el componente: " + d.nombre);
+        const GameObject& constante = *objeto;
+        CHECK(constante.getComponentByName(d.nombre) == buscado,
+              "getComponentByName const devuelve el componente: " + d.nombre);
+        CHECK(!objeto->hasComponent("class " + d.nombre),
+              "hasComponent no acepta el prefijo de class-key: " + d.nombre);
+        CHECK(objeto->getComponentByName("::" + d.nombre) == nullptr,
+              "getComponentByName compara el nombre exacto: " + d.nombre);
+    }
+    CHECK(tipos.size() == cantidadEsperada, "se crearon todos los tipos del catalogo");
+
+    auto vacio = GameObjectFactory::createSimpleObject(nullptr);
+    CHECK(!vacio->hasComponent("Light"), "hasComponent es falso sin el componente");
+    CHECK(vacio->getComponentByName("") == nullptr,
+          "getComponentByName con nombre vacio no encuentra nada");
+
+    // Consultas concurrentes desde otros hilos (exportacion, tareas de
+    // scripts): todos ven el mismo nombre para cada tipo.
+    std::vector<std::thread> hilos;
+    std::vector<int> errores(4, 0);
+    for (int h = 0; h < 4; ++h) {
+        hilos.emplace_back([&tipos, &errores, h] {
+            for (int vuelta = 0; vuelta < 200; ++vuelta) {
+                for (std::size_t i = 0; i < tipos.size(); ++i) {
+                    if (nombreSimpleTipo(*tipos[i]) != kEsperados[i]) ++errores[h];
+                }
+            }
+        });
+    }
+    for (std::thread& hilo : hilos) hilo.join();
+    bool sinErrores = true;
+    for (int e : errores) sinErrores = sinErrores && e == 0;
+    CHECK(sinErrores, "el nombre simple es el mismo desde varios hilos");
+}
+
 int main() {
     catalogoCompleto();
     propiedadesEscenaSoloEnRaiz();
@@ -513,6 +628,7 @@ int main() {
     sombras();
     unicidadComponentesYColliders();
     portapapelesCopiarYPegarComponentes();
+    nombresPersistidosDelCatalogo();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

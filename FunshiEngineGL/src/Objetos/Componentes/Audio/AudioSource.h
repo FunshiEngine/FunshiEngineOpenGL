@@ -48,6 +48,11 @@ private:
     int handleActual = -1;         // handle de AudioEngine::reproducir
     bool sonando = false;
     AudioEngine* motor = nullptr;  // inyectado por GameScene
+    // Ultima posicion enviada al motor y a que handle y motor: onUpdate solo
+    // vuelve a enviarla si cambio alguno de los tres.
+    int handlePosicionEnviada = -1;
+    const AudioEngine* motorPosicionEnviada = nullptr;
+    float posicionEnviada[3] = {0.0f, 0.0f, 0.0f};
 
 protected:
     void serializeComponent(std::ostream* file) override;
@@ -79,7 +84,9 @@ public:
     void setEspacial(bool b) noexcept { espacial = b; }
 
     // Reposiciona el sonido en la posicion actual del objeto (se llama cada
-    // frame desde GameObject::update mientras suena).
+    // frame desde GameObject::update mientras suena). Solo encola la posicion
+    // si cambio desde la ultima enviada para el mismo handle; la primera
+    // actualizacion tras cada reproducir() siempre la envia.
     void onUpdate(GameObject& owner, float deltaTime) override;
 
     // Reprograma el handle si el clip cambio y el motor ya no tiene el anterior.

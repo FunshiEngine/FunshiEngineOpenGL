@@ -37,7 +37,11 @@ std::string demangle(const char* name);
 // mismo nombre sirve para escribir y para leer en Windows y en Linux.
 std::string nombreSimpleTipo(const std::string& nombre);
 
-// Nombre simple del tipo de un objeto (ver nombreSimpleTipo).
-std::string nombreSimpleTipo(const std::type_info& tipo);
+// Nombre simple del tipo de un objeto (ver nombreSimpleTipo). Se calcula una
+// sola vez por tipo y se guarda en una cache segura entre hilos, indexada por
+// el nombre crudo de typeid(); las consultas repetidas no vuelven a
+// desenredar ni copian el nombre. La referencia devuelta sigue valida durante
+// toda la ejecucion.
+const std::string& nombreSimpleTipo(const std::type_info& tipo);
 
 #endif // TYPEUTILS_H

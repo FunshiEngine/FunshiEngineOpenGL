@@ -7,7 +7,7 @@
   <br/>
   <strong>Real-time game engine and editor</strong>
   <br/>
-  Written in C++17 · Dear ImGui · OpenGL 3.3 Core
+  Written in C++17 · Dear ImGui · OpenGL 4.3 Core (3.3 Core fallback) · OpenGL ES 3.0 on Android
 </div>
 
 ---
@@ -115,14 +115,14 @@ In CI (GitHub Actions) they run on Ubuntu, Windows (MSVC, multi-config generator
 
 ## Documentation
 
+- [doc/api/README.en.md](doc/api/README.en.md) – API reference: every class, struct, enum, and function in `FunshiEngineGL/src/`, by module
 - [doc/uml/ArquitecturaUML.en.md](doc/uml/ArquitecturaUML.en.md) – Layered architecture, module map, dependencies and design patterns
 - [doc/uml/DiagramaClases.en.md](doc/uml/DiagramaClases.en.md) – UML class diagrams for all engine subsystems
 - [doc/uml/FlujoArranqueYBucle.en.md](doc/uml/FlujoArranqueYBucle.en.md) – Startup, per-frame loop, state machine, input, GUI/MVP, localization and commands
 - [doc/uml/PipelineRenderizado.en.md](doc/uml/PipelineRenderizado.en.md) – OpenGL/GLES3 backend, shaders, shadows, visibility, `LoteEstatico`, clusters, Hi-Z, terrain and post-processing
 - [doc/uml/EscenaFisicaAudioAnimacion.en.md](doc/uml/EscenaFisicaAudioAnimacion.en.md) – Entities, components, serialization, simulation, Bullet physics, animation, navigation, particles, audio and UI
-- [doc/uml/ScriptingEventosYExtension.en.md](doc/uml/ScriptingEventosYExtension.en.md) – Script runtime (C++/Java/Kotlin/Rust), ABI `v0.0.44`, reflection, events, threads, `.fmod` mods, UDP networking and WebUI
+- [doc/uml/ScriptingEventosYExtension.en.md](doc/uml/ScriptingEventosYExtension.en.md) – Script runtime (C++/Java/Kotlin/Rust), ABI `v0.0.45`, reflection, events, threads, `.fmod` mods, UDP networking and WebUI
 - [doc/uml/PersistenciaHerramientasYExportacion.en.md](doc/uml/PersistenciaHerramientasYExportacion.en.md) – Assets, filesystem, configuration, projects, Git, UDP control channel, inspection, terminal, export and diagnostics
-- [doc/DocuTecnicoBugs.en.md](doc/DocuTecnicoBugs.en.md) – Technical log of external-tool limitation bugs
 
 ---
 

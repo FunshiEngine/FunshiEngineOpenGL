@@ -94,6 +94,12 @@ public:
     virtual bool hasCustomShader() const {
         return !getShaderFragmentPath().empty() || !getShaderVertexPath().empty();
     }
+
+    // Revision del contenido del material: cambia cada vez que cambia algun
+    // valor y nunca se repite entre materiales ni entre cambios, asi que una
+    // revision identifica un contenido. 0 = el material no lleva revision y
+    // el renderer no guarda nada calculado a partir de el.
+    virtual std::uint64_t revision() const { return 0; }
 };
 
 #endif // IMATERIAL_H

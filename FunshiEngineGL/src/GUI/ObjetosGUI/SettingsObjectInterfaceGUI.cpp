@@ -192,8 +192,7 @@ void SettingsObjectInterface::contentGUI() {
                         while (pc != nullptr) {
                             Component* c = pc->getElement();
                             if (c) {
-                                std::string tipoActual = demangle(typeid(*c).name());
-                                if (tipoActual == tipoEsperado) {
+                                if (nombreSimpleTipo(typeid(*c)) == tipoEsperado) {
                                     componenteValido = true;
                                     break;
                                 }

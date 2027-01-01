@@ -177,6 +177,85 @@ inline std::string huellaVersionFuente(const std::string& fuente,
     return hex64(h);
 }
 
+// Memo de huellas por sesion de carga de scripts. Mientras hay al menos una
+// sesion abierta, huellaVersionFuenteMemo devuelve la huella ya calculada para
+// el mismo fuente y los mismos directorios de include en lugar de volver a
+// leer el .cpp y sus headers. Al cerrarse la ultima sesion el memo se vacia:
+// la carga siguiente vuelve a leer los archivos y ve las ediciones.
+struct MemoHuellas {
+    std::mutex mtx;
+    int sesionesAbiertas = 0;
+    // Cambia al abrir la primera sesion y al cerrar la ultima: una huella
+    // calculada en una sesion anterior no se guarda en la siguiente.
+    std::uint64_t generacion = 0;
+    std::unordered_map<std::string, std::string> huellas;
+};
+
+inline MemoHuellas& memoHuellas() {
+    static MemoHuellas inst;
+    return inst;
+}
+
+inline void abrirSesionHuellas() {
+    MemoHuellas& memo = memoHuellas();
+    std::lock_guard<std::mutex> g(memo.mtx);
+    if (memo.sesionesAbiertas++ == 0) {
+        memo.huellas.clear();
+        ++memo.generacion;
+    }
+}
+
+inline void cerrarSesionHuellas() {
+    MemoHuellas& memo = memoHuellas();
+    std::lock_guard<std::mutex> g(memo.mtx);
+    if (memo.sesionesAbiertas > 0 && --memo.sesionesAbiertas == 0) {
+        memo.huellas.clear();
+        ++memo.generacion;
+    }
+}
+
+// Abre una sesion del memo de huellas al construirse y la cierra al
+// destruirse. Las sesiones se pueden anidar.
+class SesionHuellas {
+public:
+    SesionHuellas() { abrirSesionHuellas(); }
+    ~SesionHuellas() { cerrarSesionHuellas(); }
+    SesionHuellas(const SesionHuellas&) = delete;
+    SesionHuellas& operator=(const SesionHuellas&) = delete;
+};
+
+// Igual que huellaVersionFuente, pero dentro de una sesion abierta calcula la
+// huella de cada fuente una sola vez. Sin sesion abierta la calcula siempre.
+inline std::string huellaVersionFuenteMemo(const std::string& fuente,
+                                           const std::vector<std::string>& dirsInclude = {}) {
+    MemoHuellas& memo = memoHuellas();
+    std::string clave = fuente;
+    for (const std::string& dir : dirsInclude) {
+        clave.push_back('\0');
+        clave += dir;
+    }
+    std::uint64_t generacion = 0;
+    {
+        std::lock_guard<std::mutex> g(memo.mtx);
+        if (memo.sesionesAbiertas == 0) {
+            generacion = 0;
+        } else {
+            const auto it = memo.huellas.find(clave);
+            if (it != memo.huellas.end()) return it->second;
+            generacion = memo.generacion;
+        }
+    }
+    // El calculo lee archivos: se hace sin el mutex tomado.
+    std::string huella = huellaVersionFuente(fuente, dirsInclude);
+    if (generacion != 0) {
+        std::lock_guard<std::mutex> g(memo.mtx);
+        if (memo.sesionesAbiertas > 0 && memo.generacion == generacion) {
+            memo.huellas.emplace(std::move(clave), huella);
+        }
+    }
+    return huella;
+}
+
 struct EstadoRegistro {
     std::mutex mtx;
     std::unordered_map<std::string, std::shared_ptr<std::mutex>> locksCompilacion;

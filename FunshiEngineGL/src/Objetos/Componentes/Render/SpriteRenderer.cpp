@@ -33,12 +33,6 @@ const std::size_t kMaxSpritePathLength = 4096;
 const char kSpriteMagicV1[4] = {'F', 'S', 'p', '1'};
 const char kSpriteMagicV2[4] = {'F', 'S', 'p', '2'};
 
-void escribirPath(std::ostream* file, const std::string& path) {
-    const std::uint32_t len = static_cast<std::uint32_t>(path.size());
-    file->write(reinterpret_cast<const char*>(&len), sizeof(len));
-    file->write(path.data(), static_cast<std::streamsize>(len));
-}
-
 // Lee el path relativo guardado y lo absolutiza contra la raiz de assets actual
 // (simetrico a EditorConfig::relativizarRuta al guardar). Un path por encima de
 // la cota se omite entero para no desalinear el stream.

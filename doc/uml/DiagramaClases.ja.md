@@ -2,9 +2,9 @@
 
 [Español](DiagramaClases.md) · [English](DiagramaClases.en.md) · [Português](DiagramaClases.pt.md) · [Русский](DiagramaClases.ru.md) · [Deutsch](DiagramaClases.de.md) · **日本語**
 
-`FunshiEngineGL/src/` の実際のヘッダーおよび実装から直接生成された UML クラス図です。
+`FunshiEngineGL/src/` の UML クラス図をサブシステムごとにまとめたものです。
 
-関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用。
+関係の表記規則: `<|--` 継承、`<|..` インターフェース実装、`*--` コンポジション（所有）、`o--` 集約、`-->` 関連／利用、`..>` 依存（所有を伴わない利用）。
 
 ---
 
@@ -113,11 +113,13 @@ classDiagram
         #parentEntity: Entity*
         #childEntities: vector~Entity~
         #globalTransformCache: Transform
-        +addComponent(component)
+        #contadorCambiosComponentes_: uint64_t*
+        +addComponent(component) bool
         +deleteComponent(component)
         +extractComponent(component) unique_ptr~Component~
         +getComponentByName(typeName) Component*
         +getGlobalTransform() Transform*
+        +actualizarGlobalEnPasada(pasada)
         +serializeEntity()
         +deserializeEntity()
     }
@@ -180,7 +182,7 @@ classDiagram
         +clonarComponente(origen, destino) bool
     }
 
-    Comparable~E~ <|-- GameObject
+    Comparable <|-- GameObject
     Entity <|-- GameObject
     GameObject <|-- SimpleObject
     SimpleObject <|-- ObjetoEscena
@@ -208,10 +210,19 @@ classDiagram
     }
     class IResolutorMateriales {
         <<interface>>
-        +resolver(contexto, region) const IMaterial*
+        +materialDeRegion(objeto, nombreRegion) const IMaterial*
     }
     class ResolvedorMateriales
-    class Transform
+    class Transform {
+        -revision_: uint64_t
+        +setTranslatef(x, y, z)
+        +setRotatef(angulo, x, y, z)
+        +setScalef(x, y, z)
+        +getTranslatef() const float*
+        +getRotatef() const float*
+        +getScalef() const float*
+        +getRevision() uint64_t
+    }
     class Color
     class CameraComponent
     class Light
@@ -261,6 +272,18 @@ classDiagram
     class DeslizadorUI
     class CasillaUI
     class DesplegableUI
+    class DatosGrupoUI {
+        <<struct>>
+    }
+    class DatosDeslizadorUI {
+        <<struct>>
+    }
+    class DatosCasillaUI {
+        <<struct>>
+    }
+    class DatosDesplegableUI {
+        <<struct>>
+    }
 
     Component <|-- Transform
     Component <|-- Color
@@ -297,18 +320,24 @@ classDiagram
     Collider <|-- TerrenoCollider
     Component <|-- InterfaceComponent
     Component <|-- InterfazGrafica
-    Component <|-- ComponenteUI~Datos~
-    ComponenteUI~Datos~ <|-- Canvas
-    ComponenteUI~Datos~ <|-- RectTransformUI
-    ComponenteUI~Datos~ <|-- ImagenUI
-    ComponenteUI~Datos~ <|-- PanelUI
-    ComponenteUI~Datos~ <|-- TextoUI
-    ComponenteUI~Datos~ <|-- BotonUI
-    ComponenteUI~Datos~ <|-- GrupoUI
-    ComponenteUI~Datos~ <|-- DeslizadorUI
-    ComponenteUI~Datos~ <|-- CasillaUI
-    ComponenteUI~Datos~ <|-- DesplegableUI
+    Component <|-- ComponenteUI
+    ComponenteUI <|-- Canvas
+    ComponenteUI <|-- RectTransformUI
+    ComponenteUI <|-- ImagenUI
+    ComponenteUI <|-- PanelUI
+    ComponenteUI <|-- TextoUI
+    ComponenteUI <|-- BotonUI
+    Component <|-- GrupoUI
+    Component <|-- DeslizadorUI
+    Component <|-- CasillaUI
+    Component <|-- DesplegableUI
+    GrupoUI *-- DatosGrupoUI
+    DeslizadorUI *-- DatosDeslizadorUI
+    CasillaUI *-- DatosCasillaUI
+    DesplegableUI *-- DatosDesplegableUI
 ```
+
+`Canvas`、`RectTransformUI`、`ImagenUI`、`PanelUI`、`TextoUI`、`BotonUI` は、`funshi::escena`（`External/FunshiEngineSceneSerialization`）の同名の型でインスタンス化されたテンプレート `ComponenteUI<Datos>`（`Objetos/Componentes/Interfaz/CanvasUI.h`）から派生し、その型を `datos_` として保持します。`GrupoUI`、`DeslizadorUI`、`CasillaUI`、`DesplegableUI` は `Component` から直接派生し、同じファイルで宣言された独自の `Datos*UI`（`DatosGrupoUI`、`DatosDeslizadorUI`、`DatosCasillaUI`、`DatosDesplegableUI`）を保持します。
 
 ---
 
@@ -333,31 +362,50 @@ classDiagram
         -audioEngine: unique_ptr~AudioEngine~
         -inputScripts: InputScripts
         -sistemaParticulas: SistemaParticulas
+        -propiedades_: AplicadorPropiedadesEscena
+        -herramientaCanvas_: HerramientaCanvas
+        -herramientaCanvas3D_: HerramientaCanvas3D
         +update(dt)
         +gameScene()
         +GUI()
-        +saveScene(prefix) bool
-        +loadScene(pathTxt, semiPath) bool
+        +saveScene(filename)
+        +loadScene(pathTxt, semiPath)
     }
     class SceneRegistry {
         -ownedGameObjects: vector~GameObject~
         -entitys: ArbolEnlazado~GameObject~
         -gameObjects: ListaDE~GameObject~
         -idsLibres_: set~int~
+        -slots_: vector~SlotObjeto~
+        -vistasComponentes_: VistasComponentes
+        -revisionComponentes_: uint64_t
         +createObject(obj, parent) GameObject*
         +deleteObject(obj) bool
         +reparent(obj, parent, preservarPose) bool
         +takeSubtree(obj) vector~GameObject~
         +restoreSubtree(objs, parent) GameObject*
         +resolver(handle) GameObject*
+        +contiene(handle) bool
+        +slotDe(obj) uint32_t
+        +vistaComponentes() vector~ParComponente~
+        +actualizarTransformsGlobales()
         +getObjectByID(id) GameObject*
+        +cambiarId(obj, id) bool
+    }
+    class VistasComponentes {
+        -vistas_: vector~Vista~
+        -tipos_: vector~TipoConcreto~
+        +obtener(tipo, filtro, objetos, revision) vector~ParComponente~
+        +reconstrucciones() uint64_t
     }
     class EditorController {
         -scene: SceneRegistry*
         -physics: PhysicsEngine*
-        -eventBus: EventBus*
+        -events: EventBus*
         -gestorComandos: GestorComandos
-        -prefabs: PrefabLibrary
+        -prefabLibrary: unique_ptr~PrefabLibrary~
+        -herramientaTilemap: HerramientaTilemap
+        -herramientaTerreno: HerramientaTerreno
         +createGameObject(obj, parent) GameObject*
         +deleteGameObject(obj) bool
         +reparentGameObject(obj, parent) bool
@@ -368,6 +416,8 @@ classDiagram
     class SceneSerializer {
         +save(prefix) bool
         +load(pathTxt, semiPath) bool
+        +save(destino: SnapshotEscena)
+        +load(origen: SnapshotEscena) bool
     }
     class ManifiestoAssets {
         <<static>>
@@ -387,6 +437,16 @@ classDiagram
         -vigilante_: VigilanteEscenaExterna
         +actualizarFrame(dt) bool
     }
+    class AplicadorPropiedadesEscena {
+        +propiedades(registry) PropiedadesEscena*
+        +colorFondo(registry, dimension, apariencia, out)
+        +aplicar(registry, lightSystem, physics)
+        +reiniciarCache()
+    }
+    class HerramientaCanvas
+    class HerramientaCanvas3D
+    class HerramientaTerreno
+    class HerramientaTilemap
 
     GameScene *-- SceneRegistry
     GameScene *-- EditorController
@@ -394,7 +454,13 @@ classDiagram
     GameScene *-- EventBus
     GameScene *-- GizmoController
     GameScene *-- RastreadorCambiosEscena
+    GameScene *-- AplicadorPropiedadesEscena
+    GameScene *-- HerramientaCanvas
+    GameScene *-- HerramientaCanvas3D
+    EditorController *-- HerramientaTilemap
+    EditorController *-- HerramientaTerreno
     SceneRegistry *-- GameObject
+    SceneRegistry *-- VistasComponentes
     EditorController *-- GestorComandos
     EditorController *-- PrefabLibrary
     EditorController --> SceneRegistry
@@ -402,6 +468,9 @@ classDiagram
     SceneSerializer --> SceneRegistry
     SceneSerializer ..> ManifiestoAssets
 ```
+
+- **シーンビュー内の編集ツール（`Scenes/Editor/`）**: `HerramientaCanvas` はスクリーンモードの `Canvas` を編集します（選択、移動、サイズハンドル、ピボットおよびアンカー）。`HerramientaCanvas3D` はカメラモードおよびワールドモードの `Canvas` の要素を選択・移動します。`HerramientaTerreno` は `Terreno` のブラシを適用し、`HerramientaTilemap` はインスペクターの対応するパネルが展開されている間タイルを描画します。この 2 つはマウスのレイをオブジェクトのローカル空間に変換します。4 つとも、各ストロークまたはドラッグを取り消し可能なコマンドとして記録します（2 つの Canvas ツールでは `AjustarRectUIComando`、`PincelTerrenoComando` および `PintarTilesComando`）。
+- **`AplicadorPropiedadesEscena`（`Scenes/Juego/`）**: ルートの `PropiedadesEscena` を解決し、2D 背景色、環境光および重力を適用します。`PhysicsEngine` の重力は、シーンの重力が変わったときにのみ書き換えます（`gravedadAplicada_`）。
 
 ---
 
@@ -432,14 +501,14 @@ classDiagram
         -meshes_: unordered_map
         -targets_: unordered_map
         -depthTargets_: unordered_map
-        -lecturasColor_: array~LecturaColor, 3~
+        -lecturas_: LecturaColor[3]
         -vaoPantallaCompleta_: GLuint
         +capacidades() CapacidadesGrafico
     }
     class GestorShaders {
         +registrarFragmento(nombre, codigo)
         +registrarShader(nombre, vert, frag)
-        +obtener(nombre) ShaderProgram*
+        +obtener(nombre) shared_ptr~ShaderProgram~
     }
     class ShaderProgram {
         +fromSource(backend, vert, frag) unique_ptr~ShaderProgram~
@@ -449,10 +518,10 @@ classDiagram
     class SceneRenderer {
         -backend_: IRenderBackend&
         -meshRenderer_: unique_ptr~MeshRenderer~
-        -lotesEstaticos_: CacheLotesEstaticos
+        -lotesPorVista_: CacheLotesPorVista
         -impostorRenderer_: ImpostorRenderer
         -grillaRenderer_: GrillaRenderer
-        -pasadaSombras_: unique_ptr~PasadaSombras~
+        -pasadaSombras_: PasadaSombras
         -terrenoRenderer_: TerrenoRenderer
         -spriteRenderer_: SpriteRenderer
         -tilemapRenderer_: TilemapRenderer
@@ -460,7 +529,7 @@ classDiagram
         -canvasRenderer3D_: CanvasRenderer3D
         -oclusion_: unique_ptr~OclusionHiZ~
         -pasadaEfectos_: unique_ptr~PasadaEfectos~
-        +render(ctx, activeCameraObj, camara)
+        +render(ctx, activeCameraObject, camara)
         +limpiarCachesEscena()
     }
     class MeshRenderer {
@@ -469,6 +538,8 @@ classDiagram
         -shadersMaterial_: CacheShadersMaterial
         -nivelesGpu_: unordered_map
         -clusteresGpu_: unordered_map
+        -texturasPorMaterial_: unordered_map
+        +resolverMateriales(contexto, mesh, salida)
         +intentarRenderMesh(...) bool
         +renderMeshInstanciada(...) bool
         +intentarRenderSombra(...) bool
@@ -477,18 +548,26 @@ classDiagram
     }
     class CacheShadersMaterial {
         -entradas_: unordered_map~string, Entrada~
-        +obtener(rutaVert, rutaFrag) shared_ptr~ShaderProgram~
-        +ultimoError(rutaVert, rutaFrag) string
+        +obtener(rutaVertex, rutaFragment) shared_ptr~ShaderProgram~
+        +ultimoError(rutaVertex, rutaFragment) string
         +limpiar()
     }
     class ImpostorRenderer {
-        -cache_: unordered_map~ClaveImpostor, AtlasGpu~
-        +dibujarLote(instancias, ctx, meshRenderer, fallidos) Resultado
-        +limpiar()
+        -cache_: unordered_map~ClaveImpostor, EntradaCache~
+        +dibujarLote(instancias, ctx, meshRenderer, fallidos) ResultadoDibujo
+        +limpiarEscena()
+        +destruir()
     }
     class CacheLotesEstaticos {
         -entradas_: unordered_map~ClaveLoteEstatico, Entrada~
         +construir(piezas, alDescartarMalla) Resultado
+        +limpiar(alDescartarMalla)
+    }
+    class CacheLotesPorVista {
+        -principal_: CacheLotesEstaticos
+        -previas_: unordered_map~IdVista, CacheLotesEstaticos~
+        +vista(id) CacheLotesEstaticos
+        +conservarVistas(vivas, alDescartarMalla)
         +limpiar(alDescartarMalla)
     }
     class OclusionHiZ {
@@ -530,10 +609,11 @@ classDiagram
     }
 
     IRenderBackend <|.. OpenGL3Backend
-    GestorShaders *-- ShaderProgram
+    GestorShaders o-- ShaderProgram : shared_ptr
     SceneRenderer --> IRenderBackend
     SceneRenderer *-- MeshRenderer
-    SceneRenderer *-- CacheLotesEstaticos
+    SceneRenderer *-- CacheLotesPorVista
+    CacheLotesPorVista *-- CacheLotesEstaticos
     SceneRenderer *-- ImpostorRenderer
     SceneRenderer *-- PasadaSombras
     SceneRenderer *-- OclusionHiZ
@@ -606,8 +686,12 @@ classDiagram
         -particulas_: deque~Particula~
         -generador_: mt19937
         -presupuesto_: size_t
+        -perfiles_: vector~EntradaPerfil~
+        -rutas_: vector~EntradaRuta~
         +emitir(params, origen, perfil, tex)
         +actualizar(dt)
+        +perfil(indice) PerfilParticula
+        +texturaOverride(id) string
     }
     class PerfilParticula {
         <<struct>>
@@ -642,6 +726,7 @@ classDiagram
         +addRigidBody(body)
         +removeRigidBody(body)
         +tomarEventosContacto() vector~EventoContacto~
+        +tomarEventosContacto(salida)
         +raycast(...) ResultadoRaycast
         +fijarAvisoPasoFijo(cb)
     }
@@ -667,7 +752,7 @@ classDiagram
         +setBool(nombre, val)
         +setFloat(nombre, val)
         +dispararTrigger(nombre)
-        +evaluarTransiciones(clipFin, blendOut) bool
+        +evaluarTransiciones(clipFinalizado, blendOut) bool
     }
     class NavGrid2D {
         +hornear(physics, minX, minZ, maxX, maxZ, ...) bool
@@ -697,8 +782,9 @@ classDiagram
         +actualizarMusica(dt)
     }
     class GestorMusica {
-        +establecerLista(rutas, repetir)
-        +reproducir(ruta, vol, fundido, bucle)
+        +establecerPistas(rutas)
+        +establecerRepetirLista(repetir)
+        +reproducir(ruta, vol, fundido, bucle) bool
         +actualizar(dt)
     }
     class LienzoUI {
@@ -741,6 +827,122 @@ classDiagram
     IWebUIBackend <|.. BackendAndroidWebView
     IWebUIBackend <|.. BackendNullWebUI
     WebUIRuntime o-- IWebUIBackend
+```
+
+### アニメーショングラフとスケルトンのデータモデル (`Animacion/`)
+
+`GrafoAnimacion`、そのデータ型および `MaquinaEstadosAnimacion` は `Animacion/GrafoAnimacion.h` で、スケルトンとそのクリップは `Animacion/Esqueleto.h` で宣言されています。`Animador2D`、`AnimadorTransform`、`AnimadorEsqueletico` はそれぞれ、読み込まれた `GrafoAnimacion` を参照する `MaquinaEstadosAnimacion`（`maquina_`）を所有します。`Mesh::esqueleto` はインポートされた `DatosEsqueleto` を共有します。
+
+```mermaid
+classDiagram
+    class GrafoAnimacion {
+        <<struct>>
+        +nombre: string
+        +parametros: vector~ParametroAnimacion~
+        +estados: vector~EstadoAnimacion~
+        +transiciones: vector~TransicionAnimacion~
+        +estadoInicial() const EstadoAnimacion*
+        +buscarParametro(nombre) ParametroAnimacion*
+        +crearPorDefecto(nombre) GrafoAnimacion
+    }
+    class ParametroAnimacion {
+        <<struct>>
+        +nombre: string
+        +tipo: TipoParametroAnimacion
+        +valorBool: bool
+        +valorInt: int
+        +valorFloat: float
+    }
+    class EstadoAnimacion {
+        <<struct>>
+        +id: int
+        +nombre: string
+        +esInicial: bool
+        +tipo: TipoEstadoAnimacion
+        +primerFrame: int
+        +ultimoFrame: int
+        +fps: float
+        +rutaClip: string
+        +velocidad: float
+        +duracionBlend: float
+        +bucle: bool
+    }
+    class TransicionAnimacion {
+        <<struct>>
+        +desdeId: int
+        +haciaId: int
+        +esperarFinClip: bool
+        +duracionBlend: float
+        +condiciones: vector~CondicionTransicionAnim~
+    }
+    class CondicionTransicionAnim {
+        <<struct>>
+        +parametro: string
+        +operador: OperadorCondicionAnim
+        +umbralFloat: float
+        +umbralInt: int
+    }
+    class MaquinaEstadosAnimacion {
+        -grafo_: const GrafoAnimacion*
+        -estadoActualId_: int
+        -valores_: vector~ValoresParametro~
+        -condiciones_: vector~CondicionResuelta~
+        +reiniciarConGrafo(grafo)
+        +evaluarTransiciones(clipFinalizado, blendOut) bool
+        +invalidarIndices()
+    }
+    class DatosEsqueleto {
+        <<struct>>
+        +inversaRaizGlobal: mat4
+        +huesos: vector~Hueso~
+        +mapaHuesos: unordered_map~string, int~
+        +nodos: vector~NodoEsqueleto~
+        +clips: vector~ClipEsqueletico~
+        +buscarClip(nombre) int
+    }
+    class Hueso {
+        <<struct>>
+        +nombre: string
+        +offsetMatrix: mat4
+    }
+    class NodoEsqueleto {
+        <<struct>>
+        +nombre: string
+        +transformLocal: mat4
+        +indiceHueso: int
+        +indicePadre: int
+    }
+    class ClipEsqueletico {
+        <<struct>>
+        +nombre: string
+        +duracionTicks: float
+        +ticksPorSegundo: float
+        +canales: vector~CanalHueso~
+        +duracionSegundos() float
+    }
+    class CanalHueso {
+        <<struct>>
+        +nombreNodo: string
+        +posiciones: vector~ClaveVec3~
+        +rotaciones: vector~ClaveQuat~
+        +escalas: vector~ClaveVec3~
+    }
+    class EvaluadorEsqueleto {
+        <<static>>
+        +evaluarPose(..., memoria, cache)
+        +evaluarPoseConBlend(..., memoria, cache)
+    }
+
+    GrafoAnimacion *-- ParametroAnimacion
+    GrafoAnimacion *-- EstadoAnimacion
+    GrafoAnimacion *-- TransicionAnimacion
+    TransicionAnimacion *-- CondicionTransicionAnim
+    MaquinaEstadosAnimacion --> GrafoAnimacion
+    DatosEsqueleto *-- Hueso
+    DatosEsqueleto *-- NodoEsqueleto
+    DatosEsqueleto *-- ClipEsqueletico
+    ClipEsqueletico *-- CanalHueso
+    EvaluadorEsqueleto ..> DatosEsqueleto
 ```
 
 ---
@@ -809,7 +1011,7 @@ classDiagram
         +cerrar()
     }
     class TareasScript {
-        -pool_: MotorHilos
+        -pool_: unique_ptr~MotorHilos~
         +enSegundoPlano(dueno, trabajo, alTerminar, liberar) uint64_t
         +enHiloPrincipal(dueno, fn, liberar) uint64_t
         +despues(dueno, seg, fn, liberar) uint64_t
@@ -835,8 +1037,9 @@ classDiagram
     }
     class RegistroPanelesMods {
         <<singleton>>
-        +registrar(id, titulo, cb, datos)
-        +quitarDeMod(modId)
+        +global() RegistroPanelesMods&
+        +registrar(modId, id, titulo, cb, datos) bool
+        +quitarMod(modId)
     }
 
     BackendScript <|-- BackendCpp
@@ -899,7 +1102,7 @@ classDiagram
     class MenuView
     class SettingsObjectInterface {
         -listaDESettingsComponent: ListaDE~SettingsComponent~
-        +setGameObject(obj)
+        +setTargetObject(obj)
     }
     class SettingsComponent {
         <<abstract>>
@@ -990,20 +1193,23 @@ classDiagram
         +mover(origen, destino) bool
     }
     class SocketUdp {
-        +abrir(puerto) bool
+        +abrirServidor(puerto, ipRed) bool
+        +abrirCliente() bool
         +enviar(dest, data, len) bool
         +recibir(origen, buf, cap) int
     }
     class SesionRed {
         -socket_: SocketUdp
-        +iniciarHost(puerto, idJuego) bool
-        +conectar(ip, puerto, idJuego) bool
+        +iniciarHost(puerto, maxClientes, ipEscucha) bool
+        +conectarCliente(ip, puerto) bool
+        +fijarIdJuego(id)
         +actualizar(dt)
     }
     class RedScripts {
         <<singleton>>
-        +iniciarServidor(puerto, clave) bool
-        +conectarA(host, puerto, clave, datos) bool
+        +global() RedScripts&
+        +iniciarServidor(puerto, maxJugadores, opciones) bool
+        +conectar(direccion, puerto, opciones) bool
         +cambiarEscenaParaTodos(nombre) bool
     }
     class PuenteControlEditor {
@@ -1031,7 +1237,8 @@ classDiagram
         +celdasVisibles() vector~Celda~
     }
     class GameExporter {
-        +exportar(config) bool
+        +iniciar()
+        +haTerminado() bool
     }
     class ExportadorAndroid {
         <<static>>
@@ -1041,7 +1248,7 @@ classDiagram
     class GestorToolchains {
         <<singleton>>
         +escanearTodo()
-        +instalar(id) bool
+        +iniciarInstalacion(id, actualizar) bool
         +desplegarApkEnDispositivo(...) bool
     }
     class RegistroDiagnosticos {
@@ -1076,19 +1283,20 @@ classDiagram
     class PositionList~E~ {
         <<interface>>
         +isEmpty() bool
-        +size() int
+        +tam() int
         +first() Position~E~*
         +last() Position~E~*
     }
     class Tree~E~ {
         <<interface>>
-        +root() Position~E~*
+        +rootOfTree() Position~E~*
         +isEmpty() bool
     }
     class Heap~E~ {
         <<interface>>
-        +insert(e)
-        +removeTop() E
+        +push(e)
+        +top() E
+        +pop() E
     }
     class DNodo~E~
     class TNodo~E~
@@ -1101,21 +1309,21 @@ classDiagram
     class MaxHeap~E~
     class ListMergeSort~E~
 
-    Position~E~ <|.. DNodo~E~
-    Position~E~ <|.. TNodo~E~
-    Position~E~ <|.. BNodo~E~
-    PositionList~E~ <|.. ListaDE~E~
-    ListaDE~E~ <|-- PriorityListaDE~E~
-    Tree~E~ <|.. ArbolEnlazado~E~
-    Tree~E~ <|.. ArbolBinarioEnlazado~E~
-    Heap~E~ <|.. MinHeap~E~
-    Heap~E~ <|.. MaxHeap~E~
-    ListaDE~E~ *-- DNodo~E~
-    ArbolEnlazado~E~ *-- TNodo~E~
-    ArbolBinarioEnlazado~E~ *-- BNodo~E~
-    ListMergeSort~E~ ..> ListaDE~E~
+    Position <|.. DNodo
+    Position <|.. TNodo
+    Position <|.. BNodo
+    PositionList <|.. ListaDE
+    ListaDE <|-- PriorityListaDE
+    Tree <|.. ArbolEnlazado
+    Tree <|.. ArbolBinarioEnlazado
+    Heap <|.. MinHeap
+    Heap <|.. MaxHeap
+    ListaDE *-- DNodo
+    ArbolEnlazado *-- TNodo
+    ArbolBinarioEnlazado *-- BNodo
+    ListMergeSort ..> ListaDE
 
-    class StdRuntimeError {
+    class std_runtime_error["std::runtime_error"] {
         <<standard>>
     }
     class Throwable {
@@ -1141,8 +1349,8 @@ classDiagram
     class ShaderLinkException
     class ShaderIncludeException
 
-    StdRuntimeError <|-- Throwable
-    StdRuntimeError <|-- RuntimeException
+    std_runtime_error <|-- Throwable
+    std_runtime_error <|-- RuntimeException
     RuntimeException <|-- InvalidOperationException
     RuntimeException <|-- InvalidPositionException
     RuntimeException <|-- EmptyTreeException

@@ -46,6 +46,14 @@ std::vector<EventoContacto> PhysicsEngine::tomarEventosContacto() {
                     : std::vector<EventoContacto>{};
 }
 
+void PhysicsEngine::tomarEventosContacto(std::vector<EventoContacto>& salida) {
+    if (backend_) {
+        backend_->tomarEventosContacto(salida);
+    } else {
+        salida.clear();
+    }
+}
+
 void PhysicsEngine::fijarGravedad(float x, float y, float z) {
     if (backend_) backend_->fijarGravedad(x, y, z);
 }

@@ -65,6 +65,12 @@ void refrescarRigidBodiesDeSubarbol(GameObject* raiz, EditorController* editor) 
     }
 }
 
+// La instancia guardada `objeto` con `handle` es el objeto vivo `vivo`.
+bool esElMismo(GameObject* objeto, ObjetoHandle handle,
+               const GameObject* vivo) noexcept {
+    return objeto == vivo && vivo && handle == vivo->getHandle();
+}
+
 bool subarbolContiene(const GameObject* raiz, const GameObject* buscado) {
     if (!raiz || !buscado) return false;
     if (raiz == buscado) return true;
@@ -92,10 +98,10 @@ bool GameScene::llevarObjetoAEscena(GameObject* objeto) {
     if (!start || !sceneRegistry || !objeto || objeto == sceneRegistry->getRoot() ||
         !sceneRegistry->contains(objeto))
         return false;
-    if (std::find(objetosALlevarEscena_.begin(), objetosALlevarEscena_.end(), objeto) ==
-        objetosALlevarEscena_.end()) {
-        objetosALlevarEscena_.push_back(objeto);
-    }
+    const bool yaMarcado = std::any_of(
+        objetosALlevarEscena_.begin(), objetosALlevarEscena_.end(),
+        [objeto](const ObjetoRetenido& r) { return esElMismo(r.objeto, r.handle, objeto); });
+    if (!yaMarcado) objetosALlevarEscena_.push_back({objeto, objeto->getHandle()});
     return true;
 }
 
@@ -103,18 +109,19 @@ bool GameScene::mantenerObjetoEntreEscenas(GameObject* objeto, bool mantener) {
     if (!start || !sceneRegistry || !objeto || objeto == sceneRegistry->getRoot() ||
         !sceneRegistry->contains(objeto))
         return false;
-    auto it = std::find(objetosPersistentesEscena_.begin(),
-                        objetosPersistentesEscena_.end(), objeto);
+    auto it = std::find_if(
+        objetosPersistentesEscena_.begin(), objetosPersistentesEscena_.end(),
+        [objeto](const ObjetoRetenido& r) { return esElMismo(r.objeto, r.handle, objeto); });
     if (mantener) {
         if (it == objetosPersistentesEscena_.end())
-            objetosPersistentesEscena_.push_back(objeto);
+            objetosPersistentesEscena_.push_back({objeto, objeto->getHandle()});
     } else if (it != objetosPersistentesEscena_.end()) {
         objetosPersistentesEscena_.erase(it);
         persistentesUnicosEscena_.erase(
             std::remove_if(persistentesUnicosEscena_.begin(),
                            persistentesUnicosEscena_.end(),
                            [objeto](const PersistenteUnico& u) {
-                               return u.objeto == objeto;
+                               return esElMismo(u.objeto, u.handle, objeto);
                            }),
             persistentesUnicosEscena_.end());
     }
@@ -132,13 +139,14 @@ bool GameScene::mantenerObjetoUnicoEntreEscenas(
         std::remove_if(persistentesUnicosEscena_.begin(),
                        persistentesUnicosEscena_.end(),
                        [this](const PersistenteUnico& u) {
-                           return !u.objeto || !sceneRegistry->contains(u.objeto);
+                           return !u.objeto ||
+                                  sceneRegistry->resolver(u.handle) != u.objeto;
                        }),
         persistentesUnicosEscena_.end());
 
     for (PersistenteUnico& u : persistentesUnicosEscena_) {
         if (u.clave == clave) {
-            if (u.objeto == objeto) {
+            if (esElMismo(u.objeto, u.handle, objeto)) {
                 mantenerObjetoEntreEscenas(objeto, true);
                 if (reemplazarCopiasPorNombre) {
                     u.reemplazarCopiasPorNombre = true;
@@ -162,6 +170,7 @@ bool GameScene::mantenerObjetoUnicoEntreEscenas(
     PersistenteUnico registro;
     registro.clave = clave;
     registro.objeto = objeto;
+    registro.handle = objeto->getHandle();
     registro.escenaOrigenId = escenasJuego_.actualId();
     registro.idOriginal = objeto->getId();
     registro.nombreOriginal = objeto->getName();
@@ -172,9 +181,14 @@ bool GameScene::mantenerObjetoUnicoEntreEscenas(
 
 bool GameScene::esObjetoPersistente(const GameObject* objeto) const {
     if (!start || !objeto) return false;
-    return std::find(objetosPersistentesEscena_.begin(),
-                     objetosPersistentesEscena_.end(), objeto) !=
-           objetosPersistentesEscena_.end();
+    // Se compara sin desreferenciar `objeto`: es persistente si alguna marca
+    // tiene esa direccion y su handle sigue resolviendo a ella.
+    return std::any_of(
+        objetosPersistentesEscena_.begin(), objetosPersistentesEscena_.end(),
+        [this, objeto](const ObjetoRetenido& r) {
+            return r.objeto == objeto &&
+                   (!sceneRegistry || sceneRegistry->resolver(r.handle) == objeto);
+        });
 }
 
 void GameScene::conectarEscenasScript() {
@@ -321,7 +335,7 @@ void GameScene::aplicarCambioEscenaPendiente() {
         std::vector<std::unique_ptr<GameObject>> objetos;
     };
     std::vector<SubarbolTransferido> transferidos;
-    std::vector<GameObject*> persistentesConservados;
+    std::vector<ObjetoRetenido> persistentesConservados;
     std::vector<PersistenteUnico> unicosConservados;
     GameObject* camaraTransferida = nullptr;
     if (sceneRegistry) {
@@ -334,17 +348,20 @@ void GameScene::aplicarCambioEscenaPendiente() {
         };
         for (const PersistenteUnico& u : persistentesUnicosEscena_) {
             if (u.objeto && u.objeto != raizEscena &&
-                sceneRegistry->contains(u.objeto)) {
+                sceneRegistry->resolver(u.handle) == u.objeto) {
                 unicosConservados.push_back(u);
             }
         }
-        for (GameObject* go : objetosPersistentesEscena_) {
-            if (go && go != raizEscena && sceneRegistry->contains(go)) {
-                persistentesConservados.push_back(go);
-                agregarCandidato(go);
+        for (const ObjetoRetenido& r : objetosPersistentesEscena_) {
+            if (r.objeto && r.objeto != raizEscena &&
+                sceneRegistry->resolver(r.handle) == r.objeto) {
+                persistentesConservados.push_back(r);
+                agregarCandidato(r.objeto);
             }
         }
-        for (GameObject* go : objetosALlevarEscena_) agregarCandidato(go);
+        for (const ObjetoRetenido& r : objetosALlevarEscena_) {
+            if (sceneRegistry->resolver(r.handle) == r.objeto) agregarCandidato(r.objeto);
+        }
 
         GameObject* camaraActivaObj =
             camaras_ ? camaras_->getActiveCameraObject() : nullptr;
@@ -414,12 +431,12 @@ void GameScene::aplicarCambioEscenaPendiente() {
                     refrescarRigidBodiesDeSubarbol(restaurado, editorController.get());
                 }
             }
-            for (GameObject* p : persistentesConservados) {
-                if (p && sceneRegistry->contains(p))
-                    objetosPersistentesEscena_.push_back(p);
+            for (const ObjetoRetenido& r : persistentesConservados) {
+                if (r.objeto && sceneRegistry->resolver(r.handle) == r.objeto)
+                    objetosPersistentesEscena_.push_back(r);
             }
             for (const PersistenteUnico& u : unicosConservados) {
-                if (u.objeto && sceneRegistry->contains(u.objeto))
+                if (u.objeto && sceneRegistry->resolver(u.handle) == u.objeto)
                     persistentesUnicosEscena_.push_back(u);
             }
             if (camaraTransferida && sceneRegistry->contains(camaraTransferida)) {

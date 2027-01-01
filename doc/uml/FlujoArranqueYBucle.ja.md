@@ -21,10 +21,10 @@ sequenceDiagram
     participant CFG as "EditorConfig + GestorDeProyectos"
     participant MOD as "GestorMods + CargadorMods"
     participant MGUI as "MainGUI.cpp (ImGui)"
-    participant LOOP as "MainBucle.cpp"
+    participant BUC as "MainBucle.cpp"
 
     OS->>ARR: prepararArranque(argc, argv, argumentos)
-    Note over ARR: 1. FUNSHI_CEF 時に CEF ejecutarSubproceso() を実行 (>= 0 なら終了)<br/>2. CEF inicializar(), set_terminate(), Hilos::fijarHiloPrincipal()<br/>3. --proyecto / --juego / --abrir / *.fnep / JuegoExportado.json を解析<br/>4. redirigirSalidaALog() で logs/FunshiEngineGL_UTC.log へ出力<br/>5. UbicacionMotor::anotarEsteProceso()
+    Note over ARR: 1. FUNSHI_CEF 時に CEF ejecutarSubproceso() を実行 (>= 0 なら終了)<br/>2. CEF inicializar(), set_terminate(), Hilos::fijarHiloPrincipal()<br/>3. --proyecto / --juego / --abrir / *.fnep / JuegoExportado.json を解析<br/>4. redirigirSalidaALog() で logs/FunshiEngineGL_#lt;UTC#gt;.log へ出力<br/>5. UbicacionMotor::anotarEsteProceso()
     ARR-->>OS: ArgumentosEditor
 
     OS->>VEN: auxVentana->initVentana()
@@ -42,14 +42,14 @@ sequenceDiagram
     OS->>MOD: GestorMods::descubrir(Motor) -> CargadorMods::cargar()
     OS->>CFG: prepararProyectoAlArrancar() (CLI/.fnep プロジェクト指定時)
     OS->>INP: registrarCallbacks(window) + aplicarModoCursor(window)
-    Note over INP: コールバック連鎖のため ImGui_ImplGlfw_InitForOpenGL より前に実行必須
+    Note over INP: ImGui_ImplGlfw_InitForOpenGL より前に実行 (同関数は EditorInput のコールバックの上に自身のコールバックを連鎖させる)
 
     OS->>MGUI: configurarGUI(ContextoEditor)
-    Note over MGUI: ImGui::CreateContext(), FuentesEditor::cargar(),<br/>EditorEventBus 購読, DockingEnable, aplicarImguiIni,<br/>TemaEditor::aplicarEstilo(), ImGui_ImplGlfw/OpenGL3_Init,<br/>アクティブプロジェクトがあれば loadScene()
+    Note over MGUI: ImGui::CreateContext(), FuentesEditor::cargar(),<br/>EditorEventBus 購読, DockingEnable, gestor.aplicarImguiIniDelProyectoActual(),<br/>TemaEditor::aplicarEstilo(), ImGui_ImplGlfw/OpenGL3_Init,<br/>アクティブプロジェクトがあれば loadScene()
 
-    OS->>LOOP: ejecutarBucle(ContextoEditor)
-    LOOP-->>OS: glfwWindowShouldClose == true
-    OS->>LOOP: cerrarEditor(ContextoEditor)
+    OS->>BUC: ejecutarBucle(ContextoEditor)
+    BUC-->>OS: glfwWindowShouldClose == true
+    OS->>BUC: cerrarEditor(ContextoEditor)
 ```
 
 ### 起動・終了のステップバイステップ技術解説
@@ -64,7 +64,7 @@ sequenceDiagram
    - OpenGL **4.3 Core**（`GLFW_OPENGL_FORWARD_COMPAT`、4× MSAA）を要求します。失敗した場合は 4× MSAA 付き **3.3 Core**、次に MSAA なし **3.3 Core** で再試行します。
    - `Rendering::Backend::activeBackend().init()`（`GLFuncs::init()`）経由で GL 関数ポインタを読み込み、`CapacidadesGrafico` を問い合わせます（`registrarCapacidadesGrafico()`）。
    - `Ventana::capturarEstado()` および `Ventana::restaurarEstado(EstadoVentana)` により、エディタでの Play モード進入・離脱時に解像度、位置、フルスクリーン、最大化状態、VSync を保存・復元します。
-4. **コールバックの連鎖**: `EditorInput::registrarCallbacks(window)` は `ImGui_ImplGlfw_InitForOpenGL(window, true)` の**前**に実行され、ImGui がその上にラッパーを設定してイベントを `EditorInput` へ転送できるようにします。
+4. **コールバックの連鎖**: `EditorInput::registrarCallbacks(window)` は `ImGui_ImplGlfw_InitForOpenGL(window, true)` の**前**に実行されます。ImGui はそれらのコールバックの上にラッパーを設定し、各イベントを `EditorInput` へ転送します。
 5. **順序付き終了処理（`MainBucle.cpp::cerrarEditor`）**:
    1. `scene->cerrarSimulacionAntesDeGuardar()` および `gestor.guardarProyectoCompleto(false)`（未保存の変更がある場合のみシーンを保存）。
    2. `scene->descargarScripts()` および `ScriptRuntime::apagarScripts()`（`TareasScript` をキャンセル・待機して JVM をシャットダウン）。
@@ -80,15 +80,17 @@ sequenceDiagram
 配置場所: `src/Runtime/NucleoRuntimeJuego.{h,cpp}`、`src/Runtime/main_juego.cpp`、`src/Runtime/Android/MainAndroid.cpp`、`src/Runtime/Android/GestorAssetsAndroid.{h,cpp}`。
 
 ```mermaid
-graph TD
+flowchart TD
     subgraph DESKTOP ["Desktop ランタイム (main_juego.cpp)"]
         D1["WebUIRuntime::ejecutarSubproceso()"]
         D2["UTC ログ + Hilos::fijarHiloPrincipal() + setHotReloadHabilitado(false)"]
         D3["ConfigJuegoExportado::leer(JuegoExportado.json)"]
-        D4["Ventana (GL 3.3/4.3 Core) + ImGui (Docking なし, IniFilename=nullptr)"]
-        D5["GameScene(nullptr, activeBackend()) + EditorInput(modoSoloJuego=true)"]
+        D4["Ventana (GL 4.3 Core / 3.3 Core) + ImGui (Docking なし, IniFilename=nullptr)"]
+        D5["GameScene(nullptr, activeBackend())"]
         D6["CatalogoEscenasJuego::leerExportado() + InputActions.json + Rendimiento.json"]
-        D7["ApplicationState::Playing + ループ glfwPollEvents -> update -> gameScene -> swap"]
+        D7["ApplicationState::Playing + EditorInput + setModoSoloJuego(true) + registrarCallbacks()"]
+        D8["WebUIRuntime::inicializar() (FUNSHI_CEF)"]
+        D9["ループ glfwPollEvents -> update -> gameScene -> swap"]
     end
 
     subgraph ANDROID ["Android ランタイム (MainAndroid.cpp)"]
@@ -101,7 +103,7 @@ graph TD
         A6["NucleoRuntimeJuego::pasoFrame(dt, w, h) + eglSwapBuffers"]
     end
 
-    D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> D7
+    D1 --> D2 --> D3 --> D4 --> D5 --> D6 --> D7 --> D8 --> D9
     A0 --> A1 --> A2 --> A3 --> A4 --> A5 --> A6
 ```
 
@@ -138,9 +140,9 @@ flowchart TD
     S21["18. glfwSwapBuffers(window) + Estadisticas::global().cerrarCuadro(ms)"]
 
     S1 --> S2 --> S3 --> S4 --> S5 --> S6 --> S7 --> S8 --> S9 --> S10 --> S11 --> S12 --> S13 --> S14 --> S15
-    S15 -->|MainMenu| S16 --> S19
-    S15 -->|Escena| S17 --> S19
-    S15 -->|その他のワークスペース| S18 --> S19
+    S15 -->|"MainMenu"| S16 --> S19
+    S15 -->|"Escena"| S17 --> S19
+    S15 -->|"その他のワークスペース"| S18 --> S19
     S19 --> S20 --> S21 --> S1
 ```
 
@@ -153,25 +155,25 @@ flowchart TD
 ```mermaid
 stateDiagram-v2
     [*] --> MainMenu : 通常起動
-    [*] --> Editing : "--proyecto / *.fnep"
-    [*] --> Playing : "--juego / JuegoExportado.json"
+    [*] --> Editing : --proyecto / *.fnep
+    [*] --> Playing : --juego / JuegoExportado.json
 
-    MainMenu --> Editing : "iniciarEstudio()"
-    Editing --> MainMenu : "manejarTeclaEscape()"
+    MainMenu --> Editing : iniciarEstudio()
+    Editing --> MainMenu : manejarTeclaEscape()
 
-    Editing --> Debugging : "manejarTeclaSimulacion(Depuracion / F5)"
-    Editing --> Playing : "manejarTeclaSimulacion(Juego) / iniciarJuego()"
+    Editing --> Debugging : manejarTeclaSimulacion(Depuracion / F5)
+    Editing --> Playing : manejarTeclaSimulacion(Juego) / iniciarJuego()
 
-    Debugging --> Debugging : "F6 (simulacionPausada_ を切替) / Reset (solicitudReset_)"
-    Playing --> Playing : "F6 (simulacionPausada_ を切替) / Reset (solicitudReset_)"
+    Debugging --> Debugging : F6 (simulacionPausada_ を切替) / Reset (solicitudReset_)
+    Playing --> Playing : F6 (simulacionPausada_ を切替) / Reset (solicitudReset_)
 
-    Debugging --> Editing : "manejarTeclaSimulacion(Stop / F7)"
-    Playing --> Editing : "manejarTeclaSimulacion(Stop / F7)"
+    Debugging --> Editing : manejarTeclaSimulacion(Stop / F7)
+    Playing --> Editing : manejarTeclaSimulacion(Stop / F7)
 
-    MainMenu --> Exiting : "ウィンドウ終了"
-    Editing --> Exiting : "ウィンドウ終了"
-    Debugging --> Exiting : "ウィンドウ終了"
-    Playing --> Exiting : "ウィンドウ終了"
+    MainMenu --> Exiting : ウィンドウ終了
+    Editing --> Exiting : ウィンドウ終了
+    Debugging --> Exiting : ウィンドウ終了
+    Playing --> Exiting : ウィンドウ終了
     Exiting --> [*]
 ```
 
@@ -195,7 +197,7 @@ stateDiagram-v2
 配置場所: `src/Input/EditorInput.{h,cpp}`、`EditorInputTeclado.cpp`、`EditorInputRaton.cpp`、`IEstadoInterfaz.h`、`EstadoOrbita.h`、`AtajosEditor.h`、`InputScripts.{h,cpp}`、`Acciones/MapaAccionesJuego.h`。
 
 ```mermaid
-flowchart LR
+flowchart TD
     GLFW["GLFW コールバック<br/>(Key / CursorPos / MouseBtn / Scroll)"]
     IMGUI["ImGui_ImplGlfw<br/>(WantCapture* を更新)"]
     EI["EditorInput"]
@@ -238,28 +240,17 @@ flowchart LR
 
 配置場所: `src/GUI/MenusGUI/`、`src/Events/EditorEventBus.{h,cpp}`、`src/GUIManager/GUIManager.{h,cpp}`、`src/MainGUI.cpp`。
 
-```mermaid
-graph TD
-    subgraph MVP ["GUI/MenusGUI パッケージ (MVP + ファサード)"]
-        MG["MenuGUI (ファサード)<br/>モデル、プレゼンターおよびビューを所有"]
-        PR["StartMenuPresenter<br/>エンジン <-> モデル間のブリッジ"]
-        MM["MenuModel (純粋, ImGui/GLFW 非依存)<br/>Vista: Principal | Opciones | ConfigProyecto | Ninguna"]
-        MV["MenuView (ImGui)<br/>MenuViewProyectos / Opciones / Importar"]
-    end
+- **`GUI/MenusGUI` パッケージ（MVP + ファサード）**: `MenuGUI`（ファサード）は `MenuModel`、`StartMenuPresenter`、`MenuView` を所有します（[DiagramaClases.ja.md §8](DiagramaClases.ja.md) を参照）。`MenuModel` は ImGui にも GLFW にも依存せず、アクティブなビュー（`Vista::Principal`、`Opciones`、`ConfigProyecto`、`Ninguna`）を定義します。`StartMenuPresenter` はエンジンとモデルを接続し、`MenuView` は ImGui で描画します（実装は `MenuViewProyectos.cpp`、`MenuViewOpciones.cpp`、`MenuViewImportar.cpp` に分割）。モデルのフィールドの各変更は `MenuModel::OnCampoCambio` を通じて `MenuGUI` に届き、`MenuGUI::publicarCambio()` がそれを `EditorEventBus` に発行します。
 
+```mermaid
+flowchart TD
+    MG["MenuGUI::publicarCambio()<br/>(MenuModel::OnCampoCambio から)"]
+    PUB["その他の発行者<br/>SceneMenuBarInterface, MenuContextualViewportGUI,<br/>RenombrarElemento, SoltarEnCarpeta,<br/>ContentFolderInterface, Settings*, GameSceneGUI"]
     BUS["EditorEventBus (GUIManager が所有)<br/>15 種の EditorEventType · 最大深度 16"]
     MAIN["MainGUI.cpp 内の購読者"]
     GM["GUIManager.cpp 内の購読者"]
-    PUB["その他の発行者<br/>SceneMenuBarInterface, RenombrarElemento,<br/>SoltarEnCarpeta, ContentFolderInterface, GameSceneGUI"]
 
-    MG --> PR
-    MG --> MM
-    MG --> MV
-    PR --> MM
-    MV --> MM
-    MV --> PR
-    MM -->|"OnCampoCambio"| MG
-    MG -->|"publicarCambio()"| BUS
+    MG -->|"publish(EditorEvent)"| BUS
     PUB -->|"publish(EditorEvent)"| BUS
     BUS --> MAIN
     BUS --> GM
@@ -283,7 +274,7 @@ graph TD
 | `AbrirEnEditorTexto` | `ContentFolderInterface` | `GUIManager`: タブ復元をキャンセルし `EditorTextoInterface` でタブを開く |
 | `AbrirEnAnimaciones` | `ContentFolderInterface`, `Settings*` | `GUIManager`: `EditorAnimaciones` にファイル／オブジェクトを読み込み、アクティブワークスペースを `Animaciones` へ切り替え |
 | `AbrirEnEditorSprites` | `ContentFolderInterface` | `GUIManager`: `EditorSprites` で画像を開き、アクティブワークスペースを `Sprites` へ切り替え |
-| `VentanaActivaCambio` | 予約済み | 列挙型内の予約スロット |
+| `VentanaActivaCambio` | 発行者なし | 購読者なし |
 
 ---
 
@@ -300,12 +291,12 @@ graph TD
 ### 位置ベースローカライズ (`Localizacion/`)
 
 ```mermaid
-flowchart LR
-    INC["Localizacion/Textos.inc<br/>6 ブロック x 962 エントリ = 5772 リテラル"]
-    ENUM["enum class Texto (0..961)<br/>ブロック 0 (es) から生成"]
-    TAB["constexpr const char* kTextos[5772]<br/>4 つの static_assert で順序と一致を検証"]
+flowchart TD
+    INC["Localizacion/Textos.inc<br/>6 ブロック x kCantidadTextos エントリ (968; 5808 リテラル)"]
+    ENUM["enum class Texto (0..kCantidadTextos-1)<br/>ブロック 0 (es) から生成"]
+    TAB["constexpr const char* kTextos[]<br/>(kCantidadIdiomas x kCantidadTextos)<br/>4 つの static_assert で順序と一致を検証"]
     ATOM["std::atomic&lt;size_t&gt; gIdiomaActual"]
-    API["Localizacion::tr(Texto) / texto(n, t)<br/>インデックス = n * 962 + t (O(1))<br/>空文字列の場合はブロック 0 へフォールバック"]
+    API["Localizacion::tr(Texto) / texto(n, t)<br/>インデックス = n * kCantidadTextos + t (O(1))<br/>テキストが空の場合はブロック 0 へフォールバック"]
     ID["Localizacion::etiqueta(t) / WindowNames::titulo(id)<br/>形式: '&lt;テキスト&gt;###&lt;固定ID&gt;'"]
 
     INC --> ENUM
@@ -316,8 +307,9 @@ flowchart LR
     API --> ID
 ```
 
+- `Localizacion::kCantidadTextos`（`Localizacion.h`）は 1 ブロック内の `TEXTO(...)` エントリ数を数え、`kTextos` におけるブロック間の距離となります（`Textos.inc` では 1 言語あたり 968 エントリ、6 言語で合計 5808 リテラル）。
 - 言語は厳密な順序で採番されます: `0` `"es"`（`Español`）、`1` `"en"`（`English`）、`2` `"pt"`（`Português`）、`3` `"ru"`（`Русский`）、`4` `"de"`（`Deutsch`）、`5` `"ja"`（`日本語`）。
-- 接尾辞 `###<idFijo>` により、実行中に言語を切り替えても ImGui がウィンドウ、モーダルおよびコントロールの同一内部 ID を維持することが保証されます。
+- 接尾辞 `###<idFijo>` により、実行中に言語を切り替えても ImGui はウィンドウ、モーダルおよびコントロールの同一内部 ID を維持します。
 
 ---
 
@@ -333,7 +325,7 @@ sequenceDiagram
     participant EC as "EditorController"
     participant REG as "SceneRegistry"
 
-    UI->>GC: ejecutar(unique_ptr~IComando~)
+    UI->>GC: ejecutar(unique_ptr#lt;IComando#gt;)
     GC->>CMD: ejecutar()
     CMD->>REG: getObjectByID(idObjeto)
     CMD->>EC: シーン / 物理 / コンポーネントを変更
@@ -364,6 +356,7 @@ sequenceDiagram
 | `Tilemap/` | `PintarTilesComando` | `CambioTile` リストを `PincelTilemap::rehacer`/`deshacer` で適用 |
 | `Transform/` | `TransformComando` | 平行移動、回転（角度+軸）およびスケールのスナップショット |
 | インスペクター | `CambioPanel::ComandoFuncion` | ID 解決を行いつつインスペクター操作向けに `(descripcion, hacer, deshacer)` ラムダをラップ |
+| 複数選択 | `ComandoReplica`（`Scenes/Editor/EdicionMultiple.cpp`、`EdicionMultiple::Replicador::cerrar()` が生成） | 複製対象プロパティの元の値と最終値をオブジェクト、コンポーネント、変数ごとに保存。`ejecutar()` は最終値を、`deshacer()` は元の値を逆順で書き込み、`CatalogoPropiedades` の `DefPropiedad::escribir` を使用して各オブジェクトを ID で解決 |
 
 - **ポインタ安全性**: いずれのコマンドも生の `GameObject*` ポインタを保持せず、`ejecutar()`/`deshacer()` のたびに `SceneRegistry::getObjectByID(id)` で解決します。
 - **シミュレーション巻き戻し**: Play／デバッグ開始時に `GameScene` は `(cantidadDeshacer(), ultimo())` を記録し、停止またはリセット時に `GestorComandos::descartarHastaMarca(...)` を実行してシミュレーション中の一時的な編集を破棄します。

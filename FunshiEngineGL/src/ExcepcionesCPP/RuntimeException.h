@@ -37,7 +37,6 @@ private:
 
     // Declaración correcta de los métodos privados
     std::vector<std::string> generateStackTrace();
-    std::string formatStackTrace();
 
 public:
     explicit RuntimeException(const string& msg,

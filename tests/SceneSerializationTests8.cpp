@@ -298,6 +298,231 @@ void spriteRendererSerializaRoundTrip() {
           "un sprite nuevo cubre la textura completa");
 }
 
+// Nombres de los objetos que crean los scripts: sufijos libres contando la
+// escena y las altas pendientes, y el contador de "Objeto N" de la factoria,
+// que avanza igual aunque el script pida un nombre (numeros liberados).
+void nombresDeObjetosDesdeScripts() {
+    SceneRegistry registro;
+    PhysicsEngine fisica;
+    EventBus bus;
+    EditorController editor(&registro, &fisica, &bus, nullptr);
+    MotorScript::inyectarServiciosScript(nullptr, &registro, nullptr, &fisica,
+                                         &editor);
+    const MotorScript::ScriptServices* servicios = MotorScript::tablaServicios();
+    auto agregar = [&](GameObject* padre, const std::string& nombre) {
+        auto o = GameObjectFactory::createSimpleObject(nullptr);
+        std::snprintf(o->inputName, sizeof(o->inputName), "%s", nombre.c_str());
+        return editor.createGameObject(std::move(o), padre);
+    };
+    auto nombreDe = [](const void* o) {
+        return o ? std::string(static_cast<const GameObject*>(o)->inputName)
+                 : std::string("<nulo>");
+    };
+    auto numeroDe = [](const GameObject* o) {
+        const std::string n = o->inputName;
+        return n.rfind("Objeto ", 0) == 0 ? std::atoi(n.c_str() + 7) : -1;
+    };
+
+    // k altas con el mismo nombre en el mismo cuadro.
+    agregar(nullptr, "Bala");
+    agregar(nullptr, "Bala 2");
+    void* b1 = servicios->crearObjeto("Bala", nullptr);
+    void* b2 = servicios->crearObjeto("Bala", nullptr);
+    void* b3 = servicios->crearObjeto("Bala", nullptr);
+    void* unico = servicios->crearObjeto("Unico", nullptr);
+    CHECK(nombreDe(b1) == "Bala 1" && nombreDe(b2) == "Bala 3" &&
+              nombreDe(b3) == "Bala 4" && nombreDe(unico) == "Unico",
+          "las altas del mismo cuadro toman el primer sufijo libre de la escena y "
+          "de las altas pendientes");
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(registro.contains(static_cast<GameObject*>(b3)) &&
+              nombreDe(servicios->crearObjeto("Bala", nullptr)) == "Bala 5",
+          "tras procesar, el siguiente sigue con el sufijo libre");
+    MotorScript::procesarPeticionesObjetos();
+
+    // Solo "base N" escrito como numero (sin ceros a la izquierda, signo ni
+    // texto de mas) ocupa un sufijo.
+    for (const char* parecido : {"Roca 01", "Roca 1x", "Roca -1", "Roca  1",
+                                 "Roca 0", "Roca 2147483648", "Roca"})
+        agregar(nullptr, parecido);
+    void* roca1 = servicios->crearObjeto("Roca", nullptr);
+    void* roca2 = servicios->crearObjeto("Roca", nullptr);
+    CHECK(nombreDe(roca1) == "Roca 1" && nombreDe(roca2) == "Roca 2",
+          "los nombres que solo se parecen a base N no ocupan el sufijo");
+    MotorScript::procesarPeticionesObjetos();
+
+    // Un clon pendiente tambien ocupa su nombre.
+    void* clon = servicios->clonarObjeto(unico, nullptr);
+    const std::string nombreClon = nombreDe(clon);
+    CHECK(clon && nombreClon != "Unico" &&
+              nombreDe(servicios->crearObjeto(nombreClon.c_str(), nullptr)) ==
+                  nombreClon + " 1",
+          "el nombre de un clon pendiente cuenta como tomado");
+    MotorScript::procesarPeticionesObjetos();
+
+    // El contador de "Objeto N" avanza aunque el script pida un nombre.
+    GameObject* d1 = editor.createGameObject(
+        GameObjectFactory::createSimpleObject(registro.getRoot()), nullptr);
+    const int n = numeroDe(d1);
+    CHECK(n > 0, "la factoria nombra Objeto N");
+    GameObject* ocupado1 = agregar(nullptr, "Objeto " + std::to_string(n + 1));
+    GameObject* ocupado2 = agregar(nullptr, "Objeto " + std::to_string(n + 2));
+    void* disparo = servicios->crearObjeto("Disparo", nullptr);
+    CHECK(nombreDe(disparo) == "Disparo", "el nombre pedido se conserva");
+    MotorScript::procesarPeticionesObjetos();
+    editor.deleteGameObject(ocupado1);
+    editor.deleteGameObject(ocupado2);
+    auto d2 = GameObjectFactory::createSimpleObject(registro.getRoot());
+    CHECK(numeroDe(d2.get()) == n + 3,
+          "con numeros liberados el siguiente Objeto N sigue despues de los que "
+          "habia al crear desde el script");
+
+    CHECK(GameObjectFactory::createSimpleObjectSinNombre(registro.getRoot())
+                  ->inputName[0] == '\0',
+          "la variante sin nombre por defecto deja el nombre vacio");
+
+    // Con padre, el contador mira el subarbol del padre.
+    GameObject* padre = agregar(nullptr, "Padre");
+    GameObject* d3 = editor.createGameObject(
+        GameObjectFactory::createSimpleObject(padre), padre);
+    const int m = numeroDe(d3);
+    void* hijo = servicios->crearObjeto("Hijo", padre);
+    MotorScript::procesarPeticionesObjetos();
+    CHECK(nombreDe(hijo) == "Hijo" &&
+              static_cast<GameObject*>(hijo)->getParentEntity() == padre,
+          "el objeto creado con padre entra bajo el padre");
+    editor.deleteGameObject(d3);
+    auto d4 = GameObjectFactory::createSimpleObject(registro.getRoot());
+    CHECK(m > 0 && numeroDe(d4.get()) == m + 1,
+          "el contador avanza segun el subarbol del padre pedido");
+
+    // Varias altas del mismo cuadro: la vista plana queda en preorden y los
+    // componentes y bajas del cuadro se aplican despues.
+    void* a = servicios->crearObjeto("A", padre);
+    void* b = servicios->crearObjeto("B", nullptr);
+    void* c = servicios->crearObjeto("C", padre);
+    CHECK(servicios->agregarColliderEsfera(padre, 1.0f),
+          "se encola un collider para un objeto de la escena");
+    CHECK(servicios->destruirObjeto(hijo), "se marca una baja en el mismo cuadro");
+    MotorScript::procesarPeticionesObjetos();
+    std::vector<GameObject*> vista;
+    ListaDE<GameObject*>* plana = registro.getGameObjects();
+    for (auto* p = plana->first(); p;
+         p = (p != plana->last()) ? plana->next(p) : nullptr)
+        vista.push_back(p->getElement());
+    auto indice = [&vista](const void* o) {
+        const auto it = std::find(vista.begin(), vista.end(), o);
+        return it == vista.end() ? -1 : static_cast<int>(it - vista.begin());
+    };
+    CHECK(indice(padre) >= 0 && indice(padre) < indice(a) && indice(a) < indice(c) &&
+              indice(c) < indice(b),
+          "tras las altas la vista plana queda en preorden");
+    CHECK(padre->getComponent<Collider>() != nullptr && indice(hijo) == -1 &&
+              !registro.contains(static_cast<GameObject*>(hijo)),
+          "componentes y bajas del cuadro se aplican tras las altas");
+
+    MotorScript::inyectarServiciosScript(nullptr, nullptr, nullptr);
+}
+
+namespace {
+
+// Backend de audio que registra las posiciones que le llegan a cada sonido.
+// Lo llama el hilo de audio: se lee despues de esperarPilaVacia().
+class BackendAudioEspia : public NullAudioBackend {
+public:
+    struct Posicion {
+        int id;
+        float x, y, z;
+    };
+    int reproducirArchivo(const std::string&, float, bool, const float*) override {
+        std::lock_guard<std::mutex> lock(mtx);
+        return ++ultimoId;
+    }
+    void setPosicionSonido(int id, float x, float y, float z) override {
+        std::lock_guard<std::mutex> lock(mtx);
+        posiciones.push_back({id, x, y, z});
+    }
+    std::vector<Posicion> tomar() {
+        std::lock_guard<std::mutex> lock(mtx);
+        std::vector<Posicion> salida;
+        salida.swap(posiciones);
+        return salida;
+    }
+    std::mutex mtx;
+    int ultimoId = 0;
+    std::vector<Posicion> posiciones;
+};
+
+}  // namespace
+
+// AudioSource espacial: la primera actualizacion tras cada reproducir envia
+// la posicion del objeto y cada movimiento envia la nueva.
+void posicionDeFuenteEspacial() {
+    TempPruebas::CarpetaPrueba carpeta("funshi_audio_posicion");
+    const std::string clip = (carpeta.ruta() / "paso.wav").string();
+    std::ofstream(clip) << "contenido";
+
+    auto espia = std::make_unique<BackendAudioEspia>();
+    BackendAudioEspia* backend = espia.get();
+    AudioEngine audio(std::move(espia));
+    audio.esperarPilaVacia();
+
+    auto objeto = GameObjectFactory::createSimpleObject(nullptr);
+    auto fuente = std::make_unique<AudioSource>();
+    AudioSource* src = fuente.get();
+    objeto->addComponent(std::move(fuente));
+    src->setRutaClip(clip);
+    src->setEspacial(true);
+    src->setMotor(&audio);
+    Transform* t = objeto->getComponent<Transform>();
+    t->setTranslatef(1.0f, 2.0f, 3.0f);
+
+    src->reproducir();
+    CHECK(src->isReproduciendo(), "la fuente espacial suena");
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    std::vector<BackendAudioEspia::Posicion> recibidas = backend->tomar();
+    CHECK(recibidas.size() == 1 && recibidas[0].id == 1 && recibidas[0].x == 1.0f &&
+              recibidas[0].y == 2.0f && recibidas[0].z == 3.0f,
+          "la primera actualizacion tras reproducir envia la posicion");
+
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    CHECK(backend->tomar().empty() && audio.pendientes() == 0,
+          "sin moverse el objeto la posicion repetida no se vuelve a enviar");
+
+    t->setTranslatef(4.0f, 5.0f, 6.0f);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    recibidas = backend->tomar();
+    CHECK(recibidas.size() == 1 && recibidas.back().id == 1 &&
+              recibidas.back().x == 4.0f && recibidas.back().z == 6.0f,
+          "al moverse el objeto se envia la nueva posicion");
+
+    // Una nueva reproduccion (otro handle) vuelve a enviar la posicion aunque
+    // el objeto no se haya movido.
+    src->reproducir();
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    recibidas = backend->tomar();
+    CHECK(recibidas.size() == 1 && recibidas[0].id == 2 && recibidas[0].x == 4.0f,
+          "tras cada reproducir la primera posicion siempre se envia");
+
+    src->setEspacial(false);
+    t->setTranslatef(7.0f, 8.0f, 9.0f);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    CHECK(backend->tomar().empty(), "una fuente global no envia posicion");
+
+    src->detener();
+    src->setEspacial(true);
+    src->onUpdate(*objeto, 1.0f / 60.0f);
+    audio.esperarPilaVacia();
+    CHECK(backend->tomar().empty(), "una fuente detenida no envia posicion");
+    src->setMotor(nullptr);
+}
+
 // La API de scripts expone la musica por ruta (v8 de la tabla de servicios).
 void musicaDesdeScripts() {
     TempPruebas::CarpetaPrueba carpeta("funshi_musica_scripts");

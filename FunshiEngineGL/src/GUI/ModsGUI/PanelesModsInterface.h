@@ -41,6 +41,10 @@ public:
     // Etiquetas de los paneles para el menu "Ventanas": clave de la ventana y
     // texto visible.
     std::vector<std::pair<std::string, std::string>> etiquetas() const;
+    // true si `etiquetas` es igual, en el mismo orden, a lo que devolveria
+    // etiquetas() ahora (sin armar la lista).
+    bool mismasEtiquetas(
+        const std::vector<std::pair<std::string, std::string>>& etiquetas) const;
 
 private:
     // Crea los envoltorios de los paneles nuevos y quita los de los mods que

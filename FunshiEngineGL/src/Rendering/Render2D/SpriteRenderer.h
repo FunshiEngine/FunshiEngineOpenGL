@@ -24,6 +24,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <vector>
 
 #include "../Backend/IRenderBackend.h"
 
@@ -89,6 +90,14 @@ public:
     // datos incompletos); un fallo de textura no es fatal: cae a color plano.
     bool dibujar(const SpriteDraw& sprite);
 
+    // Dibuja `cantidad` sprites consecutivos que comparten ruta de textura,
+    // filtro, region y tinte (un tramo de Rendering::agruparSpritesContiguos)
+    // y la misma vista y proyeccion. Con instanciado en el backend van en un
+    // solo dibujo, cuyas copias se rasterizan en el orden del arreglo; sin
+    // el, o con un solo sprite, se dibujan uno por uno con dibujar().
+    // Devuelve false si no dibujo ninguno.
+    bool dibujarLote(const SpriteDraw* sprites, std::size_t cantidad);
+
     // Silueta del sprite para el resaltado de la seleccion: el mismo quad, la
     // misma region y la misma textura, con el programa dado (que ya tiene en
     // uso los uniforms de la pasada). La textura va en la unidad 0.
@@ -113,6 +122,8 @@ private:
     std::unordered_map<std::uintptr_t, std::unique_ptr<TextureGL>> gpuTexturas_;
     std::unordered_set<std::string> texturasFallidas_;
     std::uint64_t versionTexturas_ = 0;
+    // Matrices mundo de las copias de un lote (se reutiliza entre lotes).
+    std::vector<float> modelosLote_;
 };
 
 } // namespace Rendering

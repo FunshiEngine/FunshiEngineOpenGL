@@ -73,7 +73,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
 }
 
 void SceneRenderer::limpiarCachesEscena() {
-    lotesEstaticos_.limpiar();
+    lotesPorVista_.limpiar();
     impostorRenderer_.limpiarEscena();
     tilemapRenderer_.limpiarMallas();
     if (meshRenderer_) meshRenderer_->limpiarMallas();
@@ -87,7 +87,7 @@ void SceneRenderer::purgarTexturasExpiradas() {
 }
 
 void SceneRenderer::destruir() {
-    lotesEstaticos_.limpiar();
+    lotesPorVista_.limpiar();
     impostorRenderer_.destruir();
     grillaRenderer_.destruir();
     if (pasadaEfectos_) pasadaEfectos_->destruir();
@@ -201,7 +201,12 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
     // con el tamano exacto del panel; si no, dibuja directo al framebuffer principal.
     if (ctx.destinoPrincipal && ctx.destinoAncho > 0 && ctx.destinoAlto > 0 &&
         backend.available()) {
-        ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
+        if (ctx.destinoReservaAncho > 0 && ctx.destinoReservaAlto > 0)
+            ctx.destinoPrincipal->resizeReservando(ctx.destinoAncho, ctx.destinoAlto,
+                                                   ctx.destinoReservaAncho,
+                                                   ctx.destinoReservaAlto);
+        else
+            ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
         if (ctx.destinoPrincipal->getColorTexture() !=
             Rendering::Backend::kInvalidHandle) {
             // Con efectos la escena va a una imagen aparte y el ultimo efecto
@@ -409,7 +414,11 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     wireframePasada_ = enMalla;
     if (enMalla) backend.setWireframeEnabled(true);
 
+    // Cada vista tiene su cache de lotes estaticos: la principal y la vista
+    // previa de cada camara (identificada por el objeto de la camara).
+    lotesPasada_ = &lotesPorVista_.vista(esPasadaPrincipal ? nullptr : camaraOjo);
     dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection, viewportAncho, viewportAlto);
+    lotesPasada_ = nullptr;
 
     // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
     // de objetos.
