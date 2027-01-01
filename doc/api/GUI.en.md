@@ -622,8 +622,9 @@ Editor log panel, derived from `GeneralUserInterface`, drawn in the "Registro" t
 | `void setEstadoCompilacion(bool enCurso,const std::string & actual,std::size_t hecha,std::size_t total,const std::vector<ScriptRuntime::ResultadoCarga> & resultados,bool overlayProgreso,bool overlayResultado)` | Receives the script loading state: while there is valid progress it generates a temporary message with a bar and percentage, and stores the current script, the progress and the results, invalidating the cache if they changed. The overlay parameters are ignored. |
 | `void mostrarMensaje(const std::string & mensaje)` | Shows `mensaje` as a temporary log line for 4 seconds. |
 | `void dibujarBarraRegistro()` | Draws the log's control bar: Clear, Recover (only if there is a backup) and Copy buttons, the level filters with their count and tooltip, and the right-aligned search field. |
-| `void contentGUI() override` | Draws the filtered log lines as rows with level symbol, time, truncated text and repetition badge; allows selecting a row to see its detail in a selectable field, copying with Ctrl+C or a context menu, and shows a notice if there are no messages or results. |
+| `void contentGUI() override` | Draws the filtered log lines as rows with level symbol, time, truncated text and repetition badge; allows selecting a row to see its detail in a selectable field, copying with Ctrl+C or a context menu, and shows a notice if there are no messages or results. It only draws the lines that fall within the window, with `ImGuiListClipper` in two spans of uniform height; the selected line, taller because of its detail, is drawn separately between them, and the line with its context menu open is drawn even if it is outside the window. |
 | `void printGUI() override` | Draws no window of its own: only counts down the temporary message's time and clears it when it expires, invalidating the line cache. |
+| `std::size_t lineasDibujadas() const` | Returns how many log lines the last `contentGUI()` drew: those within the window, the selected one and the one with its context menu open. |
 
 #### `struct StatusBarInterface::EstadoToolchainAsync`
 
@@ -639,6 +640,7 @@ State shared between `StatusBarInterface` and the `MotorHilos` task that polls t
 | `Linea info(std::string texto)` | Creates an `Info`-level `Linea` with the given text converted to a single line. |
 | `Nivel nivelDe(NivelDiagnostico nivel)` | Translates a `NivelDiagnostico` to the Console level: `Advertencia` becomes `Aviso`, `Error` and `Critico` become `Error`, and the rest `Info`. |
 | `std::string claveLinea(const Linea & l)` | Returns the key that identifies a log line, formed by its numeric level and its text separated by the `\x1f` character; used to remember the selected line. |
+| `bool esClaveDe(const Linea & l,const std::string & clave)` | Indicates whether `clave` is the key of the line (the one `claveLinea` returns) without building the string. |
 
 ## GUI/Export
 
@@ -1057,7 +1059,7 @@ Full-screen ImGui view of the start menu, derived from `GeneralUserInterface`. D
 | `void renderizarPrincipal()` | Draws the centered main menu card: logo and version, the current project box (type, date and Start studio button, disabled without a project) and the Configure project, Options and Exit rows; Exit flags the GLFW window to close. |
 | `void renderizarOpciones()` | Draws the Options window: language selector and Audio, Appearance (scale, grid radius, theme, accent, sky and colors), Controls, Shortcuts (profiles, per-project association, search and key capture) and Projects tabs. Applies each change to the model and offers Back and Reset configuration with modal confirmation. |
 | `bool renderizarColoresApariencia(Apariencia & ap)` | Draws the collapsible sections of interface, status and view colors, with a contrast warning, and the management of saved themes (save, apply, delete, export and import). Modifies `ap` and returns `true` if anything changed. |
-| `void renderizarPestanaProyectosOpciones()` | Draws the toolchains tab: managed folder, free disk space, cards for the export and testing systems, Android devices, buttons to launch the emulator and scrcpy, and the download progress and log. Rescans the state on start or when a download finishes. |
+| `void renderizarPestanaProyectosOpciones()` | Draws the toolchains tab: managed folder, free disk space, cards for the export and testing systems, Android devices, buttons to launch the emulator and scrcpy, and the download progress and log. Rescans the state on start or when a download finishes. The `adb` device list is requested with `ConsultaDispositivosAdb` and shown in the frame it arrives; until the first result it shows that it is querying. |
 | `void renderizarConfigProyecto()` | Draws the Configure project view: on the left the list of sections (Create, Projects with their count, Import) and the Back button, on the right the active section, and then the rename and delete modals. |
 | `void renderizarSeccionCrearProyecto()` | Draws the Create project section: cards to choose 2D or 3D, name and location fields with a folder picker, validation (valid and unique name, non-empty location and free folder) and the button that records location, name and intent `Crear` in the model; below it lists the recent projects. |
 | `void renderizarSeccionProyectos()` | Draws the full list of available projects with `renderizarListaProyectos`. |
@@ -2125,6 +2127,28 @@ Inspector panel for `Transform`: position, rotation (Euler in 3D or Z only in 2D
 
 Scene-related editor interfaces: the top menu bar with the toolbar, the simulation controls and the status bar (`SceneMenuBarInterface`), the hierarchy window (`SceneSelectedInterface`) with its reusable object tree (`SceneObjectTree`) and the submenu for creating user interface elements. Includes pure selection, icon and nesting rules for the tree that can be used without ImGui.
 
+### [`GUI/SceneGUI/FilasJerarquia.h`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.h)
+
+#### `struct FilaJerarquia`
+
+Hierarchy row decided before drawing: the object, the row of its parent in the same list (-1 if the parent is the root), the depth, whether it has children, whether it is open, whether the filter forces it open and whether it is the row being renamed.
+
+#### Free and internal functions
+
+| Function | Description |
+|---|---|
+| `void aplanarFilasJerarquia(ArbolEnlazado<GameObject * > * arbol,const std::set<int> & abiertos,const std::unordered_set<const GameObject * > * visibles,const std::unordered_set<const GameObject * > & conHijos,const GameObject * renombrando,std::vector<FilaJerarquia> & filas)` | Flattens in preorder the rows the hierarchy shows: the children of the root and, under each open row (because its id is in `abiertos` or forced by the filter), its children. With `visibles` (filter typed) only those objects are included; `nullptr` shows all. The row of `renombrando` is included even if the filter does not show it, and without its children; a node without an object is not included and neither are its children. |
+
+### [`GUI/SceneGUI/FilasJerarquia.cpp`](../../FunshiEngineGL/src/GUI/SceneGUI/FilasJerarquia.cpp)
+
+#### `struct Aplanador`
+
+Traversal of `aplanarFilasJerarquia`: holds the open nodes, the filter, the objects with children, the object being renamed and the row list being filled.
+
+| Function | Description |
+|---|---|
+| `void visitar(TNodo<GameObject * > * nodo,int padre,int profundidad)` | Adds the node row with its parent and depth and, if it stays open, traverses its children; stops at the object being renamed and at those hidden by the filter. |
+
 ### [`GUI/SceneGUI/IconoObjeto.h`](../../FunshiEngineGL/src/GUI/SceneGUI/IconoObjeto.h)
 
 #### Free and internal functions
@@ -2260,12 +2284,15 @@ Reusable widget that draws the scene hierarchy inside the active window: one row
 | `void setResolutorIconos(const CatalogoIconos * resolutor)` | Sets the catalog that resolves each row's icon according to the object's main component. |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | Sets the function that returns the current shortcut map, used for the multi-selection modifiers. |
 | `void setFiltro(const char * filtro)` | Sets the search text; `nullptr` or empty shows all objects. |
-| `void draw()` | Draws the scene row and the filtered tree, resolves on mouse release the single, toggled or range selection, applies the deferred operations, handles the shortcuts, deselects with a click on empty space and draws the modal dialogs. |
+| `void draw()` | Draws the scene row and the filtered tree, resolves on mouse release the single, toggled or range selection, applies the deferred operations, handles the shortcuts, deselects with a click on empty space and draws the modal dialogs. The visible rows are flattened before drawing with `aplanarFilasJerarquia` and only those within the window are drawn. |
 | `bool sinResultados() const` | Returns `true` if the last filtered `draw` found no object. |
 | `const std::set<int> & nodosAbiertos() const` | Returns the ids of the objects whose node is open. |
-| `const std::vector<GameObject * > & ordenVisible() const` | Returns the objects in the order in which they were drawn in the last frame. |
+| `const std::vector<GameObject * > & ordenVisible() const` | Returns in preorder the objects of the visible rows of the last frame (open nodes and filter), without the row being renamed, even if they are outside the window and were not drawn. |
+| `std::size_t filasDibujadas() const` | Returns how many object rows the last `draw()` drew: those within the window, the one being renamed, the one with its context menu open and the one being dragged. |
 | `void fijarNodosAbiertos(const std::set<int> & ids)` | Replaces the ids of open nodes and marks that ImGui must synchronize their open state on the next draw. |
 | `TreeIG::RowResult drawRow(GameObject * object,bool wasOpen)` | Draws an object's row (inline rename field if it is being edited, or background, arrow, icon, name and id), records the click for selection, opens renaming on double click, offers the context menu and handles dragging of objects, files and components, leaving the operations deferred. Returns the row's result for the traversal. |
+| `void dibujarFilas()` | Draws the flattened rows with `ImGuiListClipper`. The row being renamed (taller) is drawn separately between the upper and lower spans; the one whose context menu was open in the previous frame and the one being dragged are included even if they are outside the window. |
+| `void dibujarFila(std::size_t indice)` | Draws row `indice` with the same ID stack and the same indentation it would have inside the open `TreeNode`s of its ancestors (for each ancestor, its id, the `##fila` id and one indentation level) and updates the open nodes if the user clicked the arrow. |
 | `void dibujarFilaEscena()` | Draws the root row with the scene name: selects it on click, offers a menu to create objects, view properties or clear the scene, and accepts dropped objects to move them to the top level. |
 | `std::string nombreEscenaVisible() const` | Returns the scene's name given by the configured function or, if it is empty, the name of the root object. |
 | `void applyDeferredOperations()` | Applies after the traversal, with undoable and grouped commands, the pending operations: reparent, apply a dropped file, clone a dragged component, create objects or interface elements, unnest to the root, empty the scene, delete and paste (duplicate and, if cut, delete the originals). |

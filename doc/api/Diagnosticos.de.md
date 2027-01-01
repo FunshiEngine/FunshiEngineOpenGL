@@ -6,6 +6,37 @@ Strukturiertes Diagnoseregister der Engine. Speichert Ereignisse mit Stufe, Modu
 
 Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und Enums aufgeführt; unter jedem Typ listet eine Tabelle alle seine Memberfunktionen. Funktionen, die zu keinem Typ gehören (frei, auf Namespace-Ebene oder dateiintern), stehen am Ende jeder Datei.
 
+## [`Diagnosticos/EscritorDiagnosticos.h`](../../FunshiEngineGL/src/Diagnosticos/EscritorDiagnosticos.h)
+
+### `class EscritorDiagnosticos`
+
+Schreibt die JSON-Zeilen des Diagnoseprotokolls in seine Datei. Jeder Schreibvorgang erreicht das Betriebssystem, bevor er zurückkehrt, und meldet, ob geschrieben werden konnte. Im persistenten Modus (nur POSIX, `kPersistenteDisponible`) hält er die Datei zwischen Schreibvorgängen mit `O_APPEND` offen und öffnet sie neu, wenn sich der Pfad ändert oder der Pfad nicht mehr dieselbe Datei benennt (gleiches Gerät und gleicher Inode); unter Windows öffnet, schreibt und schließt er bei jedem Schreibvorgang, sodass die Datei nicht offen bleibt und der Projektordner gelöscht oder umbenannt werden kann.
+
+| Funktion | Beschreibung |
+|---|---|
+| `explicit EscritorDiagnosticos(bool persistente=kPersistenteDisponible)` | Erzeugt den Schreiber; der persistente Modus wird nur aktiviert, wenn er angefordert wird und die Plattform ihn unterstützt. |
+| `~EscritorDiagnosticos()` | Destruktor: schließt die Datei, falls sie offen geblieben ist. |
+| `EscritorDiagnosticos(const EscritorDiagnosticos &) = delete` | Gelöschter Kopierkonstruktor: `EscritorDiagnosticos` kann nicht kopiert werden. |
+| `EscritorDiagnosticos & operator =(const EscritorDiagnosticos &) = delete` | Gelöschter Kopierzuweisungsoperator: `EscritorDiagnosticos` kann nicht kopiert werden. |
+| `bool agregar(const std::filesystem::path & archivo,const std::string & texto)` | Hängt `texto` an das Ende von `archivo` an und legt bei Bedarf den Ordner an. Im persistenten Modus verwendet er die offene Datei weiter, wenn der Pfad gleich ist und weiterhin dieselbe Datei benennt; andernfalls öffnet er sie neu. Gibt `false` zurück, wenn der Ordner nicht angelegt oder die Datei nicht geöffnet oder beschrieben werden konnte. |
+| `bool reemplazar(const std::filesystem::path & archivo,const std::string & contenido)` | Gibt die offene Datei frei und lässt in `archivo` genau `contenido` stehen (kürzt und schreibt), wobei bei Bedarf der Ordner angelegt wird; im persistenten Modus bleibt die Datei für die folgenden Schreibvorgänge offen. Gibt bei einem Fehler `false` zurück. |
+| `void cerrar()` | Schließt die offene Datei, falls vorhanden; der nächste Schreibvorgang öffnet sie erneut. |
+| `bool persistente() const` | Gibt an, ob der Schreiber die Datei zwischen Schreibvorgängen offen hält. |
+| `bool abierto() const` | Gibt an, ob eine Datei geöffnet ist. |
+| `std::size_t aperturas() const` | Gibt zurück, wie oft seit der Erzeugung des Schreibers eine Datei geöffnet wurde. |
+| `bool abrir(const std::filesystem::path & archivo,bool truncar)` | Unter POSIX legt sie den Ordner von `archivo` an, öffnet die Datei mit `O_WRONLY`, `O_CREAT`, `O_APPEND`, `O_CLOEXEC` (und `O_TRUNC`, wenn `truncar`), speichert Gerät und Inode und zählt das Öffnen. Gibt bei einem Fehler `false` zurück. |
+| `bool sigueSiendoElMismo() const` | Gibt unter POSIX `true` zurück, wenn der geöffnete Pfad weiterhin dieselbe Datei benennt (gleiches Gerät und gleicher Inode laut `stat`); `false`, wenn sie gelöscht, umbenannt oder ersetzt wurde. |
+
+## [`Diagnosticos/EscritorDiagnosticos.cpp`](../../FunshiEngineGL/src/Diagnosticos/EscritorDiagnosticos.cpp)
+
+### Freie und interne Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `bool crearCarpetaDe(const std::filesystem::path & archivo)` | Legt den übergeordneten Ordner von `archivo` an, falls es einen hat; gibt `false` zurück, wenn er nicht angelegt werden konnte. |
+| `bool escribirDeUnaVez(const std::filesystem::path & archivo,const std::string & texto,bool truncar)` | Öffnet `archivo` mit einem `std::ofstream` (anhängend oder kürzend je nach `truncar`), schreibt `texto`, leert den Puffer und schließt. Gibt `false` zurück, wenn das Öffnen oder Schreiben fehlschlägt. |
+| `bool escribirTodo(int descriptor,const std::string & texto)` | Schreibt den gesamten `texto` mit `write` in den Deskriptor und wiederholt bei `EINTR` und Teilschreibvorgängen. Nur unter POSIX. |
+
 ## [`Diagnosticos/RegistroDiagnosticos.h`](../../FunshiEngineGL/src/Diagnosticos/RegistroDiagnosticos.h)
 
 ### `enum NivelDiagnostico`
@@ -18,7 +49,7 @@ Einzelnes Diagnoseereignis: UTC-Datum, Stufe, Ursprungsmodul, Meldung, Projekt, 
 
 ### `class RegistroDiagnosticos`
 
-Durch einen mutex geschützter Speicher für strukturierte Diagnosen, der die letzten Ereignisse im Speicher hält und sie an eine JSON-Lines-Datei anhängt. Jedes Projekt schreibt in seine eigene Datei unter seinem Ordner `Memory/Diagnosticos`, und ohne Projekt wird eine globale Datei im Ordner `logs` der Engine verwendet; stellt eine globale Instanz und einen Revisionszähler zur Erkennung von Änderungen bereit.
+Durch einen mutex geschützter Speicher für strukturierte Diagnosen, der die letzten Ereignisse im Speicher hält und sie an eine JSON-Lines-Datei anhängt. Jedes Projekt schreibt in seine eigene Datei unter seinem Ordner `Memory/Diagnosticos`, und ohne Projekt wird eine globale Datei im Ordner `logs` der Engine verwendet; stellt eine globale Instanz und einen Revisionszähler zur Erkennung von Änderungen bereit. Die Zeilen werden unter dem mutex mit einem `EscritorDiagnosticos` geschrieben.
 
 | Funktion | Beschreibung |
 |---|---|
@@ -32,7 +63,7 @@ Durch einen mutex geschützter Speicher für strukturierte Diagnosen, der die le
 | `bool limpiarTodo()` | Leert die Ereignisse im Speicher, erhöht die Revision und kürzt die Datei auf der Festplatte. Gibt `false` zurück, wenn der Ordner nicht erstellt oder die Datei nicht geöffnet werden konnte. |
 | `bool insertarAntes(std::vector<EventoDiagnostico> eventos)` | Stellt die empfangenen Ereignisse den bereits im Speicher befindlichen voran, kürzt auf das konfigurierte Maximum und schreibt die gesamte Datei neu. Gibt `false` zurück, wenn das Schreiben fehlschlägt. |
 | `std::uint64_t revision() const` | Gibt den Revisionszähler zurück, der bei jeder Änderung von Ereignissen oder der Datei steigt. |
-| `void cambiarArchivo(std::filesystem::path archivo,std::string proyecto=std::string ())` | Lädt die Ereignisse der neuen Datei und verwendet sie fortan zum Lesen und Schreiben; speichert `proyecto` als Standardwert für Ereignisse ohne Projekt, vergisst die Deduplizierungsschlüssel und erhöht die Revision. |
+| `void cambiarArchivo(std::filesystem::path archivo,std::string proyecto=std::string ())` | Lädt die Ereignisse der neuen Datei, gibt die offene Datei frei und verwendet die neue zum Lesen und Schreiben; speichert `proyecto` als Standardwert für Ereignisse ohne Projekt, vergisst die Deduplizierungsschlüssel und erhöht die Revision. |
 | `void usarProyecto(const std::string & nombre)` | Wechselt zur Diagnosedatei des Projekts `nombre` oder zur globalen, wenn `nombre` leer ist. |
 | `std::string proyecto() const` | Gibt den Namen des aktiven Projekts zurück, gelesen unter dem mutex. |
 | `static RegistroDiagnosticos & global()` | Gibt die globale Instanz des Registers zurück, die beim ersten Mal auf Basis von `archivoPorDefecto()` erstellt wird. |

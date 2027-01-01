@@ -46,6 +46,27 @@ Android device listed by `adb`: serial number, state (`device`, `offline`, `unau
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | Returns the minimum recommended free space in MB to download and extract the toolchain (0 for the desktop one). |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | Formats an amount of MB as text: in GB with one decimal from 1024 MB, or in MB below that. |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+Runs the device query (`adb devices`) on `MotorHilos` and leaves the result for the window to collect in a later frame. A request made while another query is running does not launch a second one in parallel: the running one is repeated when it finishes, so the last collected result is later than the last request. If the pool does not accept the task, the query runs on the requesting thread.
+
+| Function | Description |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | Stores the function that lists the devices and the pool to run it on; with a null `hilos` it uses `MotorHilos::compartido()`. |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | Deleted copy constructor: `ConsultaDispositivosAdb` cannot be copied. |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | Deleted copy assignment operator: `ConsultaDispositivosAdb` cannot be copied. |
+| `void solicitar()` | Requests a new query: if one is running, marks it to be repeated when it finishes; otherwise it enqueues it on the pool or, if it cannot be enqueued, runs it right away. |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | If a result arrived that has not been collected yet, moves it into `destino` and returns `true`; otherwise leaves `destino` unchanged and returns `false`. |
+| `bool enCurso() const` | Indicates whether there is a requested query that has not finished yet. |
+| `bool huboResultado() const` | Indicates whether at least one result has already been collected. |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | Runs the query and publishes the result under the state mutex; if another request arrived meanwhile, runs it again before clearing the running mark. |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+State shared between `ConsultaDispositivosAdb` and the pool task: mutex, flags for query running, pending repetition, new result and result already collected, and the devices of the last result.
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`

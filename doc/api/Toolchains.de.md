@@ -46,6 +46,27 @@ Von `adb` aufgelistetes Android-Gerät: Seriennummer, Zustand (`device`, `offlin
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | Gibt den empfohlenen minimalen freien Speicherplatz in MB zum Herunterladen und Entpacken der Toolchain zurück (0 für die Desktop-Toolchain). |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | Formatiert eine Anzahl von MB als Text: ab 1024 MB in GB mit einer Nachkommastelle, darunter in MB. |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+Führt die Geräteabfrage (`adb devices`) im `MotorHilos` aus und hinterlegt das Ergebnis, damit das Fenster es in einem späteren Frame abholt. Eine Anfrage während einer laufenden Abfrage startet keine zweite parallel: Die laufende wird nach ihrem Ende wiederholt, sodass das zuletzt abgeholte Ergebnis jünger ist als die letzte Anfrage. Nimmt der Pool die Aufgabe nicht an, läuft die Abfrage im anfragenden Thread.
+
+| Funktion | Beschreibung |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | Speichert die Funktion, die die Geräte auflistet, und den Pool, in dem sie läuft; bei `hilos` gleich null wird `MotorHilos::compartido()` verwendet. |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | Gelöschter Kopierkonstruktor: `ConsultaDispositivosAdb` kann nicht kopiert werden. |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | Gelöschter Kopierzuweisungsoperator: `ConsultaDispositivosAdb` kann nicht kopiert werden. |
+| `void solicitar()` | Fordert eine neue Abfrage an: Läuft bereits eine, wird sie zur Wiederholung nach ihrem Ende markiert; sonst wird sie in den Pool eingereiht oder, falls das nicht möglich ist, sofort ausgeführt. |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | Ist ein noch nicht abgeholtes Ergebnis eingetroffen, verschiebt sie es nach `destino` und gibt `true` zurück; andernfalls bleibt `destino` unverändert und sie gibt `false` zurück. |
+| `bool enCurso() const` | Gibt an, ob eine angeforderte Abfrage noch nicht beendet ist. |
+| `bool huboResultado() const` | Gibt an, ob bereits mindestens ein Ergebnis abgeholt wurde. |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | Führt die Abfrage aus und veröffentlicht das Ergebnis unter dem mutex des Zustands; ist inzwischen eine weitere Anfrage eingetroffen, führt sie sie erneut aus, bevor die Laufmarkierung gelöscht wird. |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+Zwischen `ConsultaDispositivosAdb` und der Pool-Aufgabe geteilter Zustand: mutex, Markierungen für laufende Abfrage, ausstehende Wiederholung, neues und bereits abgeholtes Ergebnis sowie die Geräte des letzten Ergebnisses.
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`

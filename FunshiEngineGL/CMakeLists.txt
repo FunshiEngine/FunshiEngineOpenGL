@@ -117,6 +117,7 @@ list(REMOVE_ITEM SOURCES
     ${SRC_DIR}/Configuracion/ProjectPaths.cpp
     ${SRC_DIR}/Configuracion/UbicacionMotor.cpp
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
+    ${SRC_DIR}/Diagnosticos/EscritorDiagnosticos.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp)
 # El backend CEF exige C++20 (headers de CEF) y el motor compila en C++17, asi
 # que vive en su propia unidad/target (funshi_webui_cef) y no entra en la GLOB.
@@ -146,6 +147,7 @@ target_link_libraries(funshi_project_core PUBLIC funshi_localizacion)
 
 add_library(funshi_diagnostics_core STATIC
     ${SRC_DIR}/Diagnosticos/RegistroDiagnosticos.cpp
+    ${SRC_DIR}/Diagnosticos/EscritorDiagnosticos.cpp
     ${SRC_DIR}/ExcepcionesCPP/RuntimeException.cpp)
 target_include_directories(funshi_diagnostics_core
     PUBLIC ${SRC_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/External)
@@ -856,7 +858,7 @@ if(WIN32)
 endif()
 
 add_executable(escena-serializacion-tests
-    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests12.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests13.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests14.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests17.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests16.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests15.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests20.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests18.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests12.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests13.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests14.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests17.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests16.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests15.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests20.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests18.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests22.cpp
 )
 target_include_directories(escena-serializacion-tests PRIVATE
     ${SRC_DIR}
@@ -2170,6 +2172,7 @@ add_test(NAME terminal-emulator-tests COMMAND terminal-emulator-tests)
 add_executable(terminal-session-tests
     ${SRC_DIR}/Terminal/TerminalSession.cpp
     ${SRC_DIR}/Terminal/TerminalSessionControl.cpp
+    ${SRC_DIR}/Terminal/BufferSalidaTerminal.cpp
     ${FUNSHI_TESTS_CI_DIR}/TerminalSessionTests.cpp
 )
 target_include_directories(terminal-session-tests PRIVATE ${SRC_DIR})

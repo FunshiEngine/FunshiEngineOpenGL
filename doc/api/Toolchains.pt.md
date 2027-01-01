@@ -46,6 +46,27 @@ Dispositivo Android listado pelo `adb`: número de série, estado (`device`, `of
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | Retorna o espaço livre mínimo recomendado em MB para baixar e extrair o toolchain (0 para o de desktop). |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | Formata uma quantidade de MB como texto: em GB com uma casa decimal a partir de 1024 MB, ou em MB abaixo disso. |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+Executa a consulta de dispositivos (`adb devices`) no `MotorHilos` e deixa o resultado para que a janela o recolha em um quadro posterior. Um pedido feito enquanto outra consulta roda não lança uma segunda em paralelo: a que está em curso se repete ao terminar, de modo que o último resultado recolhido é posterior ao último pedido. Se o pool não aceitar a tarefa, a consulta roda na thread que a pede.
+
+| Função | Descrição |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | Guarda a função que lista os dispositivos e o pool onde executá-la; com `hilos` nulo usa `MotorHilos::compartido()`. |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | Construtor de cópia excluído: `ConsultaDispositivosAdb` não pode ser copiado. |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | Operador de atribuição por cópia excluído: `ConsultaDispositivosAdb` não pode ser copiado. |
+| `void solicitar()` | Pede uma consulta nova: se há uma em curso, marca que se repita ao terminar; caso contrário, a enfileira no pool ou, se não for possível, a executa na hora. |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | Se chegou um resultado ainda não recolhido, move-o para `destino` e retorna `true`; caso contrário, deixa `destino` como estava e retorna `false`. |
+| `bool enCurso() const` | Indica se há uma consulta pedida que ainda não terminou. |
+| `bool huboResultado() const` | Indica se já foi recolhido pelo menos um resultado. |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | Executa a consulta e publica o resultado sob o mutex do estado; se nesse meio-tempo chegou outro pedido, a executa de novo antes de soltar a marca de consulta em curso. |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+Estado compartilhado entre `ConsultaDispositivosAdb` e a tarefa do pool: mutex, marcas de consulta em curso, repetição pendente, resultado novo e resultado já recolhido, e os dispositivos do último resultado.
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`

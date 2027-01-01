@@ -46,6 +46,27 @@
 | `inline std::uint64_t espacioRequeridoMBDeToolchain(IdToolchain id)` | ツールチェーンのダウンロードと展開に推奨される最小空き容量を MB 単位で返す（デスクトップのものは 0）。 |
 | `inline std::string formatearTamanoMB(std::uint64_t mb)` | MB 単位の量をテキストに整形する。1024 MB 以上は小数点以下 1 桁の GB で、それ未満は MB で表す。 |
 
+## [`Toolchains/ConsultaDispositivosAdb.h`](../../FunshiEngineGL/src/Toolchains/ConsultaDispositivosAdb.h)
+
+### `class ConsultaDispositivosAdb`
+
+デバイスの問い合わせ（`adb devices`）を `MotorHilos` で実行し、ウィンドウが後のフレームで受け取れるように結果を残す。問い合わせの実行中に来た要求は並行して 2 つ目を起動せず、実行中のものを終了後に繰り返す。そのため最後に受け取った結果は最後の要求より後のものになる。プールがタスクを受け付けなければ、要求したスレッドで問い合わせを実行する。
+
+| 関数 | 説明 |
+|---|---|
+| `explicit ConsultaDispositivosAdb(Consulta consulta,MotorHilos * hilos=nullptr)` | デバイスを列挙する関数と、それを実行するプールを保存する。`hilos` が null なら `MotorHilos::compartido()` を使う。 |
+| `ConsultaDispositivosAdb(const ConsultaDispositivosAdb &) = delete` | 削除されたコピーコンストラクタ。`ConsultaDispositivosAdb` はコピーできない。 |
+| `ConsultaDispositivosAdb & operator =(const ConsultaDispositivosAdb &) = delete` | 削除されたコピー代入演算子。`ConsultaDispositivosAdb` はコピーできない。 |
+| `void solicitar()` | 新しい問い合わせを要求する。実行中のものがあれば終了後に繰り返すよう印を付け、なければプールに積む。積めなければその場で実行する。 |
+| `bool recoger(std::vector<DispositivoAndroid> & destino)` | まだ受け取っていない結果が届いていれば `destino` に移して `true` を返す。なければ `destino` をそのままにして `false` を返す。 |
+| `bool enCurso() const` | 要求した問い合わせがまだ終わっていないかどうかを示す。 |
+| `bool huboResultado() const` | 少なくとも 1 つの結果をすでに受け取ったかどうかを示す。 |
+| `static void correr(const std::shared_ptr<Estado> & estado,const Consulta & consulta)` | 問い合わせを実行し、状態の mutex の下で結果を公開する。その間に別の要求が来ていれば、実行中の印を外す前にもう一度実行する。 |
+
+### `struct ConsultaDispositivosAdb::Estado`
+
+`ConsultaDispositivosAdb` とプールのタスクが共有する状態。mutex、実行中・繰り返し待ち・新しい結果・受け取り済みの印、最後の結果のデバイス。
+
 ## [`Toolchains/GestorToolchains.h`](../../FunshiEngineGL/src/Toolchains/GestorToolchains.h)
 
 ### `class GestorToolchains`

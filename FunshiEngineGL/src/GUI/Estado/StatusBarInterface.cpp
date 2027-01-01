@@ -123,6 +123,14 @@ std::string claveLinea(const Linea& l) {
     return std::to_string(static_cast<int>(l.nivel)) + '\x1f' + l.texto;
 }
 
+// clave == claveLinea(l), sin armar la cadena.
+bool esClaveDe(const Linea& l, const std::string& clave) {
+    const std::string nivel = std::to_string(static_cast<int>(l.nivel));
+    return clave.size() == nivel.size() + 1 + l.texto.size() &&
+           clave.compare(0, nivel.size(), nivel) == 0 && clave[nivel.size()] == '\x1f' &&
+           clave.compare(nivel.size() + 1, std::string::npos, l.texto) == 0;
+}
+
 }  // namespace
 
 std::vector<LineasConsola::Linea> StatusBarInterface::recogerLineas() {
@@ -399,13 +407,31 @@ void StatusBarInterface::contentGUI() {
     ImDrawListSplitter capas;
     capas.Split(lista, 2);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(ImGui::GetStyle().ItemSpacing.x, 0.0f));
-    int fila = 0;
-    float ultimo = inicio.y;
-    for (const Linea& l : lineas) {
+    // Lineas que pasan los filtros de nivel y la busqueda, en orden; la
+    // elegida (si se ve) se recuerda por su posicion entre ellas.
+    // La linea con su menu contextual abierto en el cuadro anterior se dibuja
+    // aunque quede fuera de la ventana, para que el menu siga abierto.
+    indicesVisibles_.clear();
+    const std::size_t ninguna = indicesVisibles_.max_size();
+    std::size_t posicionElegida = ninguna;
+    std::size_t posicionMenu = ninguna;
+    for (std::size_t i = 0; i < lineas.size(); ++i) {
+        const Linea& l = lineas[i];
         if (!nivelesVisibles_[static_cast<int>(l.nivel)]) continue;
         if (buscando && !Busqueda::coincide(l.texto, busqueda_) &&
             !Busqueda::coincide(l.detalle, busqueda_))
             continue;
+        if (!elegida_.empty() && esClaveDe(l, elegida_)) posicionElegida = indicesVisibles_.size();
+        if (!claveMenuAbierto_.empty() && esClaveDe(l, claveMenuAbierto_))
+            posicionMenu = indicesVisibles_.size();
+        indicesVisibles_.push_back(i);
+    }
+    claveMenuAbierto_.clear();
+    lineasDibujadas_ = 0;
+
+    // Dibuja la linea visible numero `fila` (la paridad decide el fondo).
+    auto dibujarLinea = [&](std::size_t fila) {
+        const Linea& l = lineas[indicesVisibles_[fila]];
         const std::string clave = claveLinea(l);
         const bool elegida = clave == elegida_;
         const ImVec2 p = ImGui::GetCursorScreenPos();
@@ -415,6 +441,7 @@ void StatusBarInterface::contentGUI() {
         const bool encima = ImGui::IsItemHovered();
         Widgets::comenzarEstiloMenus();
         if (ImGui::BeginPopupContextItem("##ctxLinea")) {
+            claveMenuAbierto_ = clave;
             if (Widgets::opcionMenu("Copiar", ImTextureID_Invalid, "Ctrl+C")) {
                 std::string bloque;
                 if (!l.hora.empty()) bloque += "[" + l.hora + "] ";
@@ -481,13 +508,35 @@ void StatusBarInterface::contentGUI() {
             fondo = paleta.cabeceraEncima;
         }
         lista->AddRectFilled(p, ImVec2(p.x + ancho, abajo), ImGui::GetColorU32(fondo));
-        ultimo = abajo;
-        ++fila;
+        ++lineasDibujadas_;
+    };
+    // Las lineas de un renglon miden lo mismo: solo se dibujan las que caen
+    // en la ventana. La elegida (mas alta por su detalle) va aparte, siempre
+    // dibujada, entre el tramo de arriba y el de abajo.
+    auto dibujarTramo = [&](std::size_t desde, std::size_t hasta) {
+        if (desde >= hasta) return;
+        ImGuiListClipper recorte;
+        recorte.Begin(static_cast<int>(hasta - desde));
+        if (posicionMenu >= desde && posicionMenu < hasta)
+            recorte.IncludeItemByIndex(static_cast<int>(posicionMenu - desde));
+        while (recorte.Step()) {
+            for (int i = recorte.DisplayStart; i < recorte.DisplayEnd; ++i)
+                dibujarLinea(desde + static_cast<std::size_t>(i));
+        }
+    };
+    const std::size_t cantidad = indicesVisibles_.size();
+    if (posicionElegida < cantidad) {
+        dibujarTramo(0, posicionElegida);
+        dibujarLinea(posicionElegida);
+        dibujarTramo(posicionElegida + 1, cantidad);
+    } else {
+        dibujarTramo(0, cantidad);
     }
+    const float ultimo = ImGui::GetCursorScreenPos().y;
     ImGui::PopStyleVar();
     capas.Merge(lista);
 
-    if (fila == 0) {
+    if (cantidad == 0) {
         ImGui::TextDisabled("%s", Localizacion::tr(buscando ? Texto::SinResultados : Texto::SinMensajes));
     } else {
         lista->AddRect(inicio, ImVec2(inicio.x + ancho, ultimo), ImGui::GetColorU32(paleta.borde),

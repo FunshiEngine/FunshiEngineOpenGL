@@ -31,6 +31,8 @@
 #include <unordered_map>
 #include <vector>
 
+#include "EscritorDiagnosticos.h"
+
 enum class NivelDiagnostico {
     Depuracion,
     Informacion,
@@ -110,6 +112,10 @@ private:
     std::unordered_map<std::string, std::chrono::steady_clock::time_point>
         ultimoPorClave_;
     std::atomic<std::uint64_t> revision_{0};
+    // Escribe en archivo_ bajo el mutex; cada evento llega al disco antes de
+    // que registrar vuelva. Se suelta al cambiar de archivo y se reabre al
+    // reescribirlo (limpiarTodo, insertarAntes).
+    EscritorDiagnosticos escritor_;
 
     bool guardarBajoBloqueo(EventoDiagnostico evento);
 };

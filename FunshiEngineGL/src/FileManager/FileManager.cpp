@@ -72,6 +72,14 @@ Carpeta* buscarPreOrden(ArbolEnlazado<File*>* arbol,
     }
     return nullptr;
 }
+// El arbol y el grid del explorador solo muestran rutas: crear, borrar o mover
+// entradas los cambia, escribir el contenido de un archivo no. El vigilante
+// del arbol no avisa por escrituras, para no rescanear el proyecto ante cada
+// guardado de un build o de un editor externo.
+std::unique_ptr<FileSystemWatcher> crearVigilanteArbol(const std::string& raiz) {
+    return std::make_unique<FileSystemWatcher>(
+        raiz, FileSystemWatcher::INTERVALO_POLLING_DEFECTO, /*vigilarContenido=*/false);
+}
 } // namespace
 
 FileManager::FileManager(const std::string& pathProyect, const std::string& rootName)
@@ -79,7 +87,7 @@ FileManager::FileManager(const std::string& pathProyect, const std::string& root
       rootName(rootName.empty() ? "FunshiEngine-DATA" : rootName),
       displayRootName(this->rootName),
       gestor(new GestorDeArchivos(pathProyect, this->rootName)),
-      vigilante(pathProyect.empty() ? nullptr : new FileSystemWatcher(pathProyect)) {}
+      vigilante(pathProyect.empty() ? nullptr : crearVigilanteArbol(pathProyect)) {}
 
 FileManager::~FileManager() = default;
 
@@ -105,7 +113,7 @@ void FileManager::setProyecto(const std::string& nuevoPath, const std::string& n
     } else {
         std::error_code ec;
         std::filesystem::create_directories(pathProyect, ec);
-        vigilante = std::make_unique<FileSystemWatcher>(pathProyect);
+        vigilante = crearVigilanteArbol(pathProyect);
     }
     gestor->setTreeFilePath(pathProyect, rootName);
     FileSelection* sel = getSelection();

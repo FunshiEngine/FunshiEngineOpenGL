@@ -90,6 +90,7 @@ classDiagram
     class FileSystemWatcher {
         +huboCambiosYConsumir() bool
         +tieneVigilanciaNativa() bool
+        +vigilaContenido() bool
     }
     class FileSelection {
         <<struct>>
@@ -125,7 +126,7 @@ classDiagram
 ```
 
 - **`GestorDeArchivos`**: árvore `ArbolEnlazado<File*>` (`File` / `Carpeta`), CRUD e `mover()` com proteção contra sobrescrita e ciclos.
-- **`FileSystemWatcher`**: no Linux, `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` com um watch por pasta, esvaziado uma vez por quadro a partir da thread da GUI. Em plataformas sem inotify, `huboCambiosYConsumir()` compara a cada 3000 ms (`INTERVALO_POLLING_DEFECTO`) o `std::filesystem::last_write_time` da raiz com `ultimoMtimeRaiz_`; a resolução dessa marca depende da biblioteca padrão (com o CRT do MinGW provém de `stat` e tem resolução de 1 s), de modo que várias mudanças dentro do mesmo segundo produzem uma única detecção.
+- **`FileSystemWatcher`**: no Linux, `inotify_init1(IN_NONBLOCK | IN_CLOEXEC)` com um watch por pasta, esvaziado uma vez por quadro a partir da thread da GUI. Em plataformas sem inotify, `huboCambiosYConsumir()` compara a cada 3000 ms (`INTERVALO_POLLING_DEFECTO`) o `std::filesystem::last_write_time` da raiz com `ultimoMtimeRaiz_`; a resolução dessa marca depende da biblioteca padrão (com o CRT do MinGW provém de `stat` e tem resolução de 1 s), de modo que várias mudanças dentro do mesmo segundo produzem uma única detecção. Com `vigilarContenido` em `false` a máscara deixa de fora `IN_MODIFY`: é assim que o `FileManager` o cria para o explorador, que só mostra caminhos; os vigilantes de `Memory` e dos binários da cena mantêm o aviso por escritas.
 - **`FileSelection`**: estado compartilhado entre a árvore e a grade do explorador; `contadorCambios` aumenta a cada operação de arquivos do editor, e `TreeFilesInterface` reconstrói a árvore quando difere de `ultimoContadorVisto`.
 - **Cache de `ContentFolderInterface`**: guarda a listagem da pasta visível por caminho e `mtime` (`cacheCarpeta`, `cacheMtime`); `invalidarCache()` a esvazia no mesmo quadro de cada exclusão, colagem, importação, arraste ou mudança de pasta, sem esperar que o `mtime` do diretório mude.
 - **Drop (`ReceptorDropGlfw`)**: o callback do GLFW enfileira os caminhos em uma fila com mutex e a vista os drena (`drenar()`) durante o seu quadro de GUI.
@@ -244,12 +245,12 @@ Localização: `src/Inspeccion/{ApiEscena.h,InspeccionEscena.*,PropiedadesCompon
 
 ### 5.2 Terminal Integrado (`Terminal/`)
 
-Localização: `src/Terminal/{TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`.
+Localização: `src/Terminal/{BufferSalidaTerminal.*,TerminalSession.*,TerminalEmulator.*,TerminalUnicode.h}`.
 
 - **`TerminalSession`**:
   - **Windows**: `CreatePseudoConsole` (ConPTY) + `CreateProcessW` com `EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT` + Job Object com `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`.
   - **POSIX**: `openpty()` + `FD_CLOEXEC`, pré-construção de `argv`/`envp` antes de `fork()`, fechamento de descritores `>= 3` no filho via `SYS_close_range`, mestre `O_NONBLOCK` lido com `poll()`, encerramento ordenado com `SIGHUP`, janela de drenagem de `350 ms` e `SIGKILL` se não terminar.
-  - Buffer de saída limitado a `1 MiB` alinhado a fronteiras de codepoint UTF-8.
+  - Saída não lida em `BufferSalidaTerminal`: um anel limitado a `1 MiB` em que cada bloco novo sobrescreve os bytes mais antigos sem deslocar o resto; o corte recua sobre os bytes de continuação UTF-8 que o precedem.
 - **`TerminalEmulator`**: máquina de 10 estados (`Texto`, `Escape`, `EscapeIntermedio`, `Csi`, `Osc`, `OscEscape`, `Dcs`, `DcsEscape`, `Apc`, `ApcEscape`), histórico de `2000` linhas, atributos SGR completos (paleta 256 e RGB 24-bit `38;2`/`48;2`), tela alternativa, DEC 1006 (mouse SGR), DEC 2026 (saída sincronizada) e largura de colunas Unicode (`TerminalUnicode`).
 
 ---
@@ -292,7 +293,7 @@ flowchart TD
 
 ## 7. Sistema de Diagnósticos (`Diagnosticos/`)
 
-Localização: `src/Diagnosticos/RegistroDiagnosticos.{h,cpp}`.
+Localização: `src/Diagnosticos/{RegistroDiagnosticos,EscritorDiagnosticos}.{h,cpp}`.
 
 ```mermaid
 flowchart LR
@@ -307,3 +308,4 @@ flowchart LR
 
 - Cada linha JSONL registra `{"timestamp","level","module","message","project","exception","stack"}` com `nlohmann::json::error_handler_t::replace`.
 - `registrarExcepcionDiagnostica()` captura tipo e rastreamento de `RuntimeException` quando aplicável; ao trocar de projeto, `usarProyecto(nombre)` alterna o arquivo e recarrega até as últimas `2000` linhas válidas tolerando linhas truncadas.
+- As linhas são escritas com `EscritorDiagnosticos` sob o mutex e chegam ao disco antes de `registrar()` retornar. No POSIX o arquivo fica aberto entre eventos (`O_APPEND`) e é reaberto se o caminho deixa de nomear o mesmo arquivo; `limpiarTodo()` e `insertarAntes()` o reescrevem truncado e `cambiarArchivo()` o libera. No Windows é aberto e fechado a cada evento.
