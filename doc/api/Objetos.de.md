@@ -922,27 +922,30 @@ Komponente der Szenenwurzel mit dem Umgebungslicht, dem Nebel (Aktivierung, Farb
 
 #### `class Transform`
 
-Komponente der lokalen Transformation eines Objekts: Translation, Rotation als Winkel in Grad plus Achse und Skalierung, mit öffentlichen Kopien, die die Getter zurückgeben, dem Flag `childsFreeze` (wird serialisiert) und `gizmoHabilitado` (nur Editor, wird nicht serialisiert).
+Komponente der lokalen Transformation eines Objekts: Translation, Rotation als Winkel in Grad plus Achse und Skalierung, das Flag `childsFreeze` (wird serialisiert) und `gizmoHabilitado` (nur Editor, wird nicht serialisiert). Die Werte werden nur über die Setter oder beim Lesen der Binärdatei geschrieben; die Getter geben schreibgeschützte Arrays zurück und jede Änderung nimmt eine neue Revision.
 
 | Funktion | Beschreibung |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Wandelt den Transform in `funshi::escena::Transform` um und schreibt ihn mit dem Codec von `FunshiEngineSceneSerialization`. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Liest ein `funshi::escena::Transform` mit dem Codec von `FunshiEngineSceneSerialization` (mit oder ohne Markierung `TRF2`) und wendet es an. |
 | `funshi::escena::Transform aDatosEscena() const` | Gibt die Daten des Transforms als `funshi::escena::Transform` zurück: Position, Rotation, Skalierung und Einfrieren der Kinder. |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Kopiert Position, Rotation, Skalierung und das Einfrieren der Kinder aus einem `funshi::escena::Transform` und aktualisiert die öffentlichen Kopien. |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Kopiert Position, Rotation, Skalierung und das Einfrieren der Kinder aus einem `funshi::escena::Transform`, aktualisiert die Kopien, die die Getter zurückgeben, und nimmt eine neue Revision, wenn sich Position, Rotation oder Skalierung geändert haben. |
+| `void marcarCambio()` | Nimmt eine neue Revision vom globalen (atomaren) Zähler. |
 | `Transform()` | Konstruiert einen Identitäts-Transform: Translation 0, Skalierung 1 und Nullrotation. |
-| `void setTranslatef(float x,float y,float z)` | Setzt die Translation und aktualisiert ihre öffentliche Kopie. |
-| `void setRotatef(float angle,float x,float y,float z)` | Setzt die Rotation als Winkel in Grad und Achse (x, y, z) und aktualisiert ihre öffentliche Kopie. |
-| `void setScalef(float x,float y,float z)` | Setzt die Skalierung und aktualisiert ihre öffentliche Kopie. |
-| `float * getTranslatef()` | Gibt einen veränderbaren Zeiger auf die öffentliche Kopie der Translation zurück (3 floats). |
-| `float * getScalef()` | Gibt einen veränderbaren Zeiger auf die öffentliche Kopie der Skalierung zurück (3 floats). |
-| `float * getRotatef()` | Gibt einen veränderbaren Zeiger auf die öffentliche Kopie der Rotation zurück (Winkel und Achse, 4 floats). |
+| `void setTranslatef(float x,float y,float z)` | Setzt die Translation und aktualisiert die Kopie, die `getTranslatef` zurückgibt; nimmt eine neue Revision, wenn sich ein Wert geändert hat (bitweise verglichen). |
+| `void setRotatef(float angle,float x,float y,float z)` | Setzt die Rotation als Winkel in Grad und Achse (x, y, z) und aktualisiert die Kopie, die `getRotatef` zurückgibt; nimmt eine neue Revision, wenn sich ein Wert geändert hat (bitweise verglichen). |
+| `void setScalef(float x,float y,float z)` | Setzt die Skalierung und aktualisiert die Kopie, die `getScalef` zurückgibt; nimmt eine neue Revision, wenn sich ein Wert geändert hat (bitweise verglichen). |
+| `const float * getTranslatef() const` | Gibt die Translation (3 floats) schreibgeschützt zurück. |
+| `const float * getScalef() const` | Gibt die Skalierung (3 floats) schreibgeschützt zurück. |
+| `const float * getRotatef() const` | Gibt die Rotation (Winkel und Achse, 4 floats) schreibgeschützt zurück. |
+| `std::uint64_t getRevision() const` | Gibt die Revision von Position, Rotation und Skalierung zurück: eine Nummer aus einem prozessweiten Zähler, die jedes Mal genommen wird, wenn ein Setter oder das Lesen der Binärdatei einen Wert ändert; zwei `Transform`s mit derselben Revision haben daher dieselben Werte (die Kopie eines `Transform` kopiert seine Revision). 0 ist ein `Transform` mit den Standardwerten, das sich nie geändert hat. |
+| `static std::uint64_t revisionGlobal()` | Gibt die zuletzt vom globalen Zähler ausgegebene Revision zurück: Sie ändert sich jedes Mal, wenn sich irgendein `Transform` des Prozesses ändert. |
 
 #### Freie und interne Funktionen
 
 | Funktion | Beschreibung |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | Schreibt in `outMatrix` die Matrix aus Translation mal Achse-Winkel-Rotation (sofern die Achse nicht nahezu null ist) mal Skalierung des `Transform` in Spaltenreihenfolge mit 16 floats. |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Schreibt in `outMatrix` die Matrix aus Translation mal Achse-Winkel-Rotation (sofern die Achse nicht nahezu null ist) mal Skalierung des `Transform` in Spaltenreihenfolge mit 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Zerlegt die Matrix in Translation, Achse-Winkel-Rotation und Skalierung und schreibt sie in das `Transform`. Ändert nichts, wenn die Matrix oder das Ergebnis nicht endliche Werte enthält; hat eine Spalte eine nahezu null betragende Skalierung, werden die Translation, eine Nullrotation und diese Skalierung auf 0 gesetzt. |
 
 ## Objetos/Componentes/Interfaz

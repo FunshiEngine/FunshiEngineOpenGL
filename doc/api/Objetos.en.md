@@ -922,27 +922,30 @@ Component of the scene root with the ambient light, the fog (enablement, color a
 
 #### `class Transform`
 
-Local transformation component of an object: translation, rotation as an angle in degrees plus an axis, and scale, with public copies returned by the getters, the `childsFreeze` flag (serialized) and `gizmoHabilitado` (editor only, not serialized).
+Local transformation component of an object: translation, rotation as an angle in degrees plus an axis, and scale, the `childsFreeze` flag (serialized) and `gizmoHabilitado` (editor only, not serialized). The values are written only through the setters or by reading the binary; the getters return read-only arrays and every change takes a new revision.
 
 | Function | Description |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Converts the transform to `funshi::escena::Transform` and writes it with the `FunshiEngineSceneSerialization` codec. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Reads a `funshi::escena::Transform` with the `FunshiEngineSceneSerialization` codec (with or without the `TRF2` marker) and applies it. |
 | `funshi::escena::Transform aDatosEscena() const` | Returns the transform data as `funshi::escena::Transform`: position, rotation, scale and children freeze. |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copies position, rotation, scale and child freezing from a `funshi::escena::Transform` and updates the public copies. |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copies position, rotation, scale and child freezing from a `funshi::escena::Transform`, updates the copies returned by the getters and takes a new revision if the position, rotation or scale changed. |
+| `void marcarCambio()` | Takes a new revision from the (atomic) global counter. |
 | `Transform()` | Constructs an identity transform: translation 0, scale 1 and null rotation. |
-| `void setTranslatef(float x,float y,float z)` | Sets the translation and updates its public copy. |
-| `void setRotatef(float angle,float x,float y,float z)` | Sets the rotation as an angle in degrees and an axis (x, y, z) and updates its public copy. |
-| `void setScalef(float x,float y,float z)` | Sets the scale and updates its public copy. |
-| `float * getTranslatef()` | Returns a mutable pointer to the public copy of the translation (3 floats). |
-| `float * getScalef()` | Returns a mutable pointer to the public copy of the scale (3 floats). |
-| `float * getRotatef()` | Returns a mutable pointer to the public copy of the rotation (angle and axis, 4 floats). |
+| `void setTranslatef(float x,float y,float z)` | Sets the translation and updates the copy returned by `getTranslatef`; takes a new revision if any value changed (compared bit by bit). |
+| `void setRotatef(float angle,float x,float y,float z)` | Sets the rotation as an angle in degrees and an axis (x, y, z) and updates the copy returned by `getRotatef`; takes a new revision if any value changed (compared bit by bit). |
+| `void setScalef(float x,float y,float z)` | Sets the scale and updates the copy returned by `getScalef`; takes a new revision if any value changed (compared bit by bit). |
+| `const float * getTranslatef() const` | Returns the translation (3 floats), read-only. |
+| `const float * getScalef() const` | Returns the scale (3 floats), read-only. |
+| `const float * getRotatef() const` | Returns the rotation (angle and axis, 4 floats), read-only. |
+| `std::uint64_t getRevision() const` | Returns the revision of the position, rotation and scale: a number from a process-wide counter taken every time a setter or reading the binary changes a value, so two `Transform`s with the same revision have the same values (copying a `Transform` copies its revision). 0 is a `Transform` with the default values that never changed. |
+| `static std::uint64_t revisionGlobal()` | Returns the last revision handed out by the global counter: it changes every time any `Transform` in the process changes. |
 
 #### Free and internal functions
 
 | Function | Description |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | Writes into `outMatrix` the matrix translation times axis-angle rotation (if the axis is not nearly zero) times scale of the `Transform`, in column order as 16 floats. |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Writes into `outMatrix` the matrix translation times axis-angle rotation (if the axis is not nearly zero) times scale of the `Transform`, in column order as 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Decomposes the matrix into translation, axis-angle rotation and scale and writes them to the `Transform`. Modifies nothing if the matrix or the result have non-finite values; if a column has an almost-zero scale it sets the translation, a null rotation and that scale to 0. |
 
 ## Objetos/Componentes/Interfaz

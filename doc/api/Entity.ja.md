@@ -15,7 +15,7 @@
 | 関数 | 説明 |
 |---|---|
 | `void clearComponents()` | コンポーネントリストと `getComponent` の型別インデックスを空にし、その後エンティティが所有するすべてのコンポーネントを破棄する。 |
-| `void invalidarConsultasPorTipo()` | `getComponent` の型別インデックスを空にする。`addComponent`、`deleteComponent`、`extractComponent` がリストを変更した後（取り除いたコンポーネントを破棄する前）と `clearComponents` から呼ばれる。 |
+| `void invalidarConsultasPorTipo()` | `getComponent` の型別インデックスを空にする。`addComponent`、`deleteComponent`、`extractComponent` がリストを変更した後（取り除いたコンポーネントを破棄する前）と `clearComponents` から呼ばれる。 あわせて `avisarCambioJerarquia` で階層の変更を通知する。 |
 | `void avisarCambioComponentes()` | エンティティがシーンレジストリのコンポーネント変更カウンタを持っていれば、それを増やす。`addComponent` (追加したとき)、`deleteComponent`、`extractComponent`、`clearComponents` が呼ぶ。 |
 | `template<typename T> T * buscarComponente() const` | `getComponent<T>` を型別インデックスから解決する。その型がまだなければ、`T` であるか `T` から派生した最初のコンポーネントまでリストを `dynamic_cast` で走査し、結果を記録する（`nullptr` の場合も記録する）。 |
 | `virtual std::uint32_t serializeFlags() const` | エンティティのバイナリのヘッダーに書き込むフラグを返す。基本実装は 0 を返す。 |
@@ -26,16 +26,16 @@
 | `void serializeTransformOrigin()` | 原点の transform があるかを示すバイトを書き込み、ある場合は型名 `TransformOrigin`、ブロックサイズ、`Transform` のデータを書き込む。最後に戻って実際に書き込んだサイズを埋める。 |
 | `void deserializeGlobalAtributes()` | ヘッダー `FOB2` を検出し、有効であればバージョンと読み込みフラグを保存する。そうでなければ巻き戻し、バージョン 1 の形式とみなす。その後、元の transform と派生クラスのローカル属性を読み込む。 |
 | `void deserializeExternalAtributes()` | エンティティ固有でない属性を読み込む。現在は元の transform である。 |
-| `void deserializeTransformOrigin()` | バイナリのバージョンに応じて元の transform を読み込む。存在し、名前が `TransformOrigin` であれば、独自の `Transform` がない場合はそれを作成してデータを読み込む。バージョン 2 では、読み込みがブロックのサイズを超えないようにし（`AdaptadorFlujo::LimitePayload`）、その後ブロックの末尾にジャンプする。データが欠けているか無効な場合は、元の transform を `nullptr` のままにする。 |
+| `void deserializeTransformOrigin()` | バイナリのバージョンに応じて元の transform を読み込む。存在し、名前が `TransformOrigin` であれば、独自の `Transform` がない場合はそれを作成してデータを読み込む。バージョン 2 では、読み込みがブロックのサイズを超えないようにし（`AdaptadorFlujo::LimitePayload`）、その後ブロックの末尾にジャンプする。データが欠けているか無効な場合は、元の transform を `nullptr` のままにする。 終了時に `avisarCambioJerarquia` で階層の変更を通知する。 |
 | `void serializeEntityComponents()` | コンポーネント数と、各コンポーネントを型名、ブロックサイズ、データとして書き込む。2 パスで行い、まず `PropiedadesEscena` と `RigidBody` 以外のすべてを、その後にこの 2 つを書き込む。これにより読み込み時に `RigidBody` が自身の collider を見つけられる。 |
 | `void deserializeEntityComponents(GameObject & owner)` | コンポーネントを空にし、バイナリから件数と各コンポーネントを読み込む。各コンポーネントは `owner` 向けに `ComponentFactory` で作成し、データを読み込んで追加する。バージョン 2 では各コンポーネントの読み込みがそのブロックのサイズを超えないようにし（`AdaptadorFlujo::LimitePayload`）、未知の型をサイズ分スキップし、不正な値があれば中断する。最後に、`addComponent` が受け入れた各コンポーネントで `onLoaded(owner)` を呼び出す。 |
 | `virtual void serializeEntity()` | 書き込みの拡張ポイント。基本実装は `serializeGlobalAtributes` でグローバル属性を書き込む。 |
 | `virtual void deserializeEntity()` | 読み込みの拡張ポイント。基底実装は `deserializeGlobalAtributes` でグローバル属性を読み込む。 |
 | `Entity()` | 独自の `Transform` を含むコンポーネントリストを持つ、親のないエンティティを作成する。 |
 | `Entity(Entity * origin)` | 独自の `Transform` を持つエンティティを作成し、`origin` を親、その `Transform` を元の transform とし、`origin` が null でなければその子として自身を登録する。 |
-| `virtual ~Entity()` | 親の子リストから自身を取り除き、子のリンクを解除し（親と原点の transform を `nullptr` にする）、コンポーネントを破棄する。 |
+| `virtual ~Entity()` | 親の子リストから自身を取り除き、子のリンクを解除し（親と原点の transform を `nullptr` にする）、コンポーネントを破棄する。 あわせて `avisarCambioJerarquia` で階層の変更を通知する。 |
 | `Binario * getMyBinario()` | エンティティの読み書きに使う `Binario` を返す。ない場合は `nullptr` を返す。 |
-| `void setOriginTransform(Transform * newOriginTransform)` | 自身が所有する原点の transform があれば解放し、指定された transform を所有権を取得せずに原点として使う。 |
+| `void setOriginTransform(Transform * newOriginTransform)` | 自身が所有する原点の transform があれば解放し、指定された transform を所有権を取得せずに原点として使う。 あわせて `avisarCambioJerarquia` で階層の変更を通知する。 |
 | `Transform * getOriginTransform() const` | 元の transform（親のもの、またはバイナリから読み込んだもの）を返す。ない場合は `nullptr` を返す。 |
 | `void setParentEntity(Entity * parent)` | 親を変更する。以前の親の子から自身を外し、新しい親の子に追加し、その `Transform` を原点の transform として使う（親が `nullptr` の場合はなし）。親が変わらない場合は何もしない。 |
 | `Entity * getParentEntity() const` | 親エンティティを返す。ない場合は `nullptr` を返す。 |
@@ -54,11 +54,17 @@
 | `template<typename T> const T * getComponent() const` | 変更可能版と同じ結果を `const T *` として返す読み取り専用のテンプレート。型別インデックスを共有する。 |
 | `virtual bool saveEntity(std::string filename) = 0` | エンティティをそのバイナリファイルに保存する（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
 | `virtual bool loadEntity(std::string filename) = 0` | エンティティをそのバイナリーファイルから読み込む（最終的な名前は派生クラスが決める）。ファイルを開けなかった場合は `false` を返す。 |
-| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。各階層での `SocketHueso` の問い合わせは `getComponent` の型別インデックスから得るため、ない場合にリストを走査しない。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 |
+| `virtual Transform * getGlobalTransform()` | グローバルな `Transform` を返す。ローカルのものを親のグローバルなもの（または元の transform）と合成し、アクティブな `SocketHueso` がある場合は親の `AnimadorEsqueletico` のボーンの行列とも合成する。各階層での `SocketHueso` の問い合わせは `getComponent` の型別インデックスから得るため、ない場合にリストを走査しない。親がない場合や親が単位変換の場合はローカルのものを返し、何も変わっていなければ計算を再利用し、常に同じ内部メンバーを指す。`Transform` がない場合は `nullptr` を返す。 使用したローカルの `Transform` と親のグローバルが同じオブジェクトで同じリビジョン（`Transform::getRevision()`）である間は計算を再利用し、有効な `SocketHueso` がある場合は問い合わせのたびに再計算する。`SceneRegistry::actualizarTransformsGlobales` のパスがエンティティのグローバルを固定し、その後 `Transform` のリビジョンも階層も変わっていなければ、親をたどらずに固定された結果を返す。自身または祖先に `SocketHueso` があるエンティティは固定されない。 |
+| `static void avisarCambioJerarquia()` | `Transform` を書き込まずにグローバル Transform を変えうる変更（エンティティの親、原点 Transform、コンポーネント）のグローバルカウンターを増やす。 |
+| `static std::uint64_t empezarPasadaTransforms()` | グローバル Transform のパスを開始する。前のパスで固定された結果を無効にし、新しいパスの番号を返す。 |
+| `void actualizarGlobalEnPasada(std::uint64_t pasada)` | 同じパスで固定された親のグローバル（親がパスを通っていない場合は `getGlobalTransform` で問い合わせたもの）からエンティティのグローバルを計算し、パス番号とともに固定する。グローバルがボーンに追従しうるかを記録する（エンティティが `SocketHueso` を持つ、親が追従している、または親がパスを通っていない場合）。 |
+| `static void terminarPasadaTransforms(std::uint64_t pasada)` | `Transform` のリビジョンカウンターと階層変更カウンターを記録し、パスを有効にする。 |
+| `static bool pasadaTransformsVigente(std::uint64_t pasada)` | そのパスが最後に終了したパスで、その後 `Transform` のリビジョンも階層も変わっていなければ `true` を返す。 |
+| `Transform * calcularGlobal(Transform * local,Transform * parentGlobal)` | ローカルの `Transform` を親のグローバル（または原点 Transform）と合成する。親がなければローカルを返し、有効な `SocketHueso` と親の `AnimadorEsqueletico` があればボーン行列を通して常に再計算し、親が単位変換ならローカルを返す。それ以外は、使用した `Transform` とそのリビジョンが変わっていなければ `globalTransformCache` を再利用し、変わっていれば再計算して分解する。 |
 
 ### `struct Entity::CacheTransformGlobal`
 
-最後に計算されたグローバル transform のキャッシュ。有効かどうか、使用した親 transform、その計算におけるローカル transform と親の 10 個の値（位置、角度と軸、スケール）を持つ。
+最後に計算したグローバル Transform の入力。有効かどうか、その計算で使用したローカルの `Transform` と親のグローバル（または原点 Transform）、およびそれらのリビジョンを保持する。
 
 ### `struct Entity::ConsultaPorTipo`
 
@@ -71,5 +77,4 @@
 | 関数 | 説明 |
 |---|---|
 | `void saltarInterfazNativaAnterior(std::ifstream * file)` | オブジェクトの読み取り位置を揃えるため、`UIComponent` コンポーネントのバイナリブロック（マーカー、バージョン、アクティブ、z、サイズ、データ）をストリーム上で読み飛ばす。マーカーが一致しない場合やサイズが 4 MiB を超える場合は `failbit` を立てる。 |
-| `void capturarTransform10(const Transform * t,float out[10])` | transform の 10 個の値（平行移動 3、角度と軸による回転 4、スケール 3）を `out` にコピーする。 |
 | `bool esTransformIdentidad(const Transform * t)` | transform の平行移動がゼロ、回転角がゼロ、3 軸すべてのスケールが 1（許容誤差 1e-6）である場合は `true` を返す。 |

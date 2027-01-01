@@ -2119,7 +2119,7 @@ Canvas の UI コンポーネントのパネルの基底テンプレート。型
 | `void terminarEdicion()` | transform の現在の状態で進行中の編集を完成させ、コマンドマネージャーで実行する。 |
 | `explicit SettingsTransform(Transform * componentTransform,GameObject * ownerObject=nullptr)` | 指定された `Transform` とその任意の所有者オブジェクト用のパネルを構築し、編集対象の型として `Transform` を登録する。 |
 | `void setDimension(DimensionProyecto dimension)` | プロジェクトの次元を設定する。2D では回転を Z 軸に制限する。 |
-| `void showDataComponent() override` | 位置、回転、スケールを描画する。各変更では、子が固定されている場合はそのグローバルポーズを保持し、`RigidBody` を同期し、元に戻せる編集を開始または終了する。回転は外部から変更されない限り再計算せずにオイラー角で表示し、子の固定とアクティブなギズモのチェックボックスも表示する。 |
+| `void showDataComponent() override` | 位置、回転、スケールを描画する。各変更では、子が固定されている場合はそのグローバルポーズを保持し、`RigidBody` を同期し、元に戻せる編集を開始または終了する。回転は外部から変更されない限り再計算せずにオイラー角で表示し、子の固定とアクティブなギズモのチェックボックスも表示する。 フィールドはローカルのコピーを編集し、`Transform` はセッターでのみ書き込まれる。位置とスケールはフィールドが変わった時点で、元に戻せる編集を開く前に適用され、回転は編集の適用時に適用される。 |
 | `void alFijarObjetivo() override` | 設定された対象コンポーネントが `Transform` であれば、それをパネルが編集する transform として取得する。 |
 | `Component * getComponent() override` | パネルが編集する `Transform` を返す。 |
 

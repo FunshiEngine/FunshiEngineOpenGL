@@ -922,27 +922,30 @@ Componente de la raíz de la escena con la luz ambiente, la niebla (activación,
 
 #### `class Transform`
 
-Componente de transformación local de un objeto: traslación, rotación como ángulo en grados más eje y escala, con copias públicas que devuelven los getters, la bandera `childsFreeze` (se serializa) y `gizmoHabilitado` (solo editor, no se serializa).
+Componente de transformación local de un objeto: traslación, rotación como ángulo en grados más eje y escala, la bandera `childsFreeze` (se serializa) y `gizmoHabilitado` (solo editor, no se serializa). Los valores solo se escriben con los setters o con la lectura del binario; los getters devuelven arreglos de solo lectura y cada cambio toma una revisión nueva.
 
 | Función | Descripción |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | Convierte el transform a `funshi::escena::Transform` y lo escribe con el codec de `FunshiEngineSceneSerialization`. |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | Lee un `funshi::escena::Transform` con el codec de `FunshiEngineSceneSerialization` (con marca `TRF2` o sin ella) y lo aplica. |
 | `funshi::escena::Transform aDatosEscena() const` | Devuelve los datos del transform como `funshi::escena::Transform`: posición, rotación, escala y congelamiento de hijos. |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copia posición, rotación, escala y congelamiento de hijos desde un `funshi::escena::Transform` y actualiza las copias públicas. |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | Copia posición, rotación, escala y congelamiento de hijos desde un `funshi::escena::Transform`, actualiza las copias que devuelven los getters y toma una revisión nueva si cambió la posición, la rotación o la escala. |
+| `void marcarCambio()` | Toma una revisión nueva del contador global (atómico). |
 | `Transform()` | Construye un transform identidad: traslación 0, escala 1 y rotación nula. |
-| `void setTranslatef(float x,float y,float z)` | Fija la traslación y actualiza su copia pública. |
-| `void setRotatef(float angle,float x,float y,float z)` | Fija la rotación como ángulo en grados y eje (x, y, z) y actualiza su copia pública. |
-| `void setScalef(float x,float y,float z)` | Fija la escala y actualiza su copia pública. |
-| `float * getTranslatef()` | Devuelve un puntero modificable a la copia pública de la traslación (3 floats). |
-| `float * getScalef()` | Devuelve un puntero modificable a la copia pública de la escala (3 floats). |
-| `float * getRotatef()` | Devuelve un puntero modificable a la copia pública de la rotación (ángulo y eje, 4 floats). |
+| `void setTranslatef(float x,float y,float z)` | Fija la traslación y actualiza la copia que devuelve `getTranslatef`; toma una revisión nueva si algún valor cambió (comparado bit a bit). |
+| `void setRotatef(float angle,float x,float y,float z)` | Fija la rotación como ángulo en grados y eje (x, y, z) y actualiza la copia que devuelve `getRotatef`; toma una revisión nueva si algún valor cambió (comparado bit a bit). |
+| `void setScalef(float x,float y,float z)` | Fija la escala y actualiza la copia que devuelve `getScalef`; toma una revisión nueva si algún valor cambió (comparado bit a bit). |
+| `const float * getTranslatef() const` | Devuelve la traslación (3 floats) de solo lectura. |
+| `const float * getScalef() const` | Devuelve la escala (3 floats) de solo lectura. |
+| `const float * getRotatef() const` | Devuelve la rotación (ángulo y eje, 4 floats) de solo lectura. |
+| `std::uint64_t getRevision() const` | Devuelve la revisión de la posición, la rotación y la escala: un número de un contador global del proceso que se toma cada vez que un setter o la lectura del binario cambian algún valor, así que dos `Transform` con la misma revisión tienen los mismos valores (la copia de un `Transform` copia su revisión). 0 es un `Transform` con los valores por defecto que nunca cambió. |
+| `static std::uint64_t revisionGlobal()` | Devuelve la última revisión entregada por el contador global: cambia cada vez que cambia cualquier `Transform` del proceso. |
 
 #### Funciones libres e internas
 
 | Función | Descripción |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | Escribe en `outMatrix` la matriz traslación por rotación eje-ángulo (si el eje no es casi nulo) por escala del `Transform`, en orden de columnas de 16 floats. |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | Escribe en `outMatrix` la matriz traslación por rotación eje-ángulo (si el eje no es casi nulo) por escala del `Transform`, en orden de columnas de 16 floats. |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | Descompone la matriz en traslación, rotación eje-ángulo y escala y las escribe en el `Transform`. No modifica nada si la matriz o el resultado tienen valores no finitos; si una columna tiene escala casi nula fija traslación, rotación nula y esa escala en 0. |
 
 ## Objetos/Componentes/Interfaz
