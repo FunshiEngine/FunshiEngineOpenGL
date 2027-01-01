@@ -94,10 +94,10 @@ int GameObject::compareTo(GameObject* other) {
     if (!mine || !theirs)
         return 0;
 
-    float* p =
+    const float* p =
         mine->getTranslatef();
 
-    float* q =
+    const float* q =
         theirs->getTranslatef();
 
     const float a =
@@ -132,10 +132,10 @@ float GameObject::distanciaA(GameObject* other) {
     if (!mine || !theirs)
         return FLT_MAX;
 
-    float* p =
+    const float* p =
         mine->getTranslatef();
 
-    float* q =
+    const float* q =
         theirs->getTranslatef();
 
     const float dx =

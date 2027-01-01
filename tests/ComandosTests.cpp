@@ -164,10 +164,10 @@ void probarTransform() {
     Transform* transform = obj->getComponent<Transform>();
     CHECK(transform != nullptr, "Transform: objeto tiene componente Transform");
 
-    float* pos = transform->getTranslatef();
+    const float* pos = transform->getTranslatef();
     CHECK(pos[0] == 0.0f && pos[1] == 0.0f && pos[2] == 0.0f,
           "Transform: posicion inicial (0,0,0)");
-    float* scale = transform->getScalef();
+    const float* scale = transform->getScalef();
     CHECK(scale[0] == 1.0f && scale[1] == 1.0f && scale[2] == 1.0f,
           "Transform: escala inicial (1,1,1)");
 

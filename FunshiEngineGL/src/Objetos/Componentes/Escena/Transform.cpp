@@ -120,7 +120,7 @@ void Transform::setScalef(float x, float y, float z) {
     }
 }
 
-void buildMatrixFromTransform(Transform* t, float outMatrix[16]) {
+void buildMatrixFromTransform(const Transform* t, float outMatrix[16]) {
     glm::mat4 mat(1.0f);
     mat = glm::translate(
         mat, glm::vec3(t->getTranslatef()[0], t->getTranslatef()[1],

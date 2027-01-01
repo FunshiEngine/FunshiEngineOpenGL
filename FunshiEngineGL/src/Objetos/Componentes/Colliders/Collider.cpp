@@ -225,11 +225,11 @@ Transform Collider::getGlobalTransform() const {
 
     // Ultimo recurso: copia del local (mas que nada por seguridad).
     Transform resultado;
-    float* myPos = myTransform->getTranslatef();
+    const float* myPos = myTransform->getTranslatef();
     resultado.setTranslatef(myPos[0], myPos[1], myPos[2]);
-    float* myRots = myTransform->getRotatef();
+    const float* myRots = myTransform->getRotatef();
     resultado.setRotatef(myRots[0], myRots[1], myRots[2], myRots[3]);
-    float* myScales = myTransform->getScalef();
+    const float* myScales = myTransform->getScalef();
     resultado.setScalef(myScales[0], myScales[1], myScales[2]);
     return resultado;
 }
@@ -255,8 +255,8 @@ bool Collider::isCollision(Collider* other) {
     Transform myT = this->getGlobalTransform();
     Transform otherT = other->getGlobalTransform();
 
-    float* myPos = myT.getTranslatef();
-    float* otherPos = otherT.getTranslatef();
+    const float* myPos = myT.getTranslatef();
+    const float* otherPos = otherT.getTranslatef();
 
     float dxmyTransform = myPos[0];
     float dymyTransform = myPos[1];

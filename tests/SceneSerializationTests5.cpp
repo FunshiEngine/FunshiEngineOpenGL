@@ -329,7 +329,7 @@ void reparentarPreservaLaPoseYRefrescaElCuerpo() {
     nieto->getComponent<Transform>()->setTranslatef(1, 0, 0);
 
     auto aprox = [](float a, float b) { return std::abs(a - b) < 1e-4f; };
-    float* mundoHijoAntes = hijo->getGlobalTransform()->getTranslatef();
+    const float* mundoHijoAntes = hijo->getGlobalTransform()->getTranslatef();
     CHECK(aprox(mundoHijoAntes[0], 10) && aprox(mundoHijoAntes[2], 10),
           "el hijo parte en (10,0,10)");
 
@@ -356,14 +356,14 @@ void reparentarPreservaLaPoseYRefrescaElCuerpo() {
           "se reparenta el hijo a la raiz");
     CHECK(hijo->getParentEntity() == raiz, "el hijo cuelga de la raiz");
 
-    float* mundoHijoDespues = hijo->getGlobalTransform()->getTranslatef();
+    const float* mundoHijoDespues = hijo->getGlobalTransform()->getTranslatef();
     CHECK(aprox(mundoHijoDespues[0], 10) && aprox(mundoHijoDespues[2], 10),
           "la pose mundial del hijo se conserva al reparentar");
-    float* localHijo = hijo->getComponent<Transform>()->getTranslatef();
+    const float* localHijo = hijo->getComponent<Transform>()->getTranslatef();
     CHECK(aprox(localHijo[0], 10) && aprox(localHijo[2], 10),
           "el local del hijo pasa a inverse(padre)*mundo");
 
-    float* mundoNieto = nieto->getGlobalTransform()->getTranslatef();
+    const float* mundoNieto = nieto->getGlobalTransform()->getTranslatef();
     CHECK(aprox(mundoNieto[0], 11) && aprox(mundoNieto[2], 10),
           "el descendiente conserva su pose mundial");
 

@@ -30,14 +30,18 @@ struct Transform;
 
 // Las funciones libres de matrices se declaran aqui y se definen en
 // Transform.cpp (evitan exponer glm en el header).
-void buildMatrixFromTransform(class Transform* t, float outMatrix[16]);
+void buildMatrixFromTransform(const class Transform* t, float outMatrix[16]);
 void decomposeMatrixToTransform(float inMatrix[16], class Transform* t);
 
+// Posicion, rotacion (angulo en grados + eje) y escala locales de un objeto.
+// Solo se escriben con los setters o con la lectura del binario; los getters
+// devuelven arreglos de solo lectura.
 class Transform : public Component {
 private:
     float objectTranslatef[3] = { 0.0f, 0.0f, 0.0f };
     float objectScalef[3] = { 1.0f, 1.0f, 1.0f };
     float objectRotatef[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float arrTranslatef[3], arrScalef[3], arrRotatef[4];
 
     void serializeComponent(std::ostream* fileNamePathContentObject) override;
     void deserializeComponent(std::istream* fileNamePathContentObject) override;
@@ -49,7 +53,6 @@ private:
 public:
     Transform();
 
-    float arrTranslatef[3], arrScalef[3], arrRotatef[4];
     bool childsFreeze = false;
 
     // Gizmo "activo/dormido" (solo editor, NO se serializa: cambia el formato
@@ -62,9 +65,9 @@ public:
     void setRotatef(float angle, float x, float y, float z);
     void setScalef(float x, float y, float z);
 
-    float* getTranslatef() { return arrTranslatef; }
-    float* getScalef() { return arrScalef; }
-    float* getRotatef() { return arrRotatef; }
+    const float* getTranslatef() const { return arrTranslatef; }
+    const float* getScalef() const { return arrScalef; }
+    const float* getRotatef() const { return arrRotatef; }
 
 };
 #endif
