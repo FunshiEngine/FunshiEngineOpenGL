@@ -292,5 +292,6 @@ void snapshotDePlayEnMemoriaIgualQueEnDisco();
 void validacionDelSnapshotEnMemoria();
 void undoSobreviveSnapshotEnMemoria();
 void recorridosPorTipoEnPreorden();
+void transformGlobalEscritoPorSetters();
 
 #endif

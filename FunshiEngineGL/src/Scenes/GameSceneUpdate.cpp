@@ -85,6 +85,9 @@ void GameScene::update(float value) {
     // se edita.
     const float dtParticulas = start ? dtJuego : value;
     sistemaParticulas.actualizar(dtParticulas);
+    // Transforms globales en preorden antes del primer sistema que los lee
+    // (los emisores): lo que no cambio se consulta sin subir por los padres.
+    if (sceneRegistry) sceneRegistry->actualizarTransformsGlobales();
     emitirParticulas(dtParticulas);
     if (resetSimulacionPendiente && start) {
         resetSimulacionPendiente = false;

@@ -83,6 +83,10 @@ private:
     // agregar, quitar o extraer un componente.
     std::uint64_t revisionComponentes_ = 1u;
     VistasComponentes vistasComponentes_;
+    // Ultima pasada de transforms globales hecha por este registro y la
+    // revision de estructura con la que se hizo.
+    std::uint64_t pasadaTransforms_ = 0u;
+    std::uint64_t revisionEstructuraPasada_ = 0u;
 
     template <typename T>
     static bool esComponenteDe(const Component* componente) {
@@ -192,6 +196,13 @@ public:
     std::uint64_t reconstruccionesVistasComponentes() const noexcept {
         return vistasComponentes_.reconstrucciones();
     }
+    // Calcula los transforms globales de la raiz y de los objetos de la vista
+    // plana en preorden, cada uno con el global de su padre ya calculado, y
+    // los deja fijados hasta que cambie algun Transform o alguna jerarquia
+    // (ver Entity::getGlobalTransform). Los resultados son los mismos que da
+    // getGlobalTransform consultado objeto por objeto. Si la ultima pasada de
+    // este registro sigue vigente no recorre nada.
+    void actualizarTransformsGlobales();
     std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject* object);
     GameObject* restoreSubtree(std::vector<std::unique_ptr<GameObject>> objects,
                                GameObject* parent);

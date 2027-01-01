@@ -2119,7 +2119,7 @@ Inspector panel for `Transform`: position, rotation (Euler in 3D or Z only in 2D
 | `void terminarEdicion()` | Completes the current edit with the transform's current state and executes it in the command manager. |
 | `explicit SettingsTransform(Transform * componentTransform,GameObject * ownerObject=nullptr)` | Constructs the panel for the given `Transform` and its optional owning object, and registers `Transform` as the edited type. |
 | `void setDimension(DimensionProyecto dimension)` | Sets the project dimension, which in 2D limits rotation to the Z axis. |
-| `void showDataComponent() override` | Draws position, rotation and scale; each change preserves the children's global pose if they are frozen, synchronizes the `RigidBody` and opens or closes the undoable edit. Shows the rotation in Euler angles without recomputing it while it does not change externally, and the freeze children and active gizmo checkboxes. |
+| `void showDataComponent() override` | Draws position, rotation and scale; each change preserves the children's global pose if they are frozen, synchronizes the `RigidBody` and opens or closes the undoable edit. Shows the rotation in Euler angles without recomputing it while it does not change externally, and the freeze children and active gizmo checkboxes. The fields edit local copies and the `Transform` is written only through its setters: position and scale are applied as soon as the field changes, before the undoable edit is opened, and rotation when the edit is applied. |
 | `void alFijarObjetivo() override` | If the set target component is a `Transform`, takes it as the transform edited by the panel. |
 | `Component * getComponent() override` | Returns the `Transform` the panel edits. |
 

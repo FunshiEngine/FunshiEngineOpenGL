@@ -79,7 +79,7 @@
 | `void pintarVentanaRendimiento()` | パフォーマンスのトグルのウィンドウを描画する。設定はプロジェクトのファイルに保存される。 |
 | `void pintarVentanaGit()` | バージョン管理ウィンドウを描画する。シミュレーション実行中はロックされる。 |
 | `void solicitarMenuContextualViewport(float x,float y)` | 指定された位置で viewport のコンテキストメニューを開くよう要求する。ゲームモードでは無視される。 |
-| `void update(float deltaTime)` | 1 フレーム進める。音楽、外部変更の追跡、ネイティブインターフェース、パーティクルを処理し、リセットおよび play への出入りの遷移（スナップショットの復元を含む）を管理する。一時停止もアクティブなギズモもない play 中は、物理を進め、接触と衝突を通知し、タスクを処理し、オブジェクトを更新し、スクリプトが要求した追加、削除、シーン切り替えを適用する。 |
+| `void update(float deltaTime)` | 1 フレーム進める。音楽、外部変更の追跡、ネイティブインターフェース、パーティクルを処理し、リセットおよび play への出入りの遷移（スナップショットの復元を含む）を管理する。一時停止もアクティブなギズモもない play 中は、物理を進め、接触と衝突を通知し、タスクを処理し、オブジェクトを更新し、スクリプトが要求した追加、削除、シーン切り替えを適用する。 パーティクルを放出する前に `SceneRegistry::actualizarTransformsGlobales` でグローバル Transform を前順で計算する。 |
 | `void emitirParticulas(float deltaTime)` | アクティブな各 `EmisorParticulas` に、そのグローバルな位置と回転から放出させる。設定されていれば、前フレームのカメラからの距離に応じて放出を減らす。`deltaTime` が正でない場合は何もしない。レジストリの `EmisorParticulas` のビューを走査する。 |
 | `void registrarTeclaScript(int key,int action)` | スクリプト入力とゲームインターフェースにキーボードのイベントを登録する。 |
 | `void registrarMouseScript(double x,double y)` | スクリプト入力にマウスの移動を登録する。 |
@@ -94,7 +94,7 @@
 | `bool ratonSobreInterfazNativa() const` | マウスがネイティブインターフェースのウィジェットの上にあるかどうかを示す。 |
 | `bool resolverCentroWidgetCanvas(const std::string & nombreWidget,float & outX,float & outY)` | 画面の canvas から表示中のウィジェットを名前で検索し（最後のものから順に）、その中心をウィンドウ座標で書き込む（電話シミュレーターを考慮する）。見つからない場合は `false` を返す。 |
 | `void actualizarCanvas3D(const EntradaUI & entrada,Vec2UI raton,float anchoVista,float altoVista,bool capturado)` | アクティブなカメラを使い、UI 入力、マウスの位置、ビューのサイズで 3D キャンバスのインタラクションを更新する。 |
-| `void gameScene()` | フレームを描画する。ライトを収集し、`FrameContext` を構築し、描画先（パネル、全画面、またはその間の遷移）を決定し、オーディオのリスナーを更新し、シーンをレンダリングし、タイルマップ、地形、Canvas のツール、選択、GUI、ファイルのドラッグ、ゲームのインターフェース、ロード画面、ギズモを処理する。 |
+| `void gameScene()` | フレームを描画する。ライトを収集し、`FrameContext` を構築し、描画先（パネル、全画面、またはその間の遷移）を決定し、オーディオのリスナーを更新し、シーンをレンダリングし、タイルマップ、地形、Canvas のツール、選択、GUI、ファイルのドラッグ、ゲームのインターフェース、ロード画面、ギズモを処理する。 ライトを収集する前に `SceneRegistry::actualizarTransformsGlobales` でグローバル Transform を前順で計算する。 |
 | `void setGizmoOperation(OperacionGizmo operation)` | ギズモの操作（移動、回転、またはスケール）を設定する。 |
 | `void setProveedorAtajos(std::function<const MapaAtajosEditor * ()> proveedor)` | エディターのショートカットマップをギズモに提供する関数を設定する。 |
 | `OperacionGizmo getGizmoOperation() const` | ギズモの操作を返す。ギズモがない場合は `Trasladar` を返す。 |
@@ -1261,6 +1261,7 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `bool indicePorIdCoincideConVista() const` | 線形ビューが最新で、どの id も重複していない場合に `true` を返す。そのとき `getObjectByID` が返すオブジェクトは、その id を持つビュー内の最初のオブジェクトか、ビューに含まれないルートである。 |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | 指定したタグを持つオブジェクトのリストを返す。構造またはいずれかのタグが変わった場合にのみタグ別のインデックスを再構築する。一致するものがない場合は空のリストを返す。 |
 | `template<typename T> const std::vector<ParComponente> & vistaComponentes()` | 線形ビューを最新にし、型 `T` のビューを返す。`T` またはその派生型である各コンポーネントの (オブジェクト, コンポーネント) ペアを、線形ビューの順序 (前順、ルートなし) で、オブジェクト内では挿入順で並べたもので、その型のコンポーネントを複数持つオブジェクトは複数のペアになる。ビューは構造または登録済みオブジェクトのコンポーネントが変わった場合にだけ再構築される。リストは次のシーン変更まで有効で、走査中に同じビューを要求したりシーンを変更したりしてはならない。 |
+| `void actualizarTransformsGlobales()` | 線形ビューを最新にし、ルートとビューの各オブジェクトのグローバル Transform を前順で計算する（各オブジェクトは同じパスで計算済みの親のグローバルから、`Entity::actualizarGlobalEnPasada`）。`Transform` のリビジョンか階層が変わるまで固定したままにする。結果はオブジェクトごとに `getGlobalTransform` を問い合わせた場合と同じである。レジストリの最後のパスがまだ有効で構造が変わっていなければ何も走査しない。 |
 | `std::uint64_t revisionComponentes() const` | 登録済みオブジェクトでのコンポーネントの追加、削除、取り出しのカウンタを返す。 |
 | `std::uint64_t reconstruccionesVistasComponentes() const` | レジストリが行った型別ビューの構築パスの回数を返す。 |
 | `std::vector<std::unique_ptr<GameObject>> takeSubtree(GameObject * object)` | オブジェクトとそのサブツリーをツリーから切り離し、インデックスから削除し、その id を解放して、それらの `std::unique_ptr` を先行順（親が子より先）で返す。オブジェクトが null の場合、ルートである場合、または登録されていない場合は空のベクターを返す。取り出されたオブジェクトは handle を保持し、そのスロットは空きになる。 |

@@ -2119,7 +2119,7 @@ Painel do Inspetor para `Transform`: posição, rotação (em Euler em 3D ou ape
 | `void terminarEdicion()` | Completa a edição em andamento com o estado atual do transform e a executa no gerenciador de comandos. |
 | `explicit SettingsTransform(Transform * componentTransform,GameObject * ownerObject=nullptr)` | Constrói o painel para o `Transform` indicado e seu objeto dono opcional, e registra `Transform` como tipo editado. |
 | `void setDimension(DimensionProyecto dimension)` | Define a dimensão do projeto, que em 2D limita a rotação ao eixo Z. |
-| `void showDataComponent() override` | Desenha posição, rotação e escala; cada alteração preserva a pose global dos filhos se estiverem congelados, sincroniza o `RigidBody` e abre ou fecha a edição desfazível. Mostra a rotação em Euler sem recalculá-la enquanto não mudar externamente, e as caixas de seleção de congelar filhos e gizmo ativo. |
+| `void showDataComponent() override` | Desenha posição, rotação e escala; cada alteração preserva a pose global dos filhos se estiverem congelados, sincroniza o `RigidBody` e abre ou fecha a edição desfazível. Mostra a rotação em Euler sem recalculá-la enquanto não mudar externamente, e as caixas de seleção de congelar filhos e gizmo ativo. Os campos editam cópias locais e o `Transform` só é escrito com seus setters: a posição e a escala são aplicadas assim que o campo muda, antes de abrir a edição desfazível, e a rotação ao aplicar a edição. |
 | `void alFijarObjetivo() override` | Se o componente alvo definido for um `Transform`, adota-o como transform editado pelo painel. |
 | `Component * getComponent() override` | Retorna o `Transform` que o painel edita. |
 

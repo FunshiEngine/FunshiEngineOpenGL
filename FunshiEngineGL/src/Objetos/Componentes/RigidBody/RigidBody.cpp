@@ -80,14 +80,14 @@ void RigidBody::createRigidBody() {
 
     // 1. Obtener la posicion GLOBAL del collider (no la local)
     Transform globalTransform = collider->getGlobalTransform();
-    float* tr = globalTransform.getTranslatef();
+    const float* tr = globalTransform.getTranslatef();
     pos[0] = tr[0];
     pos[1] = tr[1];
     pos[2] = tr[2];
 
     // 2. Copiar la rotacion: getRotatef devuelve punteros a arrays internos
     //    del objeto: [angulo, ejeX, ejeY, ejeZ].
-    float* rotAxisAngle = globalTransform.getRotatef();
+    const float* rotAxisAngle = globalTransform.getRotatef();
     const float anguloGrados = rotAxisAngle[0];
     btVector3 axis(rotAxisAngle[1], rotAxisAngle[2], rotAxisAngle[3]);
 
@@ -109,7 +109,7 @@ void RigidBody::createRigidBody() {
     if (!shapeBase) return;
 
     // Escalar la shape segun la escala global del collider (heredada del padre)
-    float* scales = globalTransform.getScalef();
+    const float* scales = globalTransform.getScalef();
     shapeBase->setLocalScaling(btVector3(scales[0], scales[1], scales[2]));
 
     // Configurar transform inicial del rigid body
@@ -329,9 +329,9 @@ void RigidBody::syncPhysicsToGameObject() {
     for (int i = 0; i < 16; ++i) ownerArr[i] = ptr[i];
     Transform resultado;
     decomposeMatrixToTransform(ownerArr, &resultado);
-    float* t = resultado.getTranslatef();
+    const float* t = resultado.getTranslatef();
     dadTransform->setTranslatef(t[0], t[1], t[2]);
-    float* r = resultado.getRotatef();
+    const float* r = resultado.getRotatef();
     dadTransform->setRotatef(r[0], r[1], r[2], r[3]);
     std::memcpy(ultimaSync_.cuerpo, cuerpo, sizeof(cuerpo));
     std::memcpy(ultimaSync_.offset, offset, sizeof(offset));
@@ -354,13 +354,13 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
 
     // 1. Transform global actual del collider (padre + local)
     Transform globalTransform = collider->getGlobalTransform();
-    float* tr = globalTransform.getTranslatef();
+    const float* tr = globalTransform.getTranslatef();
     pos[0] = tr[0];
     pos[1] = tr[1];
     pos[2] = tr[2];
 
     // 2. Rotacion: angulo+eje -> cuaternion
-    float* rotAxisAngle = globalTransform.getRotatef();
+    const float* rotAxisAngle = globalTransform.getRotatef();
     const float anguloGrados = rotAxisAngle[0];
     btVector3 axis(rotAxisAngle[1], rotAxisAngle[2], rotAxisAngle[3]);
     if (axis.length2() == 0) {
@@ -375,7 +375,7 @@ void RigidBody::syncGameObjectToPhysics(bool restablecerVelocidades) {
 
     // 3. Aplicar escala global solo si cambio (evita ensuciar AABB ni despertar
     //    cuerpos dormidos en llamadas redundantes).
-    float* scales = globalTransform.getScalef();
+    const float* scales = globalTransform.getScalef();
     const btVector3 nuevaEscala(scales[0], scales[1], scales[2]);
     btCollisionShape* shapeObjetivo =
         compoundShape_ ? collider->getCollisionShape() : rigidBody->getCollisionShape();

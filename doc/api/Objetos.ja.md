@@ -922,27 +922,30 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 
 #### `class Transform`
 
-オブジェクトのローカル変換のコンポーネント。平行移動、度単位の角度と軸による回転、スケールを持ち、getter が返す公開コピー、`childsFreeze` フラグ（シリアライズされる）、`gizmoHabilitado`（エディタ専用で、シリアライズされない）を持つ。
+オブジェクトのローカル変換のコンポーネント。平行移動、度単位の角度と軸による回転、スケール、`childsFreeze` フラグ（シリアライズされる）、`gizmoHabilitado`（エディタ専用で、シリアライズされない）を持つ。値はセッターかバイナリの読み込みでのみ書き込まれ、getter は読み取り専用の配列を返し、変更のたびに新しいリビジョンを取る。
 
 | 関数 | 説明 |
 |---|---|
 | `void serializeComponent(std::ostream * fileNamePathContentObject) override` | transform を `funshi::escena::Transform` に変換し、`FunshiEngineSceneSerialization` の codec で書き込む。 |
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | `FunshiEngineSceneSerialization` のコーデックで `funshi::escena::Transform` を読み込み（マーク `TRF2` の有無を問わない）、それを適用する。 |
 | `funshi::escena::Transform aDatosEscena() const` | transform のデータを `funshi::escena::Transform` として返す。位置、回転、スケール、子の固定を含む。 |
-| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | `funshi::escena::Transform` から位置、回転、スケール、子の固定状態をコピーし、公開コピーを更新する。 |
+| `void desdeDatosEscena(const funshi::escena::Transform & datos)` | `funshi::escena::Transform` から位置、回転、スケール、子の固定状態をコピーし、getter が返すコピーを更新し、位置、回転、スケールが変わった場合は新しいリビジョンを取る。 |
+| `void marcarCambio()` | グローバル（アトミック）カウンターから新しいリビジョンを取る。 |
 | `Transform()` | 単位 transform を構築する。平行移動 0、スケール 1、回転なしである。 |
-| `void setTranslatef(float x,float y,float z)` | 移動量を設定し、その公開コピーを更新する。 |
-| `void setRotatef(float angle,float x,float y,float z)` | 回転を度単位の角度と軸 (x, y, z) として設定し、その公開コピーを更新する。 |
-| `void setScalef(float x,float y,float z)` | スケールを設定し、その公開コピーを更新する。 |
-| `float * getTranslatef()` | 平行移動の公開コピー（3 つの float）への変更可能なポインターを返す。 |
-| `float * getScalef()` | スケールの公開コピー（3 つの float）への変更可能なポインターを返す。 |
-| `float * getRotatef()` | 回転の公開コピー（角度と軸、4 つの float）への変更可能なポインターを返す。 |
+| `void setTranslatef(float x,float y,float z)` | 移動量を設定し、`getTranslatef` が返すコピーを更新する。いずれかの値が変わった場合（ビット単位で比較）は新しいリビジョンを取る。 |
+| `void setRotatef(float angle,float x,float y,float z)` | 回転を度単位の角度と軸 (x, y, z) として設定し、`getRotatef` が返すコピーを更新する。いずれかの値が変わった場合（ビット単位で比較）は新しいリビジョンを取る。 |
+| `void setScalef(float x,float y,float z)` | スケールを設定し、`getScalef` が返すコピーを更新する。いずれかの値が変わった場合（ビット単位で比較）は新しいリビジョンを取る。 |
+| `const float * getTranslatef() const` | 平行移動（3 つの float）を読み取り専用で返す。 |
+| `const float * getScalef() const` | スケール（3 つの float）を読み取り専用で返す。 |
+| `const float * getRotatef() const` | 回転（角度と軸、4 つの float）を読み取り専用で返す。 |
+| `std::uint64_t getRevision() const` | 位置、回転、スケールのリビジョンを返す。セッターまたはバイナリの読み込みが値を変えるたびにプロセス全体のカウンターから取る番号なので、同じリビジョンを持つ 2 つの `Transform` は同じ値を持つ（`Transform` のコピーはリビジョンもコピーする）。0 は一度も変わっていない既定値の `Transform` である。 |
+| `static std::uint64_t revisionGlobal()` | グローバルカウンターが最後に渡したリビジョンを返す。プロセス内のいずれかの `Transform` が変わるたびに変わる。 |
 
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
-| `void buildMatrixFromTransform(class Transform * t,float outMatrix[16])` | `Transform` の平行移動 × 軸角度による回転（軸がほぼ 0 でない場合）× スケールの行列を、16 個の float の列優先で `outMatrix` に書き込む。 |
+| `void buildMatrixFromTransform(const class Transform * t,float outMatrix[16])` | `Transform` の平行移動 × 軸角度による回転（軸がほぼ 0 でない場合）× スケールの行列を、16 個の float の列優先で `outMatrix` に書き込む。 |
 | `void decomposeMatrixToTransform(float inMatrix[16],class Transform * t)` | 行列を平行移動、軸・角度による回転、スケールに分解し、`Transform` に書き込む。行列または結果に有限でない値がある場合は何も変更しない。いずれかの列のスケールがほぼゼロの場合は、平行移動、ゼロ回転を設定し、そのスケールを 0 にする。 |
 
 ## Objetos/Componentes/Interfaz

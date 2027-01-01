@@ -211,6 +211,25 @@ void SceneRegistry::refreshGameObjectView() {
         });
 }
 
+void SceneRegistry::actualizarTransformsGlobales() {
+    refreshGameObjectView();
+    if (revisionEstructuraPasada_ == revisionEstructura_ &&
+        Entity::pasadaTransformsVigente(pasadaTransforms_))
+        return;
+    const std::uint64_t pasada = Entity::empezarPasadaTransforms();
+    if (GameObject* raiz = getRoot()) raiz->actualizarGlobalEnPasada(pasada);
+    if (!gameObjects.isEmpty()) {
+        Position<GameObject*>* pos = gameObjects.first();
+        while (pos) {
+            if (GameObject* objeto = pos->getElement()) objeto->actualizarGlobalEnPasada(pasada);
+            pos = (pos != gameObjects.last()) ? gameObjects.next(pos) : nullptr;
+        }
+    }
+    Entity::terminarPasadaTransforms(pasada);
+    pasadaTransforms_ = pasada;
+    revisionEstructuraPasada_ = revisionEstructura_;
+}
+
 GameObject* SceneRegistry::createObject(std::unique_ptr<GameObject> object,
                                         GameObject* parent) {
     if (!object) return nullptr;

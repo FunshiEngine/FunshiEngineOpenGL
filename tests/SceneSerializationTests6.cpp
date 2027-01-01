@@ -76,7 +76,7 @@ void reparentarSobreviveElGuardado() {
         CHECK(reubicado != nullptr,
               "el objeto reparentado se recarga bajo la raiz");
         if (reubicado) {
-            float* t = reubicado->getGlobalTransform()->getTranslatef();
+            const float* t = reubicado->getGlobalTransform()->getTranslatef();
             CHECK(std::abs(t[0] - 10) < 1e-3f && std::abs(t[2] - 10) < 1e-3f,
                   "la pose reparentada sobrevive el guardado");
         }

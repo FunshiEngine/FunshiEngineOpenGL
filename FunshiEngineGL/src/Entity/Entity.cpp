@@ -51,6 +51,7 @@ Entity::~Entity() {
     }
     childEntities.clear();
     clearComponents();
+    avisarCambioJerarquia();
 }
 
 void Entity::clearComponents() {
@@ -67,6 +68,7 @@ Binario* Entity::getMyBinario() { return myBinario.get(); }
 void Entity::setOriginTransform(Transform* newOriginTransform) {
     ownedTransformOrigin.reset();
     transformOrigin = newOriginTransform;
+    avisarCambioJerarquia();
 }
 
 void Entity::setParentEntity(Entity* parent) {

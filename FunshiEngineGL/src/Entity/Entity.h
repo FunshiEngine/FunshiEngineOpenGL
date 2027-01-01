@@ -42,12 +42,24 @@ protected:
     // (heap-use-after-free). El valor se sobrescribe en cada llamada, pero la
     // direccion es estable mientras la entidad viva.
     Transform globalTransformCache;
+    // Entradas con las que se calculo globalTransformCache: el Transform
+    // local y el global del padre (o el transform de origen) usados, con sus
+    // revisiones. Si ninguno cambio de objeto ni de revision, la cache vale.
     struct CacheTransformGlobal {
         bool valida = false;
+        const Transform* ultimoLocal = nullptr;
         const Transform* ultimoPadre = nullptr;
-        float local[10] = {};
-        float padre[10] = {};
+        std::uint64_t revisionLocal = 0;
+        std::uint64_t revisionPadre = 0;
     } cacheGlobal_;
+    // Ultima pasada de transforms globales en preorden que calculo el global
+    // de esta entidad (0 = ninguna), el resultado de esa pasada y si el
+    // global puede seguir a un hueso (la entidad o un ancestro tiene un
+    // SocketHueso): entonces la pasada no lo fija y se recalcula en cada
+    // consulta.
+    std::uint64_t pasadaGlobal_ = 0;
+    Transform* globalDePasada_ = nullptr;
+    bool globalSigueHueso_ = true;
     std::uint32_t versionSerializacionLectura_ = 1;
     std::uint32_t flagsSerializacionLectura_ = 0;
     // Indice por tipo de las consultas getComponent<T>: para cada tipo pedido
@@ -68,7 +80,12 @@ protected:
     // incrementa para que el registro rearme sus vistas por tipo.
     std::uint64_t* contadorCambiosComponentes_ = nullptr;
 
-    void invalidarConsultasPorTipo() noexcept { consultasPorTipo_.clear(); }
+    void invalidarConsultasPorTipo() noexcept {
+        consultasPorTipo_.clear();
+        // El Transform, el SocketHueso o el AnimadorEsqueletico que usa el
+        // global pueden haber cambiado.
+        avisarCambioJerarquia();
+    }
     void avisarCambioComponentes() noexcept {
         if (contadorCambiosComponentes_) ++*contadorCambiosComponentes_;
     }
@@ -178,8 +195,40 @@ public:
     virtual bool saveEntity(std::string filename) = 0;
     virtual bool loadEntity(std::string filename) = 0;
 
-    // Transform global (el local compuesto con el de los padres).
+    // Cambios que pueden cambiar un transform global sin escribir ningun
+    // Transform: el padre, el transform de origen o los componentes de una
+    // entidad. Cada uno incrementa un contador global del proceso.
+    static void avisarCambioJerarquia() noexcept;
+
+    // Pasada de transforms globales en preorden (la usa SceneRegistry).
+    // empezarPasadaTransforms devuelve el numero de la pasada nueva;
+    // actualizarGlobalEnPasada calcula el global de la entidad con el de su
+    // padre, que en preorden ya paso por la misma pasada, y lo fija;
+    // terminarPasadaTransforms anota los contadores de revisiones de
+    // Transform y de cambios de jerarquia. Mientras ninguno de los dos
+    // cambie, getGlobalTransform de una entidad fijada por esa pasada
+    // devuelve el resultado fijado sin subir por los padres.
+    static std::uint64_t empezarPasadaTransforms() noexcept;
+    void actualizarGlobalEnPasada(std::uint64_t pasada);
+    static void terminarPasadaTransforms(std::uint64_t pasada) noexcept;
+    // true si la pasada sigue vigente: es la ultima que termino y desde
+    // entonces no cambio ningun Transform ni ninguna jerarquia.
+    static bool pasadaTransformsVigente(std::uint64_t pasada) noexcept;
+
+    // Transform global (el local compuesto con el de los padres). Sin padre
+    // ni transform de origen, o con un padre cuyo global es la identidad,
+    // devuelve el Transform local; si no, devuelve globalTransformCache, cuya
+    // direccion no cambia mientras la entidad viva. El calculo se repite solo
+    // si cambio la revision del Transform local o la del global del padre, o
+    // si el objeto esta pegado a un hueso con un SocketHueso activo (entonces
+    // se recalcula en cada consulta). Despues de una pasada en preorden
+    // vigente devuelve el resultado fijado por la pasada, que es el mismo.
     virtual Transform* getGlobalTransform();
+
+private:
+    // Compone el Transform local con el global del padre (o el transform de
+    // origen); nullptr como padre devuelve el local.
+    Transform* calcularGlobal(Transform* local, Transform* parentGlobal);
 };
 
 #endif

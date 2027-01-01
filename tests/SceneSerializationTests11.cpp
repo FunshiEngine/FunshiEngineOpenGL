@@ -1648,10 +1648,10 @@ void syncFisicaSalteaSoloSiNadaCambio() {
     CHECK(std::fabs(p[0] - 1.0f) < 1e-4f && std::fabs(p[1] - 5.0f) < 1e-4f,
           "si algo movio al dueno, vuelve a la pose del cuerpo");
 
-    t->getTranslatef()[0] = 4.0f;  // escritura directa al arreglo
+    t->setTranslatef(4.0f, p[1], p[2]);  // solo cambia un eje
     rb->syncPhysicsToGameObject();
     CHECK(std::fabs(p[0] - 1.0f) < 1e-4f,
-          "una escritura directa al transform tambien se corrige");
+          "un cambio de un solo eje del transform tambien se corrige");
 }
 
 // Paso, tope de subpasos, reposo y piso invisible salen de Rendimiento.json.
@@ -2649,7 +2649,7 @@ void capsulaColliderFormaYGuardado() {
               "RigidBody::setCollider reconecta el cuerpo fisico tras reemplazar collider");
     }
 
-    // A1: Cache de Entity::getGlobalTransform() + atajo padre identidad + invalidacion por mutacion directa
+    // A1: Cache de Entity::getGlobalTransform() + atajo padre identidad + invalidacion por setters
     {
         auto padre = GameObjectFactory::createSimpleObject(nullptr, "PadreCache");
         auto hijo = GameObjectFactory::createSimpleObject(nullptr, "HijoCache");
@@ -2672,17 +2672,17 @@ void capsulaColliderFormaYGuardado() {
                   std::fabs(g1->getTranslatef()[2] - 4.0f) < 1e-4f,
               "getGlobalTransform calcula y reutiliza cache cuando padre y local no cambiaron");
 
-        // Mutacion directa sobre el array crudo (getTranslatef()[0] = ...): debe invalidar!
-        tHijo->getTranslatef()[0] = 6.0f;
+        // Escritura por setter de un solo eje del hijo: debe invalidar.
+        tHijo->setTranslatef(6.0f, 3.0f, -1.0f);
         Transform* g3 = hijo->getGlobalTransform();
-        CHECK(std::fabs(g3->getTranslatef()[0] - 16.0f) < 1e-4f,
-              "getGlobalTransform detecta mutacion directa en getTranslatef() del hijo");
+        CHECK(g3 == g1 && std::fabs(g3->getTranslatef()[0] - 16.0f) < 1e-4f,
+              "getGlobalTransform refleja un setter del hijo en la misma direccion");
 
-        // Mutacion directa del padre: tambien debe invalidar!
-        tPadre->getTranslatef()[2] = -2.0f;
+        // Escritura por setter de un solo eje del padre: tambien debe invalidar.
+        tPadre->setTranslatef(10.0f, 0.0f, -2.0f);
         Transform* g4 = hijo->getGlobalTransform();
-        CHECK(std::fabs(g4->getTranslatef()[2] + 3.0f) < 1e-4f,
-              "getGlobalTransform detecta mutacion directa en getTranslatef() del padre");
+        CHECK(g4 == g1 && std::fabs(g4->getTranslatef()[2] + 3.0f) < 1e-4f,
+              "getGlobalTransform refleja un setter del padre en la misma direccion");
     }
 
     // A3: Indice O(1) por etiqueta en SceneRegistry (alta, cambio dinamico de tag, borrado y clear)
