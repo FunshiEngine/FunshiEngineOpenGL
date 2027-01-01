@@ -24,6 +24,7 @@ classDiagram
         -indicePorEtiqueta_: unordered_map (tag → objects)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +35,7 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #consultasPorTipo_: vector~ConsultaPorTipo~
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -80,17 +82,18 @@ classDiagram
     EditorController --> EventBus : publishes changes
 ```
 
-- **`SceneRegistry` O(1) indices**: by `ObjetoHandle` (`indicePorHandle_`), by position in the tree (`posicionPorObjeto_`), by ID (`indicePorId_`), and by tag (`indicePorEtiqueta_`, built on demand); `idsLibres_` stores released IDs to reuse them from lowest to highest. `cambiarId()` changes the ID of a registered object keeping `indicePorId_`, `idsLibres_` and the maximum seen up to date, and rejects IDs already used by another object.
+- **`SceneRegistry` O(1) indices**: by `ObjetoHandle` (`indicePorHandle_`), by position in the tree (`posicionPorObjeto_`), by ID (`indicePorId_`), and by tag (`indicePorEtiqueta_`, built on demand); `idsLibres_` stores released IDs to reuse them from lowest to highest. `cambiarId()` changes the ID of a registered object keeping `indicePorId_`, `idsLibres_` and the maximum seen up to date, and rejects IDs already used by another object. `indicePorIdCoincideConVista()` tells that the linear view is up to date and that no ID is repeated (`idsRepetidos_`); then the scripts' `objetoPorId` resolves with `getObjectByID` the same object as the walk of the view.
 - **`ObjetoEscena`**: root of the registry (`id = 0`, name `Scene`), created with its `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, assigned from the atomic counter `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state`, and `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` creates each component by its persisted name.
 - **`EventBus`** (owned by `GameScene`): events with `ObjetoHandle` and a maximum emission depth of 16 (`kMaxProfundidadEmision`).
 
 ### Technical rules of `Entity`, `GameObject`, and `SceneRegistry`
-- **Ownership and views**: `SceneRegistry::ownedGameObjects` is the sole owner of `GameObject` instances. `ArbolEnlazado<GameObject*>` and `ListaDE<GameObject*>` are non-owning views rebuilt on demand (`viewDirty`) and batched during bulk loading (`iniciarCargaLote()`/`finalizarCargaLote()`).
+- **Ownership and views**: `SceneRegistry::ownedGameObjects` is the sole owner of `GameObject` instances. `ArbolEnlazado<GameObject*>` and `ListaDE<GameObject*>` are non-owning views rebuilt on demand (`viewDirty`) and batched during bulk loading (`iniciarCargaLote()`/`finalizarCargaLote()`). The linear view is rebuilt with `ArbolEnlazado::recorrerDescendientesPreorden`, a preorder walk that does not validate each position among its siblings.
 - **Global Transform (`Entity::getGlobalTransform()`)**:
   1. If the entity has an active `SocketHueso` and its parent has `AnimadorEsqueletico`, it queries `obtenerMatrizHueso()` and composes `mGlobal = mParent * mHueso * mLocal`.
   2. If the parent is identity, it takes an O(1) fast path; otherwise, it compares the 10 local and parent floats against `cacheGlobal_` (`memcmp`) and only recomputes and decomposes `mParent * mLocal` when changed.
+- **Queries by type (`Entity::getComponent<T>`)**: they return the first component, in insertion order, that is a `T` or derives from `T` (`getComponent<Collider>()` finds any collider). The result, also an absent one, is kept in `consultasPorTipo_` and discarded on every component addition, removal or extraction and in `clearComponents`.
 - **Component uniqueness (`Entity::addComponent`)**:
   - Only one `Collider` subclass per entity (`esCollider == true`).
   - Multiple instances allowed only when `permiteMultiples == true`: `Script`, `EfectoPantalla`, `InterfaceComponent`, `InterfazGrafica`.

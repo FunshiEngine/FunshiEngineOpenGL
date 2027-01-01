@@ -14,7 +14,9 @@ Clase base abstracta de los objetos de escena: posee sus componentes (siempre cr
 
 | Función | Descripción |
 |---|---|
-| `void clearComponents()` | Vacía la lista de componentes y destruye todos los componentes que posee la entidad. |
+| `void clearComponents()` | Vacía la lista de componentes y el índice por tipo de `getComponent` y después destruye todos los componentes que posee la entidad. |
+| `void invalidarConsultasPorTipo()` | Vacía el índice por tipo de `getComponent`. Lo llaman `addComponent`, `deleteComponent` y `extractComponent` después de cambiar la lista (antes de destruir el componente quitado) y `clearComponents`. |
+| `template<typename T> T * buscarComponente() const` | Resuelve `getComponent<T>` desde el índice por tipo; si el tipo todavía no está, recorre la lista con `dynamic_cast` hasta el primer componente que es un `T` o deriva de `T` y anota el resultado, también cuando es `nullptr`. |
 | `virtual std::uint32_t serializeFlags() const` | Devuelve los flags que se escriben en la cabecera del binario de la entidad; la implementación base devuelve 0. |
 | `virtual void serializeLocalAtributes() = 0` | Escribe en el binario los atributos propios de la entidad concreta (id, nombre, estado, tag); la implementa cada derivado. |
 | `virtual void deserializeLocalAtributes() = 0` | Lee del binario los atributos propios de la entidad concreta; la implementa cada derivado. |
@@ -44,17 +46,21 @@ Clase base abstracta de los objetos de escena: posee sus componentes (siempre cr
 | `Component * getComponentByName(const std::string & typeName)` | Devuelve el primer componente cuyo nombre simple de tipo coincide con `typeName`, o `nullptr` si no hay. |
 | `const Component * getComponentByName(const std::string & typeName) const` | Versión constante: recorre los componentes y devuelve el primero cuyo nombre simple de tipo, tomado de la caché de `nombreSimpleTipo`, coincide con `typeName`, o `nullptr` si no hay. |
 | `bool hasComponent(const std::string & typeName) const` | Devuelve `true` si la entidad tiene un componente con ese nombre simple de tipo. |
-| `ListaDE<Component * > * getComponents()` | Devuelve la lista (no propietaria) de componentes de la entidad. |
+| `ListaDE<Component * > * getComponents()` | Devuelve la lista (no propietaria) de componentes de la entidad. Es de solo consulta: las altas y bajas pasan por `addComponent`, `deleteComponent` y `extractComponent`, que mantienen el índice por tipo de `getComponent`. |
 | `const ListaDE<Component * > * getComponents() const` | Devuelve la lista (no propietaria) de componentes de la entidad, en versión constante. |
-| `template<typename T> T * getComponent()` | Plantilla que devuelve el primer componente convertible a `T` con `dynamic_cast`, o `nullptr` si no hay. |
-| `template<typename T> const T * getComponent() const` | Plantilla de solo lectura que devuelve el primer componente convertible a `const T`, o `nullptr` si no hay. |
+| `template<typename T> T * getComponent()` | Plantilla que devuelve el primer componente, en orden de inserción, que es un `T` o deriva de `T` (`getComponent<Collider>()` encuentra cualquier collider), o `nullptr` si no hay. La respuesta sale del índice por tipo de la entidad: una consulta repetida, con el tipo presente o ausente, no vuelve a recorrer la lista. |
+| `template<typename T> const T * getComponent() const` | Plantilla de solo lectura con el mismo resultado que la versión mutable, como `const T *`; comparte el índice por tipo. |
 | `virtual bool saveEntity(std::string filename) = 0` | Guarda la entidad en su archivo binario (el nombre final lo decide el derivado). Devuelve `false` si el archivo no se pudo abrir. |
 | `virtual bool loadEntity(std::string filename) = 0` | Carga la entidad desde su archivo binario (el nombre final lo decide el derivado). Devuelve `false` si el archivo no se pudo abrir. |
-| `virtual Transform * getGlobalTransform()` | Devuelve el `Transform` global: el local compuesto con el global del padre (o el transform de origen) y, si hay un `SocketHueso` activo, con la matriz del hueso del `AnimadorEsqueletico` del padre. Busca el `SocketHueso` solo si la entidad tiene alguno, según la cuenta que mantienen `addComponent`, `deleteComponent`, `extractComponent` y `clearComponents`. Devuelve el local si no hay padre o este es identidad, reutiliza el cálculo si nada cambió y apunta siempre al mismo miembro interno; `nullptr` si no hay `Transform`. |
+| `virtual Transform * getGlobalTransform()` | Devuelve el `Transform` global: el local compuesto con el global del padre (o el transform de origen) y, si hay un `SocketHueso` activo, con la matriz del hueso del `AnimadorEsqueletico` del padre. La consulta del `SocketHueso` en cada nivel sale del índice por tipo de `getComponent`, sin recorrer la lista cuando no hay ninguno. Devuelve el local si no hay padre o este es identidad, reutiliza el cálculo si nada cambió y apunta siempre al mismo miembro interno; `nullptr` si no hay `Transform`. |
 
 ### `struct Entity::CacheTransformGlobal`
 
 Caché del último transform global calculado: indica si es válida, el transform padre usado y los 10 valores (posición, ángulo y eje, escala) del transform local y del padre en ese cálculo.
+
+### `struct Entity::ConsultaPorTipo`
+
+Entrada del índice por tipo de `getComponent`: la dirección del `std::type_info` del tipo pedido y el componente encontrado como `void *` (`nullptr` si no hay).
 
 ## [`Entity/EntitySerializacion.cpp`](../../FunshiEngineGL/src/Entity/EntitySerializacion.cpp)
 

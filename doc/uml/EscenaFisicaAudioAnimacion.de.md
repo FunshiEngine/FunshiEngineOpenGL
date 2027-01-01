@@ -24,6 +24,7 @@ classDiagram
         -indicePorEtiqueta_: unordered_map (etiqueta → objetos)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +35,7 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #consultasPorTipo_: vector~ConsultaPorTipo~
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -80,17 +82,18 @@ classDiagram
     EditorController --> EventBus : veröffentlicht Änderungen
 ```
 
-- **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`indicePorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden. `cambiarId()` ändert die ID eines registrierten Objekts, hält `indicePorId_`, `idsLibres_` und die höchste gesehene ID aktuell und lehnt IDs ab, die bereits ein anderes Objekt verwendet.
+- **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`indicePorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden. `cambiarId()` ändert die ID eines registrierten Objekts, hält `indicePorId_`, `idsLibres_` und die höchste gesehene ID aktuell und lehnt IDs ab, die bereits ein anderes Objekt verwendet. `indicePorIdCoincideConVista()` zeigt an, dass die lineare Ansicht aktuell ist und keine ID wiederholt vorkommt (`idsRepetidos_`); dann löst `objetoPorId` der Skripte mit `getObjectByID` dasselbe Objekt auf wie der Durchlauf der Ansicht.
 - **`ObjetoEscena`**: Wurzel der Registrierung (`id = 0`, Name `Scene`), zusammen mit ihrer `PropiedadesEscena` erzeugt.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, vergeben aus dem atomaren Zähler `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` und `dirty_`.
 - **`CatalogoComponentes`** (Singleton): 42 `DescriptorComponente`; `ComponentFactory` erzeugt jede Komponente anhand ihres persistierten Namens.
 - **`EventBus`** (Eigentum von `GameScene`): Ereignisse mit `ObjetoHandle` und maximaler Emissionstiefe 16 (`kMaxProfundidadEmision`).
 
 ### Technische Regeln für `Entity`, `GameObject` und `SceneRegistry`
-- **Eigentümerschaft und Ansichten**: `SceneRegistry::ownedGameObjects` ist der alleinige Eigentümer der `GameObject`-Instanzen. `ArbolEnlazado<GameObject*>` und `ListaDE<GameObject*>` sind nicht-besitzende Ansichten, die bei Bedarf (`viewDirty`) neu aufgebaut und beim Batch-Laden (`iniciarCargaLote()`/`finalizarCargaLote()`) zusammengefasst werden.
+- **Eigentümerschaft und Ansichten**: `SceneRegistry::ownedGameObjects` ist der alleinige Eigentümer der `GameObject`-Instanzen. `ArbolEnlazado<GameObject*>` und `ListaDE<GameObject*>` sind nicht-besitzende Ansichten, die bei Bedarf (`viewDirty`) neu aufgebaut und beim Batch-Laden (`iniciarCargaLote()`/`finalizarCargaLote()`) zusammengefasst werden. Die lineare Ansicht wird mit `ArbolEnlazado::recorrerDescendientesPreorden` neu aufgebaut, einem Preorder-Durchlauf, der nicht jede Position unter ihren Geschwistern prüft.
 - **Globales Transform (`Entity::getGlobalTransform()`)**:
   1. Besitzt die Entität ein aktives `SocketHueso` und ihr Elternteil ein `AnimadorEsqueletico`, wird `obtenerMatrizHueso()` abgefragt und `mGlobal = mParent * mHueso * mLocal` berechnet.
   2. Ist das Elternteil die Identität, greift ein O(1)-Schnellpfad; andernfalls werden die 10 lokalen und Eltern-Floats per `memcmp` mit `cacheGlobal_` verglichen und `mParent * mLocal` nur bei einer Änderung neu berechnet und zerlegt.
+- **Abfragen nach Typ (`Entity::getComponent<T>`)**: Sie geben die erste Komponente in Einfügereihenfolge zurück, die ein `T` ist oder von `T` abgeleitet ist (`getComponent<Collider>()` findet jeden Collider). Das Ergebnis, auch ein fehlendes, bleibt in `consultasPorTipo_` und wird bei jedem Hinzufügen, Entfernen oder Herauslösen von Komponenten und in `clearComponents` verworfen.
 - **Eindeutigkeit von Komponenten (`Entity::addComponent`)**:
   - Nur eine von `Collider` abgeleitete Komponente pro Entität (`esCollider == true`).
   - Mehrere Instanzen sind nur dann erlaubt, wenn `permiteMultiples == true`: `Script`, `EfectoPantalla`, `InterfaceComponent`, `InterfazGrafica`.

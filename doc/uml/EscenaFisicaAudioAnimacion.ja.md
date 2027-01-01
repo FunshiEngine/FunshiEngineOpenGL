@@ -24,6 +24,7 @@ classDiagram
         -indicePorEtiqueta_: unordered_map (タグ → オブジェクト)
         -idsLibres_: set~int~
         -viewDirty: bool
+        -idsRepetidos_: bool
     }
     class Comparable~E~ {
         <<interface>>
@@ -34,6 +35,7 @@ classDiagram
         #components: unique_ptr~ListaDE~Component*~~
         #globalTransformCache: Transform
         #cacheGlobal_: CacheTransformGlobal
+        #consultasPorTipo_: vector~ConsultaPorTipo~
     }
     class GameObject {
         -handleRuntime_: ObjetoHandle
@@ -80,17 +82,18 @@ classDiagram
     EditorController --> EventBus : 変更を発行
 ```
 
-- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。`cambiarId()` は登録済みオブジェクトの ID を変更し、`indicePorId_`、`idsLibres_`、これまでに見た最大 ID を最新に保ち、別のオブジェクトがすでに使っている ID は拒否します。
+- **`SceneRegistry` の O(1) インデックス**: `ObjetoHandle` 別（`indicePorHandle_`）、ツリー内の位置別（`posicionPorObjeto_`）、ID 別（`indicePorId_`）、タグ別（`indicePorEtiqueta_`、オンデマンドで構築）。`idsLibres_` は解放された ID を保持し、小さい順に再利用します。`cambiarId()` は登録済みオブジェクトの ID を変更し、`indicePorId_`、`idsLibres_`、これまでに見た最大 ID を最新に保ち、別のオブジェクトがすでに使っている ID は拒否します。`indicePorIdCoincideConVista()` は線形ビューが最新で ID の重複がない（`idsRepetidos_`）ことを示します。そのときスクリプトの `objetoPorId` は `getObjectByID` で、ビューを走査した場合と同じオブジェクトを解決します。
 - **`ObjetoEscena`**: レジストリのルート（`id = 0`、名前 `Scene`）で、`PropiedadesEscena` とともに生成されます。
 - **`GameObject`**: `ObjetoHandle`（`handleRuntime_`、アトミックカウンター `gSiguienteHandleRuntime` から割り当て）、`id`、`inputName[256]`（`kMaxNombre`）、`tag_`、`state`、`dirty_`。
 - **`CatalogoComponentes`**（シングルトン）: 42 の `DescriptorComponente`。`ComponentFactory` は永続化された名前から各コンポーネントを生成します。
 - **`EventBus`**（`GameScene` が所有）: `ObjetoHandle` を伴うイベント、最大発行深度 16（`kMaxProfundidadEmision`）。
 
 ### `Entity`、`GameObject` および `SceneRegistry` の技術ルール
-- **所有権とビュー**: `SceneRegistry::ownedGameObjects` がすべての `GameObject` の唯一の所有者です。`ArbolEnlazado<GameObject*>` と `ListaDE<GameObject*>` はオンデマンドで再構築される非所有ビュー（`viewDirty`）であり、一括読み込み時にまとめられます（`iniciarCargaLote()`/`finalizarCargaLote()`）。
+- **所有権とビュー**: `SceneRegistry::ownedGameObjects` がすべての `GameObject` の唯一の所有者です。`ArbolEnlazado<GameObject*>` と `ListaDE<GameObject*>` はオンデマンドで再構築される非所有ビュー（`viewDirty`）であり、一括読み込み時にまとめられます（`iniciarCargaLote()`/`finalizarCargaLote()`）。線形ビューは、各位置を兄弟の中で検証しない前順走査 `ArbolEnlazado::recorrerDescendientesPreorden` で再構築されます。
 - **グローバル Transform（`Entity::getGlobalTransform()`）**:
   1. エンティティに有効な `SocketHueso` があり親に `AnimadorEsqueletico` がある場合は、`obtenerMatrizHueso()` を照会して `mGlobal = mParent * mHueso * mLocal` を合成します。
   2. 親が単位変換の場合は O(1) 高速パスを適用します。それ以外はローカルと親の 10 個の float を `cacheGlobal_` と比較（`memcmp`）し、変化があった場合のみ `mParent * mLocal` を再計算・分解します。
+- **型による問い合わせ（`Entity::getComponent<T>`）**: 挿入順で最初の、`T` であるか `T` から派生したコンポーネントを返します（`getComponent<Collider>()` は任意のコライダーを見つけます）。結果は見つからなかった場合も `consultasPorTipo_` に保持され、コンポーネントの追加、削除、取り出しのたびと `clearComponents` で破棄されます。
 - **コンポーネントの一意性（`Entity::addComponent`）**:
   - 1 エンティティあたり `Collider` 派生は 1 つのみ（`esCollider == true`）。
   - 複数インスタンスの追加が許可されるのは `permiteMultiples == true` のものに限られます: `Script`、`EfectoPantalla`、`InterfaceComponent`、`InterfazGrafica`。

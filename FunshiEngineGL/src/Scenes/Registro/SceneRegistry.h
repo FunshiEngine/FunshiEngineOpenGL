@@ -55,6 +55,10 @@ private:
     std::unordered_map<const GameObject*, Position<GameObject*>*> posicionPorObjeto_;
     std::unordered_map<int, GameObject*> indicePorId_;
     int maxIdVisto_ = 0;
+    // Se activa cuando se registra un objeto con el id de otro objeto que ya
+    // esta registrado (indice de escena editado a mano). Vuelve a false al
+    // vaciar la escena o reemplazar la raiz.
+    bool idsRepetidos_ = false;
     int enCargaLote_ = 0;
     std::uint64_t revisionEstructura_ = 1u;
     mutable std::uint64_t revisionEtiquetasCache_ = 0u;
@@ -112,6 +116,12 @@ public:
     // conserve y los restaure con restoreSubtree. No se permite desacoplar la
     // raiz (id 0).
     GameObject* getObjectByID(int id) const;
+    // true cuando la vista plana esta al dia y ningun id esta repetido: el
+    // objeto que devuelve getObjectByID es entonces el primero de la vista con
+    // ese id (o la raiz, que la vista no incluye).
+    bool indicePorIdCoincideConVista() const noexcept {
+        return !viewDirty && !idsRepetidos_;
+    }
     // Consulta O(1) amortizada de objetos por etiqueta (reconstruye el mapa
     // solo si cambio la estructura de escena o el tag de algun GameObject).
     const std::vector<GameObject*>& obtenerObjetosPorEtiqueta(const std::string& etiqueta) const;

@@ -721,7 +721,7 @@ Template wrapper for a function of the script tables: its `llamar` invokes it on
 | `void serviciosVolumenMusica(float volumen)` | Sets the volume of the music bus (0 to 1) if there is an audio engine. |
 | `void * serviciosObjetoPorNombre(const char * nombre)` | Traverses in preorder the scene registry's object list and returns the first one with that name not marked for destruction, or `nullptr` if there is no scene, the name is null or it does not exist. |
 | `void * serviciosObjetoActivoPorNombre(const char * nombre)` | Returns the first object, in preorder, with that name that is active in the hierarchy and not marked for destruction, or `nullptr` if it does not exist. |
-| `void * serviciosObjetoPorId(int id)` | Returns the first object in the scene with that id that is not marked for destruction, or `nullptr` if it does not exist or there is no scene. |
+| `void * serviciosObjetoPorId(int id)` | Returns the first object in the scene's linear view with that id that is not marked for destruction, or `nullptr` if it does not exist or there is no scene. When `SceneRegistry::indicePorIdCoincideConVista()` holds it resolves it with `getObjectByID`, excluding the root and marked objects; otherwise it walks the linear view. |
 | `void * serviciosObjetoPorEtiqueta(const char * etiqueta)` | Returns the first object with that tag according to the registry's tag index, skipping those marked for destruction, or `nullptr` if there is none. |
 | `bool serviciosTeclaSostiene(const char * tecla)` | Returns whether the key (GLFW name) is held down; `false` if there is no injected input. |
 | `bool serviciosTeclaPresionada(const char * tecla)` | Returns whether the key was pressed in the current frame; `false` if there is no injected input. |
