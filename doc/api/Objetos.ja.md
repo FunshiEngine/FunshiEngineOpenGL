@@ -88,8 +88,18 @@
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | `raiz` のツリー内で最初に空いている番号を選び、デフォルト名 `Objeto N` で `SimpleObject` を作成する。 |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | `nombre` で `SimpleObject` を作成する。`raiz` のツリー内で使用中であれば 2 から始まる数字の接尾辞を付け、空であればデフォルト名 `Objeto N` を使う。 |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | 名前のない `SimpleObject` を作る（すぐに名前を付ける呼び出し側向け）。`createSimpleObject(raiz)` と同じように `Objeto N` のカウンターを進めるので、後の既定名は変わらない。 |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+`base` と `base N` の形の名前のうち使用中のもの。基本名そのものが使われているかどうかと、使用中の番号 N を持つ。
+
+| 関数 | 説明 |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | `nombre` が `baseBuscada` と等しければ基本名を使用中にし、`baseBuscada N` であればその番号を追加する。空の名前は無視する。 |
+| `int primerLibreDesde(int desde)` | 使用中の番号を並べ替え、`desde` 以上で `base N` が空いている最初の N を返す。 |
 
 #### フリー関数と内部関数
 
@@ -98,6 +108,9 @@
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | `nodo` とそのサブツリー全体の空でない名前を `nombres` に追加する。 |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | `raiz`（null でもよい）のツリーにある空でないすべての名前を返す。 |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | `contador` から試し始めて、`raiz` のツリーで使われていない最初の名前 `base N` を返し、`contador` を選んだ番号で更新する。 |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | `nombre` が `base`、空白、`std::to_string` と同じ書式（符号や先頭のゼロなし）の 1 以上の数でちょうど構成されていれば `true` を返し、その数を `sufijo` に入れる。 |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | `nodo` とその部分木全体の名前のうち `base` または `base N` であるものを、コピーせずに `uso` に記録する。 |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | `contador` を `porDefecto(base, contador, raiz)` と同じ値（`contador` から数えて最初に空いている `base N`）にする。名前を組み立てたりツリーの名前をコピーしたりはしない。 |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `void setReproduccionAutomatica(bool b)` | play 開始時にクリップを自動再生するかを指定する。 |
 | `bool isEspacial() const` | サウンドが空間（3D）の場合は `true` を、グローバル（2D）の場合は `false` を返す。 |
 | `void setEspacial(bool b)` | 空間サウンド（3D、`true`）とグローバルサウンド（2D、`false`）を選択する。 |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | サウンドが空間的で再生中の場合、現在のハンドルについて `owner` の現在のグローバル位置をエンジンに送る。それ以外の場合は何もしない。 |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | サウンドが空間的で再生中の場合、現在のハンドルについて `owner` の現在のグローバル位置をエンジンに送る。それ以外の場合は何もしない。同じハンドルとエンジンに最後に送った位置から変わった場合にだけ位置をキューに入れる。`reproducir` または `detener` の後は、次の位置を必ず送る。 |
 | `void reproducir()` | 以前の再生を停止し、設定された音量とループでクリップの再生をエンジンのキューに入れ、返された handle を保存する。エンジンが割り当てられていない場合は `std::cerr` に警告を書き込み、再生しない。 |
 | `void detener()` | 現在のハンドルのサウンドがあればエンジンで停止し、コンポーネントを再生していない状態としてマークする。 |
 | `bool isReproduciendo() const` | 直近の再生で有効なハンドルが得られ、コンポーネントから停止されていない場合に `true` を返す。 |
@@ -366,13 +379,18 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `void olvidarContacto(const Collider * otro)` | 例えば物理ワールドから出たときなどに、`otro` を接触のリストから取り除く。 |
 | `std::size_t cantidadContactos() const` | 接触中のコライダーの数を返す。 |
 | `Collider * contactoEnIndice(std::size_t indice) const` | 位置 `indice` にある接触中のコライダーを返す。範囲外の場合は `nullptr` を返す。 |
-| `Transform getGlobalTransform() const` | コライダーのグローバルな transform を値で返す。所有者のグローバル行列にローカル transform を掛けたものであり、所有者がない場合は親の transform を使い、どちらもない場合はローカル transform のコピーを返す。 |
+| `Transform getGlobalTransform() const` | コライダーのグローバルな transform を値で返す。所有者のグローバル行列にローカル transform を掛けたものであり、所有者がない場合は親の transform を使い、どちらもない場合はローカル transform のコピーを返す。所有者のグローバル transform は毎回要求し、合成は `componerConPadre` を通るため、何も変わっていなければ結果を再利用する。 |
+| `Transform componerConPadre(int camino,Transform * padre) const` | `padre` とローカル transform を合成し、行列を新しい `Transform` に分解する（有限でない場合は既定値のまま）。経路と、親およびローカルの 10 個の値が前回の問い合わせとビット単位で同じなら、再計算せずに保存済みのコピーを返す。 |
 | `btCollisionShape * getCollisionShape()` | Bullet の形状（非所有）を返す。初回は `createCollisionShape` で作成し、派生クラスが `nullptr` を返した場合は現在の半径の `btSphereShape` を使う。形状はコライダーが存在する間、または無効化されるまで存続する。 |
 | `void invalidateCollisionShape()` | キャッシュされた Bullet の形状を破棄し、次の `getCollisionShape` で再構築されるようにする。その形状を持つ剛体を保持する側は、剛体を再構築する必要がある。 |
 | `virtual void dibujarCollider(const float color[4]) = 0` | 純粋仮想メソッド。各派生クラスが、指定した RGBA カラー（null の場合はデフォルトの緑）でワイヤーフレームを描画する。 |
 | `virtual bool soloEstatico() const` | 形状が静的ボディのみを許容するか（`RigidBody` は質量 0 でシミュレートする）を返す。基本実装では `false` を返す。 |
 | `virtual bool isCollision(Collider * other)` | 両コライダーのグローバル位置間の距離が半径の和より小さい場合に `true` を返す。`other` が null の場合は `false` を返す。 |
 | `~Collider() = default` | デフォルトの仮想デストラクター。ワイヤーフレームのラインバッチ、Bullet の形状、ローカル transform を破棄するために `.cpp` で定義されている。 |
+
+#### `struct Collider::MemoTransformGlobal`
+
+コライダーが最後に合成したグローバル transform。有効かどうか、使用した経路（所有者または親の transform）、その計算における親とローカル transform の 10 個の値、および結果を持つ。
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +399,7 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | 関数 | 説明 |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | 0 から 1 の範囲に制限した `v` を返す。`v` が有限でない場合は `defecto` を返す。 |
+| `void capturarTransform10(Transform * t,float out[10])` | `buildMatrixFromTransform` が読む 10 個の値（平行移動 3、角度と軸による回転 4、スケール 3）を `out` にコピーする。 |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +447,8 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 | `bool soloEstatico() const override` | 凹形状モードでは `true` を返す。Bullet は動的ボディで三角形メッシュをシミュレートしないためである。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | 所有者の `Model` から形状を構築する。凹モードではメッシュの縮退していない三角形による `btBvhTriangleMeshShape`、凸モードではパフォーマンス設定に従って簡略化した頂点の凸包である。所有者、モデル、または有効な三角形がない場合は `nullptr` を返す。 |
 | `~MallaCollider()` | コリジョン形状が参照する三角形メッシュより先に、その形状を解放する。 |
-| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、凸包の点を結ぶ閉じた折れ線を描画する。形状が凸包でない場合はモデルの境界ボックスを、それもない場合は半径の大きさのボックスを描画する。 |
+| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、凸包の点を結ぶ閉じた折れ線を描画する。形状が凸包でない場合はモデルの境界ボックスを、それもない場合は半径の大きさのボックスを描画する。凸包の線は描画の間で保持され、形状が作り直されたときか色が変わったときにのみ作り直される。ボックスは描画のたびに作られる。 |
+| `const LineBuilder * lineasDepuracion() const` | 直前の `dibujarCollider` で作ったワイヤーフレームの線を返す。まだ描画していない場合は `nullptr` を返す。 |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +490,12 @@ asset ルートの `Prefabs` フォルダのプレハブライブラリ。名前
 
 | 関数 | 説明 |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | 指定された半径、親の transform、所有者でコライダーを作成する。 |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | 指定された半径、親の transform、所有者でコライダーを作成する。生存中の `TilemapCollider` の数にこのインスタンスを加える。 |
+| `~TilemapCollider() override` | 生存中の `TilemapCollider` の数からこのインスタンスを差し引く。 |
+| `static int instanciasVivas()` | プロセス内で生存中の `TilemapCollider` の数を返す。0 の場合、`EditorController::sincronizarTilemaps` はシーンを走査しない。 |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | タイルマップの各ボックスに対して半奥行き 0.5 の `btBoxShape` を、各ポリゴンに対して押し出した `btConvexHullShape` を持つ複合形状を作成し、使用したリビジョンを保存する。タイルマップがない場合は空の複合形状を返す。 |
-| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。 |
+| `void dibujarCollider(const float color[4]) override` | そのグローバルな transform に、指定した色または緑で、タイルマップの各ボックスと押し出した各ポリゴンの辺を描画する。所有者またはタイルマップがない場合は何もしない。線は描画の間で保持され、タイルマップ、そのリビジョン、または色が変わったときにのみ作り直される。 |
+| `const LineBuilder * lineasDepuracion() const` | 直前の `dibujarCollider` で作ったワイヤーフレームの線を返す。まだ描画していない場合は `nullptr` を返す。 |
 | `bool sincronizar()` | 前回の構築以降に tilemap のリビジョンが変わっていれば、コリジョン形状を無効化して `true` を返す。そうでなければ `false` を返す。 |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -1368,7 +1391,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `virtual ~Component()` | 空の仮想デストラクター。 |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | コンポーネントを保存するためのエンジンのエントリポイント。`serializeComponent` に転送する。 |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | コンポーネントを読み込むためのエンジンのエントリーポイント。`deserializeComponent` に転送する。 |
-| `virtual void onLoaded(GameObject &)` | オブジェクトのすべてのコンポーネントが読み込まれた後に、所有者に状態を適用するために呼び出されるフック。基底実装は何もしない。 |
+| `virtual void onLoaded(GameObject &)` | 所有者に状態を適用するためのフック。シーンの読み込みでは、オブジェクトのすべてのコンポーネントを読み込んで追加した後に読み込み順で呼び出され、プレハブのインスタンス化では、コンポーネントを読み込んだ直後、追加する前に呼び出される。基底実装は何もしない。 |
 | `virtual void onUpdate(GameObject &,float)` | 所有者と経過時間を渡して `GameObject::update` が呼び出すフレームごとのフック。基底実装は何もしない。 |
 
 #### フリー関数と内部関数

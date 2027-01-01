@@ -88,8 +88,18 @@ Fábrica estática de objetos de cena que cria `SimpleObject` com um nome que n�
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Cria um `SimpleObject` com o nome padrão `Objeto N`, escolhendo o primeiro número livre na árvore de `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Cria um `SimpleObject` com `nombre`; se estiver em uso na árvore de `raiz`, acrescenta um sufixo numérico a partir de 2, e se estiver vazio usa o nome padrão `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Cria um `SimpleObject` sem nome, para quem o nomeia em seguida, e avança o contador de `Objeto N` igual a `createSimpleObject(raiz)`, assim os nomes padrão posteriores não mudam. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Quais nomes da forma `base` e `base N` estão tomados: se a base sozinha está em uso e os números N em uso.
+
+| Função | Descrição |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Marca a base como tomada se `nombre` é igual a `baseBuscada`, ou acrescenta seu número se `nombre` é `baseBuscada N`; ignora nomes vazios. |
+| `int primerLibreDesde(int desde)` | Ordena os números em uso e devolve o primeiro N maior ou igual a `desde` cujo `base N` está livre. |
 
 #### Funções livres e internas
 
@@ -98,6 +108,9 @@ Fábrica estática de objetos de cena que cria `SimpleObject` com um nome que n�
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Adiciona a `nombres` os nomes não vazios de `nodo` e de sua subárvore completa. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Retorna todos os nomes não vazios da árvore de `raiz`, que pode ser nula. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Retorna o primeiro nome `base N` que não esteja em uso na árvore de `raiz`, começando a testar a partir de `contador`, e atualiza `contador` com o número escolhido. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Devolve `true` se `nombre` é exatamente `base`, um espaço e um número maior ou igual a 1 escrito como `std::to_string` o escreve (sem sinal nem zeros à esquerda), e deixa esse número em `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Anota em `uso` os nomes de `nodo` e de toda a sua subárvore que são `base` ou `base N`, sem copiá-los. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Deixa `contador` no mesmo valor que `porDefecto(base, contador, raiz)`, o primeiro `base N` livre a partir de `contador`, sem montar o nome nem copiar os da árvore. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ Componente de fonte sonora: guarda o caminho do clip, o volume, o loop, a reprod
 | `void setReproduccionAutomatica(bool b)` | Indica se o clipe é reproduzido automaticamente ao entrar em play. |
 | `bool isEspacial() const` | Retorna `true` se o som for espacial (3D) e `false` se for global (2D). |
 | `void setEspacial(bool b)` | Escolhe entre som espacial (3D, `true`) e global (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Se o som for espacial e estiver tocando, envia ao motor a posição global atual de `owner` para o handle em uso; caso contrário, não faz nada. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Se o som for espacial e estiver tocando, envia ao motor a posição global atual de `owner` para o handle em uso; caso contrário, não faz nada. Só enfileira a posição se ela mudou desde a última enviada para o mesmo handle e motor; após cada `reproducir` ou `detener` a seguinte sempre é enviada. |
 | `void reproducir()` | Interrompe a reprodução anterior e enfileira no motor a reprodução do clipe com o volume e o loop configurados, armazenando o handle retornado. Se não houver motor atribuído, escreve um aviso em `std::cerr` e não reproduz. |
 | `void detener()` | Para no motor o som do handle atual, se houver, e marca o componente como não tocando. |
 | `bool isReproduciendo() const` | Retorna `true` se a última reprodução obteve um handle válido e não foi parada a partir do componente. |
@@ -366,13 +379,18 @@ Componente base abstrato de colisão. É dono de sua forma do Bullet, criada uma
 | `void olvidarContacto(const Collider * otro)` | Remove `otro` da lista de contatos, por exemplo quando ele sai do mundo de física. |
 | `std::size_t cantidadContactos() const` | Retorna a quantidade de colliders em contato. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Retorna o collider em contato da posição `indice`, ou `nullptr` se estiver fora do intervalo. |
-| `Transform getGlobalTransform() const` | Retorna por valor o transform global do collider: a matriz global do dono multiplicada pelo transform local; sem dono usa o transform do pai e, sem nenhum dos dois, retorna uma cópia do transform local. |
+| `Transform getGlobalTransform() const` | Retorna por valor o transform global do collider: a matriz global do dono multiplicada pelo transform local; sem dono usa o transform do pai e, sem nenhum dos dois, retorna uma cópia do transform local. O global do dono é pedido em cada consulta; a composição passa por `componerConPadre`, que reutiliza o resultado se nada mudou. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Compõe `padre` com o transform local e decompõe a matriz sobre um `Transform` novo (se não for finita, fica o valor padrão). Se o caminho e os 10 valores do pai e do local forem, bit a bit, os da consulta anterior, retorna a cópia guardada sem recalcular. |
 | `btCollisionShape * getCollisionShape()` | Retorna a forma do Bullet (não proprietária), criando-a com `createCollisionShape` na primeira vez; se a derivada retornar `nullptr`, usa uma `btSphereShape` do raio atual. A forma vive enquanto o collider existir ou até ser invalidada. |
 | `void invalidateCollisionShape()` | Destrói a forma do Bullet em cache para que seja reconstruída no próximo `getCollisionShape`; quem tiver um corpo rígido com essa forma deve reconstruí-lo. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Método virtual puro: cada derivada desenha seu wireframe com a cor RGBA informada, ou o verde padrão se for nula. |
 | `virtual bool soloEstatico() const` | Retorna se a forma admite apenas um corpo estático (o `RigidBody` a simula com massa 0); na base retorna `false`. |
 | `virtual bool isCollision(Collider * other)` | Retorna `true` se a distância entre as posições globais de ambos os colliders for menor que a soma de seus raios; retorna `false` se `other` for nulo. |
 | `~Collider() = default` | Destrutor virtual padrão, definido no `.cpp` para destruir o lote de linhas do wireframe, a forma do Bullet e o transform local. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Último transform global composto pelo collider: se é válido, o caminho usado (dono ou transform do pai), os 10 valores do pai e do transform local nesse cálculo e o resultado.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +399,7 @@ Componente base abstrato de colisão. É dono de sua forma do Bullet, criada uma
 | Função | Descrição |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Retorna `v` limitado ao intervalo de 0 a 1, ou `defecto` se `v` não for finito. |
+| `void capturarTransform10(Transform * t,float out[10])` | Copia em `out` os 10 valores lidos por `buildMatrixFromTransform`: translação (3), rotação como ângulo e eixo (4) e escala (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +447,8 @@ Collider derivado da malha do componente `Model` do dono. No modo convexo, cria 
 | `bool soloEstatico() const override` | Retorna `true` no modo côncavo, porque o Bullet não simula malhas de triângulos em corpos dinâmicos. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Constrói a forma a partir do `Model` do dono: no modo côncavo, uma `btBvhTriangleMeshShape` com os triângulos não degenerados da malha; no modo convexo, um casco convexo dos vértices, simplificado de acordo com a configuração de desempenho. Retorna `nullptr` sem dono, sem modelo ou sem triângulos válidos. |
 | `~MallaCollider()` | Libera a forma de colisão antes da malha de triângulos que essa forma referencia. |
-| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, a polilinha fechada dos pontos do casco convexo; se a forma não for um casco, desenha a caixa envolvente do modelo ou, sem ela, uma caixa do tamanho do raio. |
+| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, a polilinha fechada dos pontos do casco convexo; se a forma não for um casco, desenha a caixa envolvente do modelo ou, sem ela, uma caixa do tamanho do raio. As linhas do casco são mantidas entre desenhos e refeitas apenas quando a forma é refeita ou a cor muda; a caixa é montada a cada desenho. |
+| `const LineBuilder * lineasDepuracion() const` | Retorna as linhas do wireframe montadas no último `dibujarCollider`, ou `nullptr` se ainda não foi desenhado. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +490,12 @@ Collider do componente `Tilemap` do dono: monta uma forma composta com caixas fi
 
 | Função | Descrição |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Cria o collider com o raio, o transform do pai e o dono indicados. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Cria o collider com o raio, o transform do pai e o dono indicados. Soma a instância aos `TilemapCollider` vivos. |
+| `~TilemapCollider() override` | Desconta a instância dos `TilemapCollider` vivos. |
+| `static int instanciasVivas()` | Devolve a quantidade de `TilemapCollider` vivos no processo; com 0, `EditorController::sincronizarTilemaps` não percorre a cena. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Cria uma forma composta com uma `btBoxShape` de meia profundidade 0,5 para cada caixa e um `btConvexHullShape` extrudado para cada polígono do tilemap, e salva a revisão usada; sem tilemap retorna o composto vazio. |
-| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, as arestas de cada caixa e de cada polígono extrudado do tilemap; não faz nada sem dono ou sem tilemap. |
+| `void dibujarCollider(const float color[4]) override` | Desenha em seu transform global, com a cor informada ou verde, as arestas de cada caixa e de cada polígono extrudado do tilemap; não faz nada sem dono ou sem tilemap. As linhas são mantidas entre desenhos e refeitas apenas quando o tilemap, sua revisão ou a cor mudam. |
+| `const LineBuilder * lineasDepuracion() const` | Retorna as linhas do wireframe montadas no último `dibujarCollider`, ou `nullptr` se ainda não foi desenhado. |
 | `bool sincronizar()` | Se a revisão do tilemap mudou desde a última construção, invalida a forma de colisão e retorna `true`; caso contrário, retorna `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -1368,7 +1391,7 @@ Classe base abstrata de todos os componentes de um `GameObject`. Cada derivado i
 | `virtual ~Component()` | Destrutor virtual vazio. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Ponto de entrada do motor para salvar o componente: repassa a `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Ponto de entrada do motor para carregar o componente: encaminha para `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Hook invocado após carregar todos os componentes do objeto, para aplicar o estado ao dono; a implementação base não faz nada. |
+| `virtual void onLoaded(GameObject &)` | Hook para aplicar o estado ao dono: ao carregar uma cena é invocado após carregar e adicionar todos os componentes do objeto, na ordem de leitura; ao instanciar um prefab, logo após carregar o componente e antes de adicioná-lo; a implementação base não faz nada. |
 | `virtual void onUpdate(GameObject &,float)` | Hook por quadro que invoca `GameObject::update` com o dono e o delta de tempo; a implementação base não faz nada. |
 
 #### Funções livres e internas

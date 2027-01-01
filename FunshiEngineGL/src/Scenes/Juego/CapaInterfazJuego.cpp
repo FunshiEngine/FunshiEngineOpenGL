@@ -116,8 +116,7 @@ void CapaInterfazJuego::actualizarNativa(
     interfacesGraficas_.clear();
     if (!habilitada) return;
 
-    canvasesJuego_ = Canvas3D::recolectarPantalla(objetos);
-    canvases3DJuego_ = Canvas3D::recolectar(objetos);
+    Canvas3D::recolectarPorModo(objetos, canvasesJuego_, canvases3DJuego_);
     interfacesGraficas_ = InterfacesJuego::recolectarInterfacesGraficas(objetos);
     if (canvasesJuego_.empty() && canvases3DJuego_.empty() &&
         interfacesGraficas_.empty())

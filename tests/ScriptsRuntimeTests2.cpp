@@ -20,6 +20,11 @@
 #include "DormirPruebas.h"
 
 int main() {
+    // El bus de eventos no necesita compilador: corre antes del skip y, si
+    // falla, el resultado es un fallo aunque el resto se salte.
+    probarEventosColisionYSuscripciones();
+    const int codigoSkip = fallos == 0 ? 77 : 1;
+
     // El skip es por FAMILIA de toolchain, no por SO (H-14): con MSVC el
     // compilador necesita el entorno de Visual Studio (vcvars: INCLUDE, LIB,
     // link.exe), asi que desde un shell normal no hay forma de correrlo. Con
@@ -29,12 +34,12 @@ int main() {
         std::cout << "scripts-runtime-tests: SKIP (toolchain MSVC: requiere "
                      "el entorno de Visual Studio)."
                   << std::endl;
-        return 77;
+        return codigoSkip;
     }
     if (!hayCompilador()) {
         std::cout << "scripts-runtime-tests: SKIP (no hay compilador C++)."
                   << std::endl;
-        return 77;
+        return codigoSkip;
     }
 
     // 1. Escribir el fuente en un directorio temporal (unico por proceso,
@@ -482,6 +487,9 @@ int main() {
     // 7g. Hot reload con STB_GNU_UNIQUE, dos instancias simultaneas y
     //     compilacion concurrente single-flight.
     probarHotReloadVersionadoYConcurrencia(dir);
+
+    // 7h. Un header editado entre dos cargas fuerza la recompilacion.
+    probarRecompilacionEntreCargas(dir);
 
     // 8. Limpieza.
     fs::remove_all(dir, ec);

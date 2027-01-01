@@ -138,10 +138,13 @@ void TreeFilesInterface::setEditorEventBus(EditorEventBus* bus) noexcept {
     eventoArchivos_ = bus;
 }
 
-// Recorre el arbol una vez por cuadro: cantidad de elementos de cada carpeta,
-// cuales tienen subcarpetas y, con el buscador escrito, cuales se ven (las
-// que coinciden y sus padres).
+// Recorre el arbol cuando cambio el arbol o el texto del buscador: cantidad
+// de elementos de cada carpeta, cuales tienen subcarpetas y, con el buscador
+// escrito, cuales se ven (las que coinciden y sus padres). Si nada cambio
+// desde el cuadro anterior, se conserva lo calculado.
 void TreeFilesInterface::prepararFiltro() {
+    if (!revisionFiltro_.necesitaRecalcular(arbolDeArchivos, filtro_, ImGui::GetFrameCount()))
+        return;
     visibles_.clear();
     conSubcarpetas_.clear();
     cantidades_.clear();
@@ -477,6 +480,7 @@ void TreeFilesInterface::refrescarArbol() {
     // hueso que nunca se dibujan, inofensivas).
     carpetaAEliminar.clear();
     ultimoContadorVisto = fileManager->getSelection()->contadorCambios;
+    revisionFiltro_.invalidar();
     // navegacionPendiente NO se limpia: es una ruta y debe aplicarse
     // contra el arbol recien reconstruido; limpiarla aqui perderia el doble
     // clic que coincidio con un rescaneo.
@@ -590,6 +594,7 @@ void TreeFilesInterface::contentGUI() {
             if (posicion && posicion != arbolDeArchivos->rootOfTree() &&
                 fileManager->eliminarCarpeta(rutaAeliminar)) {
                 limpiarYLiberarSubarbol(arbolDeArchivos, posicion, openPaths);
+                revisionFiltro_.invalidar();
             }
         }
     }

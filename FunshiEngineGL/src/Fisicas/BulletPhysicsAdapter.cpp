@@ -376,6 +376,14 @@ std::vector<EventoContacto> BulletPhysicsAdapter::tomarEventosContacto() {
     return eventos;
 }
 
+void BulletPhysicsAdapter::tomarEventosContacto(std::vector<EventoContacto>& salida) {
+    // Intercambio de buffers: `salida` recibe los eventos y el adaptador se
+    // queda con el almacenamiento vaciado de `salida`, asi ninguno de los dos
+    // pierde su capacidad entre cuadros.
+    salida.clear();
+    salida.swap(eventosContacto_);
+}
+
 ResultadoRaycast BulletPhysicsAdapter::raycast(float ox, float oy, float oz,
                                                 float dx, float dy, float dz,
                                                 float alcance,

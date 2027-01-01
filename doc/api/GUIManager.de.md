@@ -6,6 +6,19 @@ Zentrale Komposition der Editoroberfläche. `GUIManager` erstellt und besitzt al
 
 Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und Enums aufgeführt; unter jedem Typ listet eine Tabelle alle seine Memberfunktionen. Funktionen, die zu keinem Typ gehören (frei, auf Namespace-Ebene oder dateiintern), stehen am Ende jeder Datei.
 
+## [`GUIManager/FirmaClaves.h`](../../FunshiEngineGL/src/GUIManager/FirmaClaves.h)
+
+### `class FirmaClaves`
+
+Schlüsselfolge, mit der eine Zustands-Map (die der Fenster des Menüs) zuletzt aufgebaut wurde. Ist die Folge eines Frames dieselbe wie die gespeicherte, hat die Map diese Schlüssel bereits und es genügt, ihre Werte zu aktualisieren; andernfalls muss sie neu aufgebaut werden. Die neue Folge wird unter Wiederverwendung der Strings gespeichert.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void comenzar() noexcept` | Beginnt, die Folge des Frames zu durchlaufen. |
+| `bool agregar(const std::string & clave)` | Fügt den nächsten Schlüssel hinzu und gibt `true` zurück, wenn die Folge bis einschließlich dieses Schlüssels noch der gespeicherten entspricht; ab dem ersten Unterschied speichert es die neuen Schlüssel und gibt `false` zurück. |
+| `bool terminar()` | Gibt `true` zurück, wenn die gesamte Folge der gespeicherten entspricht, und behält die Folge des Frames gespeichert. |
+| `void olvidar() noexcept` | Vergisst die gespeicherte Folge: Die nächste ist nie gleich. |
+
 ## [`GUIManager/GUIManager.h`](../../FunshiEngineGL/src/GUIManager/GUIManager.h)
 
 ### `class GUIManager`
@@ -52,4 +65,4 @@ Besitzer und Zugriffspunkt der Editor-Panels (Startmenü, Datei-Explorer, Hierar
 | `void restaurarEstadosVentanas(const std::map<std::string,bool> & estados)` | Wendet auf jedes registrierte Fenster die unter seinem Namen gespeicherte Sichtbarkeit an; der Texteditor bleibt ausgeblendet, wenn er keinen Eintrag hat. Stellt außerdem den Zustand der in der Map vorhandenen Mod-Panels wieder her. |
 | `std::map<std::string,bool> obtenerEstadosVentanas() const` | Gibt eine Zuordnung mit der aktuellen Sichtbarkeit jedes registrierten Fensters und jedes Mod-Panels zurück, indiziert nach Fensternamen. |
 | `void setEstadoVentana(const std::string & nombre,bool abierta)` | Ändert die Sichtbarkeit des unter diesem Namen registrierten Fensters; handelt es sich um den Texteditor und wird er geöffnet, wird für ihn der Fokus angefordert. Stimmt kein registriertes Panel überein, wird der Zustand auf das Mod-Panel mit diesem Namen angewendet. |
-| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Aktualisiert die Kontrollkästchen des Menüs Fenster mit der aktuellen Sichtbarkeit der Fenster, einschließlich des Kamerafensters gemäß `ventanaCamarasAbierta`, und die Liste der Mod-Panels. Wird einmal pro Frame aufgerufen. |
+| `void sincronizarVentanasMenu(bool ventanaCamarasAbierta=false)` | Aktualisiert die Kontrollkästchen des Menüs Fenster mit der aktuellen Sichtbarkeit der Fenster, einschließlich des Kamerafensters gemäß `ventanaCamarasAbierta`, und die Liste der Mod-Panels. Sind die Fensterschlüssel dieselben wie im vorherigen Frame, ändert es nur die Werte der Map des Menüs; haben sie sich geändert, baut es sie neu auf. Die Liste der Mod-Panels wird nur ersetzt, wenn sie sich ändert. Wird einmal pro Frame aufgerufen. |

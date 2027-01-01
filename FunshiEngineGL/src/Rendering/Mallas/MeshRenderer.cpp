@@ -311,40 +311,35 @@ void MeshRenderer::aplicarTexturas(const IMaterial* material, const Mesh* mesh,
                                    ShaderProgram* programa) {
     ShaderProgram* destino = programa ? programa : shader_.get();
     if (!destino) return;
-    // Por defecto: sin texturas en ningun slot.
-    destino->setInt("uUseTexture", 0);
-    destino->setInt("uUseSpecularMap", 0);
-    destino->setInt("uUseEmissionMap", 0);
-    destino->setInt("uUseNormalMap", 0);
-
-    if (!textureManager_ || !mesh || !mesh->hasUvs()) {
-        return;
-    }
-    if (!material) return;
+    // Cada bandera se sube una sola vez por dibujo, con su valor final: 1 si
+    // el slot quedo enlazado, 0 si no hay textura (sin texturas, sin UV, sin
+    // material o sin el marco tangente que pide el normal map).
+    const bool conTexturas = textureManager_ && mesh && mesh->hasUvs() && material;
 
     destino->setInt("uUseTexture",
-                    enlazarSlotTextura(material->getDiffuseMapPath(),
-                                       kUnidadTexturaDifusa, "uDiffuseTex", destino)
+                    conTexturas && enlazarSlotTextura(material->getDiffuseMapPath(),
+                                                      kUnidadTexturaDifusa,
+                                                      "uDiffuseTex", destino)
                         ? 1
                         : 0);
     destino->setInt("uUseSpecularMap",
-                    enlazarSlotTextura(material->getSpecularMapPath(),
-                                       kUnidadTexturaEspecular, "uSpecularTex", destino)
+                    conTexturas && enlazarSlotTextura(material->getSpecularMapPath(),
+                                                      kUnidadTexturaEspecular,
+                                                      "uSpecularTex", destino)
                         ? 1
                         : 0);
     destino->setInt("uUseEmissionMap",
-                    enlazarSlotTextura(material->getEmissionMapPath(),
-                                       kUnidadTexturaEmision, "uEmissionTex", destino)
+                    conTexturas && enlazarSlotTextura(material->getEmissionMapPath(),
+                                                      kUnidadTexturaEmision,
+                                                      "uEmissionTex", destino)
                         ? 1
                         : 0);
-
     // El normal map ademas exige el marco tangente de la malla.
     destino->setInt("uUseNormalMap",
-                    mesh->hasTangents()
-                        ? (enlazarSlotTextura(material->getNormalMapPath(),
-                                              kUnidadTexturaNormal,
-                                              "uNormalTex", destino)
-                               ? 1
-                               : 0)
+                    conTexturas && mesh->hasTangents() &&
+                            enlazarSlotTextura(material->getNormalMapPath(),
+                                               kUnidadTexturaNormal, "uNormalTex",
+                                               destino)
+                        ? 1
                         : 0);
 }

@@ -40,7 +40,7 @@ public:
     void setNameGui(string nameGUI);
     void setStateGui(bool stateGUI);
 
-    string getNameGui() const;
+    const string& getNameGui() const;
     bool getStateGui() const;
     ImGuiWindowFlags getFlagGui() const;
 

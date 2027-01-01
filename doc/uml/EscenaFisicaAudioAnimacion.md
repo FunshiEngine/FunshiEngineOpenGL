@@ -80,7 +80,7 @@ classDiagram
     EditorController --> EventBus : publica cambios
 ```
 
-- **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`indicePorHandle_`), por posición en el árbol (`posicionPorObjeto_`), por ID (`indicePorId_`) y por etiqueta (`indicePorEtiqueta_`, construido bajo demanda); `idsLibres_` guarda los IDs liberados para reutilizarlos de menor a mayor.
+- **Índices O(1) de `SceneRegistry`**: por `ObjetoHandle` (`indicePorHandle_`), por posición en el árbol (`posicionPorObjeto_`), por ID (`indicePorId_`) y por etiqueta (`indicePorEtiqueta_`, construido bajo demanda); `idsLibres_` guarda los IDs liberados para reutilizarlos de menor a mayor. `cambiarId()` cambia el ID de un objeto registrado manteniendo `indicePorId_`, `idsLibres_` y el máximo visto, y rechaza IDs que ya usa otro objeto.
 - **`ObjetoEscena`**: raíz del registro (`id = 0`, nombre `Scene`), creada con su `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, asignado desde el contador atómico `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` y `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` crea cada componente por su nombre persistido.
@@ -118,7 +118,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>rutas relativas a src&lt;Proyecto&gt;/ (malla, 4 texturas, scripts[],<br/>6 caras skybox, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["Abrir BBDDObjetos.txt en std::ios::binary (look-ahead exacto)<br/>GuardCargaLote + validar ObjectN&lt;int&gt;.db"]
-    L1 --> L2["loadEntity(): detecta el formato FOB2 v2 o el formato v1<br/>ComponentFactory::create(nombreSimpleTipo) + saltar desconocidos por payloadLen<br/>Invocar onLoaded(owner) en todos los componentes tras registrarlos"]
+    L1 --> L2["loadEntity(): detecta el formato FOB2 v2 o el formato v1<br/>ComponentFactory::create(nombreSimpleTipo) + saltar desconocidos por payloadLen<br/>v2: lectura de cada componente acotada a su payloadLen (AdaptadorFlujo::LimitePayload)<br/>Invocar onLoaded(owner) en todos los componentes tras registrarlos"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (precedencia sobre .db)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + purgar cachés"]
 ```
@@ -144,7 +144,7 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (antes de los scripts: los clics del cuadro llegan a los scripts en el mismo cuadro)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. ¿Reset o flanco de start?"}
-    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (recorta undo)<br/>-> inputScripts.avanzarFrame() y retorno"]
+    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (recorta undo)<br/>-> inputScripts.avanzarFrame() y retorno"]
     R_IN["Inicio Play (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm o tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Fin Play (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (recorta undo)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (luz ambiente + gravedad si cambió)"]
@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>y descarta pares estático/cinemático contra estático/cinemático
     Note over PE: 3. Extrae manifolds (dist <= 0.01f), marca enSuelo (|normal.y|>0.5),<br/>   ordena pares canónicos (min, max), elige mayor impulso,<br/>   diferencia contra contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: Barrido X (sweep-and-prune) + máscara de capas + btCollisionWorld::contactPairTest<br/>para pares donde al menos un Collider no tiene RigidBody (esSensor=true)
     GS->>EVT: notificarContacto() en ambos dueños + EventosScript::emitirColision()

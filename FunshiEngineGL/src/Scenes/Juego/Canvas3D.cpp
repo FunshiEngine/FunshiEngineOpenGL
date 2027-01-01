@@ -58,6 +58,21 @@ std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos) {
     return salida;
 }
 
+void recolectarPorModo(ListaDE<GameObject*>* objetos, std::vector<GameObject*>& pantalla,
+                       std::vector<GameObject*>& escena) {
+    pantalla.clear();
+    escena.clear();
+    // Particion estable: cada canvas va a su lista en el orden de la
+    // recoleccion, el mismo que dejan recolectarPantalla y recolectar.
+    for (GameObject* o : RecolectorCanvas::recolectar(objetos)) {
+        if (modoDe(*o) == Pantalla) {
+            pantalla.push_back(o);
+        } else {
+            escena.push_back(o);
+        }
+    }
+}
+
 GameObject* camaraDe(GameObject& canvas, ListaDE<GameObject*>* objetos,
                      GameObject* camaraJuego) {
     const Canvas* c = canvas.getComponent<Canvas>();

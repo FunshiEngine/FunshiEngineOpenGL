@@ -320,6 +320,10 @@ void SceneRenderer::dibujarViewportsPrevios(const FrameContext& ctx) {
             if (!camara || !camara->getPintar()) continue;
 
             camara->setUp(objeto);
+            // Sin interfaz del editor no hay ventana que muestre la vista
+            // previa: la camara queda vinculada a su objeto igual que con
+            // interfaz, pero la escena no se dibuja para ella.
+            if (!ctx.hayInterfazEditor) continue;
 
             // Reutilizar el FBO del frame anterior del mismo objeto en
             // lugar de recrearlo (evita churn de texturas en el GPU).

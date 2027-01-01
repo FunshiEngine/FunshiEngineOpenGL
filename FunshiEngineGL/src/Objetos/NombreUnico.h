@@ -32,6 +32,9 @@
 // el usuario ve "SimpleObject" en vez del nombre del objeto, y como el vacio
 // se guarda y se recarga fielmente, se queda asi para siempre.
 
+#include <algorithm>
+#include <cstring>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -76,6 +79,70 @@ inline std::string porDefecto(const std::string& base, int& contador,
     }
     contador = sufijo;
     return base + " " + std::to_string(sufijo);
+}
+
+// true si `nombre` es exactamente `base`, un espacio y un numero >= 1 escrito
+// como lo escribe std::to_string (sin signo ni ceros a la izquierda); deja el
+// numero en `sufijo`. Son los nombres que porDefecto y los nombres libres de
+// los scripts comparan contra "base N".
+inline bool sufijoNumerico(const char* nombre, const std::string& base, int& sufijo) {
+    if (std::strlen(nombre) <= base.size() + 1) return false;
+    if (std::memcmp(nombre, base.data(), base.size()) != 0 || nombre[base.size()] != ' ')
+        return false;
+    const char* p = nombre + base.size() + 1;
+    if (*p < '1' || *p > '9') return false;
+    long long valor = 0;
+    for (; *p != '\0'; ++p) {
+        if (*p < '0' || *p > '9') return false;
+        valor = valor * 10 + (*p - '0');
+        if (valor > std::numeric_limits<int>::max()) return false;
+    }
+    sufijo = static_cast<int>(valor);
+    return true;
+}
+
+// Que nombres de la forma `base` y `base N` estan tomados.
+struct SufijosEnUso {
+    bool base = false;
+    std::vector<int> numeros;
+
+    void anotar(const char* nombre, const std::string& baseBuscada) {
+        if (nombre[0] == '\0') return;
+        int n = 0;
+        if (baseBuscada == nombre) {
+            base = true;
+        } else if (sufijoNumerico(nombre, baseBuscada, n)) {
+            numeros.push_back(n);
+        }
+    }
+
+    // Primer N >= desde con `base N` libre. Ordena `numeros`.
+    int primerLibreDesde(int desde) {
+        std::sort(numeros.begin(), numeros.end());
+        int sufijo = desde;
+        while (std::binary_search(numeros.begin(), numeros.end(), sufijo)) ++sufijo;
+        return sufijo;
+    }
+};
+
+// Anota los nombres de `nodo` y de todo su subarbol (los mismos que recorre
+// recolectar) sin copiarlos.
+inline void anotarSubarbol(const GameObject* nodo, const std::string& base,
+                           SufijosEnUso& uso) {
+    if (!nodo) return;
+    uso.anotar(nodo->inputName, base);
+    for (auto* hijo : nodo->getChildEntities()) {
+        if (hijo) anotarSubarbol(dynamic_cast<const GameObject*>(hijo), base, uso);
+    }
+}
+
+// Deja `contador` en el mismo valor que porDefecto(base, contador, raiz), sin
+// armar el nombre ni copiar los del arbol.
+inline void avanzarContador(const std::string& base, int& contador,
+                            const GameObject* raiz) {
+    SufijosEnUso uso;
+    anotarSubarbol(raiz, base, uso);
+    contador = uso.primerLibreDesde(contador > 0 ? contador : 1);
 }
 
 } // namespace NombresUnicos

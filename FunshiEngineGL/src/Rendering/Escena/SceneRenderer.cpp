@@ -201,7 +201,12 @@ void SceneRenderer::render(const FrameContext& ctx, GameObject* activeCameraObje
     // con el tamano exacto del panel; si no, dibuja directo al framebuffer principal.
     if (ctx.destinoPrincipal && ctx.destinoAncho > 0 && ctx.destinoAlto > 0 &&
         backend.available()) {
-        ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
+        if (ctx.destinoReservaAncho > 0 && ctx.destinoReservaAlto > 0)
+            ctx.destinoPrincipal->resizeReservando(ctx.destinoAncho, ctx.destinoAlto,
+                                                   ctx.destinoReservaAncho,
+                                                   ctx.destinoReservaAlto);
+        else
+            ctx.destinoPrincipal->resize(ctx.destinoAncho, ctx.destinoAlto);
         if (ctx.destinoPrincipal->getColorTexture() !=
             Rendering::Backend::kInvalidHandle) {
             // Con efectos la escena va a una imagen aparte y el ultimo efecto

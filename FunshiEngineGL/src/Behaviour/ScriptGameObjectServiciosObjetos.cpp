@@ -23,10 +23,16 @@ namespace MotorScript {
 namespace {
 
 // Nombre libre en la escena: contempla la escena y las altas pendientes (aun
-// no insertadas). `tomados` se completa con el elegido.
-std::string nombreLibrePara(const std::string& base,
-                            std::vector<std::string>& tomados) {
-    return ClonadorObjetos::nombreLibre(base, tomados);
+// no insertadas). Mismo resultado que ClonadorObjetos::nombreLibre sobre todos
+// esos nombres (`base`, o `base N` con el primer N >= 1 libre), sin copiarlos.
+std::string nombreLibrePara(const std::string& base) {
+    NombresUnicos::SufijosEnUso uso;
+    if (g_escena) NombresUnicos::anotarSubarbol(g_escena->getRoot(), base, uso);
+    for (const AltaPendiente& alta : altasPendientes_) {
+        if (alta.objeto) uso.anotar(alta.objeto->inputName, base);
+    }
+    if (!uso.base) return base;
+    return base + " " + std::to_string(uso.primerLibreDesde(1));
 }
 
 std::vector<std::string> nombresTomados() {
@@ -45,11 +51,15 @@ void* serviciosCrearObjeto(const char* nombre, void* padre) {
     if (!g_editor || !g_escena) return nullptr;
     GameObject* padreObj = static_cast<GameObject*>(padre);
     if (padreObj && !g_escena->contains(padreObj)) padreObj = nullptr;
-    std::unique_ptr<GameObject> objeto = GameObjectFactory::createSimpleObject(
-        padreObj ? padreObj : g_escena->getRoot());
-    if (nombre && *nombre) {
-        std::vector<std::string> tomados = nombresTomados();
-        const std::string unico = nombreLibrePara(nombre, tomados);
+    const GameObject* raiz = padreObj ? padreObj : g_escena->getRoot();
+    const bool conNombre = nombre && *nombre;
+    // Con nombre pedido no hace falta armar el "Objeto N" por defecto (la
+    // variante sin nombre avanza el contador igual).
+    std::unique_ptr<GameObject> objeto =
+        conNombre ? GameObjectFactory::createSimpleObjectSinNombre(raiz)
+                  : GameObjectFactory::createSimpleObject(raiz);
+    if (conNombre) {
+        const std::string unico = nombreLibrePara(nombre);
         std::snprintf(objeto->inputName, sizeof(objeto->inputName), "%s",
                       unico.c_str());
     }

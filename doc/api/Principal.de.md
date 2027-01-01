@@ -8,9 +8,19 @@ Jede Datei von `FunshiEngineGL/src/` wird mit ihren Klassen, Structs, Unions und
 
 ## [`EngineTime.h`](../../FunshiEngineGL/src/EngineTime.h)
 
+### `struct RelojCuadros`
+
+Berechnung der Uhr pro Frame aus Zeitpunkten in Sekunden, getrennt von der Systemuhr, damit sie mit gewählten Zeitpunkten getestet werden kann. Sie speichert den Zeitpunkt des letzten Frames und den Beginn des FPS-Fensters als `double`, damit das Delta in langen Sitzungen seine Auflösung behält, und liefert das Delta und die FPS als `float`.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void iniciar(double ahora)` | Nimmt `ahora` als letzten Frame und Beginn des FPS-Fensters und setzt den Frame-Zähler und die FPS auf null. |
+| `void avanzar(double ahora)` | Schreitet einen Frame voran: Das Delta ist `ahora` minus der letzte Frame, und wenn das FPS-Fenster mindestens eine Sekunde dauert, werden die FPS als Frames geteilt durch seine Dauer neu berechnet und das Fenster neu gestartet. |
+| `double restante(int fpsObjetivo,double ahora) const` | Gibt die Sekunden zurück, die zu `ahora` noch fehlen, um einen Frame der Dauer `1/fpsObjetivo` ab dem letzten Frame zu vervollständigen; negativ, wenn sie bereits vergangen ist. |
+
 ### `class Time`
 
-Globale Uhr der Engine mit statischem Zustand: misst die Zeit zwischen Frames, berechnet die pro Sekunde gemittelten FPS und begrenzt die Bildrate, indem sie den Thread schlafen legt. Verwendet von der Hauptschleife des Editors und des exportierten Spiels.
+Globale Uhr der Engine mit statischem Zustand: misst die Zeit zwischen Frames, berechnet die pro Sekunde gemittelten FPS und begrenzt die Bildrate, indem sie den Thread schlafen legt. Verwendet von der Hauptschleife des Editors und des exportierten Spiels. Der Zustand liegt in einem statischen `RelojCuadros`.
 
 | Funktion | Beschreibung |
 |---|---|
@@ -35,7 +45,7 @@ Globale Uhr der Engine mit statischem Zustand: misst die Zeit zwischen Frames, b
 | Funktion | Beschreibung |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Leitet `stdout` und `stderr` in eine im Anhängemodus geöffnete Datei `FunshiEngineGL_<fechaUTC>.log` um, wobei der Reihe nach die Kandidatenordner von `RutasLog` (Datenwurzel, Ordner der ausführbaren Datei und temporärer Ordner) probiert und bei Bedarf erstellt werden. Schreibt einen Start-Header und gibt den Pfad des Logs zurück oder eine leere Zeichenkette, wenn es in keinem davon erstellt werden konnte. |
-| `static void registrarExcepcionNoCapturada()` | Handler für `std::terminate`: Ermittelt die aktuelle Ausnahme (Typ, Meldung und Stacktrace, falls `RuntimeException`), registriert sie einmalig als kritisches Ereignis in `RegistroDiagnosticos`, gibt sie auf `stderr` aus und bricht den Prozess mit `std::abort` ab. |
+| `static void registrarExcepcionNoCapturada()` | Handler für `std::terminate`: Ermittelt die aktuelle Ausnahme (Typ, Meldung und Stacktrace, falls `RuntimeException`), registriert sie einmalig als kritisches Ereignis in `RegistroDiagnosticos`, leert `std::cout` und `stdout`, damit die letzten Zeilen des Logs nicht verloren gehen, gibt sie auf `stderr` aus und bricht den Prozess mit `std::abort` ab. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 

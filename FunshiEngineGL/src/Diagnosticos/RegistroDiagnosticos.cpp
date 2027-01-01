@@ -26,6 +26,7 @@
 #include <cstdio>
 #include <ctime>
 #include <fstream>
+#include <iterator>
 #include <typeinfo>
 #include <utility>
 
@@ -61,6 +62,11 @@ json serializar(const EventoDiagnostico& evento) {
                 {"stack", evento.traza}};
 }
 
+std::deque<EventoDiagnostico> aCola(std::vector<EventoDiagnostico> eventos) {
+    return std::deque<EventoDiagnostico>(std::make_move_iterator(eventos.begin()),
+                                         std::make_move_iterator(eventos.end()));
+}
+
 EventoDiagnostico deserializar(const json& valor) {
     EventoDiagnostico evento;
     evento.fechaUtc = valor.value("timestamp", std::string{});
@@ -83,7 +89,7 @@ RegistroDiagnosticos::RegistroDiagnosticos(std::filesystem::path archivo,
                                            std::size_t maximoEnMemoria)
     : archivo_(std::move(archivo)),
       maximoEnMemoria_(std::max<std::size_t>(1, maximoEnMemoria)),
-      eventos_(leerArchivo(archivo_, maximoEnMemoria_)) {}
+      eventos_(aCola(leerArchivo(archivo_, maximoEnMemoria_))) {}
 
 bool RegistroDiagnosticos::registrar(EventoDiagnostico evento) {
     std::lock_guard<std::mutex> bloqueo(mutex_);
@@ -91,7 +97,7 @@ bool RegistroDiagnosticos::registrar(EventoDiagnostico evento) {
 }
 
 void RegistroDiagnosticos::cambiarArchivo(std::filesystem::path archivo, std::string proyecto) {
-    std::vector<EventoDiagnostico> eventos = leerArchivo(archivo, maximoEnMemoria_);
+    std::deque<EventoDiagnostico> eventos = aCola(leerArchivo(archivo, maximoEnMemoria_));
     std::lock_guard<std::mutex> bloqueo(mutex_);
     archivo_ = std::move(archivo);
     proyecto_ = std::move(proyecto);
@@ -128,12 +134,7 @@ bool RegistroDiagnosticos::guardarBajoBloqueo(EventoDiagnostico evento) {
     if (evento.proyecto.empty()) evento.proyecto = proyecto_;
 
     eventos_.push_back(evento);
-    if (eventos_.size() > maximoEnMemoria_) {
-        eventos_.erase(eventos_.begin(),
-                       eventos_.begin() +
-                           static_cast<std::ptrdiff_t>(eventos_.size() -
-                                                       maximoEnMemoria_));
-    }
+    while (eventos_.size() > maximoEnMemoria_) eventos_.pop_front();
     revision_.fetch_add(1, std::memory_order_release);
 
     std::error_code error;
@@ -164,7 +165,7 @@ std::vector<EventoDiagnostico> RegistroDiagnosticos::ultimos(
 
 std::vector<EventoDiagnostico> RegistroDiagnosticos::todos() const {
     std::lock_guard<std::mutex> bloqueo(mutex_);
-    return eventos_;
+    return std::vector<EventoDiagnostico>(eventos_.begin(), eventos_.end());
 }
 
 RegistroDiagnosticos::Resumen RegistroDiagnosticos::resumen() const {
@@ -201,14 +202,9 @@ bool RegistroDiagnosticos::limpiarTodo() {
 
 bool RegistroDiagnosticos::insertarAntes(std::vector<EventoDiagnostico> eventos) {
     std::lock_guard<std::mutex> bloqueo(mutex_);
-    eventos.insert(eventos.end(), eventos_.begin(), eventos_.end());
-    eventos_ = std::move(eventos);
-    if (eventos_.size() > maximoEnMemoria_) {
-        eventos_.erase(eventos_.begin(),
-                       eventos_.begin() +
-                           static_cast<std::ptrdiff_t>(eventos_.size() -
-                                                       maximoEnMemoria_));
-    }
+    eventos_.insert(eventos_.begin(), std::make_move_iterator(eventos.begin()),
+                    std::make_move_iterator(eventos.end()));
+    while (eventos_.size() > maximoEnMemoria_) eventos_.pop_front();
     revision_.fetch_add(1, std::memory_order_release);
 
     std::error_code error;
@@ -253,18 +249,21 @@ std::vector<EventoDiagnostico> RegistroDiagnosticos::leerArchivo(
     std::ifstream entrada(archivo, std::ios::in | std::ios::binary);
     if (!entrada) return {};
 
-    std::vector<EventoDiagnostico> eventos;
+    // Cola con tope: cada evento nuevo que excede el límite saca al más viejo
+    // por el frente, sin desplazar los demás.
+    std::deque<EventoDiagnostico> eventos;
     std::string linea;
     while (std::getline(entrada, linea)) {
         if (linea.empty()) continue;
         try {
             eventos.push_back(deserializar(json::parse(linea)));
-            if (eventos.size() > limite) eventos.erase(eventos.begin());
+            if (eventos.size() > limite) eventos.pop_front();
         } catch (const json::exception&) {
             // Una línea truncada por cierre abrupto no invalida el historial.
         }
     }
-    return eventos;
+    return std::vector<EventoDiagnostico>(std::make_move_iterator(eventos.begin()),
+                                          std::make_move_iterator(eventos.end()));
 }
 
 std::string RegistroDiagnosticos::nombreNivel(NivelDiagnostico nivel) {

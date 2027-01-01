@@ -18,7 +18,7 @@ Rejilla de navegación 2.5D sobre el plano XZ: cada celda guarda su estado (bloq
 | `bool valida() const` | Devuelve `true` si la rejilla tiene dimensiones positivas y celdas cargadas. |
 | `bool hornear(PhysicsEngine & fisica,float minX,float minZ,float maxX,float maxZ,float tamCelda=0.65f,float radioAgente=0.40f,float alturaReferencia=0.0f)` | Construye la rejilla sobre el rectángulo indicado (tamaño de celda limitado a [0,25, 4] y hasta 256x256 celdas): por cada celda lanza un rayo vertical para hallar la altura del suelo y rayos horizontales en cruz a dos alturas, separados por `radioAgente`, para marcarla bloqueada o puerta, ignorando agentes dinámicos. Devuelve `false` si los límites no son finitos o no forman un rectángulo válido. |
 | `void configurarManual(float minX,float minZ,float tamCelda,int ancho,int alto,const std::vector<std::uint8_t> & estados,float altura=0.0f)` | Construye la rejilla con los estados de celda dados, todos a la misma altura, y calcula los costes de borde. Deja la rejilla vacía si las dimensiones o el tamaño de celda no son válidos o faltan estados. |
-| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Calcula un camino entre dos puntos del mundo con A* en ocho direcciones, sin cortar esquinas ni subir desniveles mayores a 1,15 m por celda; si no alcanza la meta usa la celda más cercana a ella. Suaviza la ruta por línea de vista y escribe hasta `maxPuntos` puntos en `outPuntos` sin incluir el de partida; devuelve la cantidad escrita, 0 si no hay camino. |
+| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Calcula un camino entre dos puntos del mundo con A* en ocho direcciones, sin cortar esquinas ni subir desniveles mayores a 1,15 m por celda; si no alcanza la meta usa la celda más cercana a ella. Suaviza la ruta por línea de vista y escribe hasta `maxPuntos` puntos en `outPuntos` sin incluir el de partida; devuelve la cantidad escrita, 0 si no hay camino. Reutiliza entre consultas los vectores de trabajo de la instancia. |
 | `int ancho() const` | Devuelve la cantidad de celdas en X. |
 | `int alto() const` | Devuelve la cantidad de celdas en Z. |
 | `float tamCelda() const` | Devuelve el tamaño de la celda en unidades del mundo. |
@@ -36,15 +36,15 @@ Rejilla de navegación 2.5D sobre el plano XZ: cada celda guarda su estado (bloq
 
 Estado de una celda de la rejilla: `Bloqueada`, `Libre` o `Puerta` (transitable con coste extra).
 
-## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
+### `struct NavGrid2D::NodoAbierto`
 
-### `struct NavGrid2D::buscarCamino::NodoPQ`
-
-Nodo de la cola de prioridad de A* en `buscarCamino`: coste estimado total `f` e índice de celda.
+Nodo de la lista abierta de A* en `buscarCamino`: coste estimado total `f` e índice de celda. La lista es un vector de la instancia ordenado como montículo con `std::greater`.
 
 | Función | Descripción |
 |---|---|
-| `bool operator >(const NodoPQ & o) const` | Compara dos nodos por su coste `f`; se usa para que la cola de prioridad entregue primero el de menor coste. |
+| `bool operator >(const NodoAbierto & o) const` | Compara dos nodos por su coste `f`; se usa para que el montículo entregue primero el de menor coste. |
+
+## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
 
 ### Funciones libres e internas
 

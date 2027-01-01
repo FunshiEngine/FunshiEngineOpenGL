@@ -28,6 +28,7 @@
 #include <glm/glm.hpp>
 
 #include "../../../Animacion/Esqueleto.h"
+#include "../../../Animacion/EvaluadorEsqueleto.h"
 #include "../../../Animacion/GrafoAnimacion.h"
 #include "../Nucleo/Component.h"
 
@@ -214,7 +215,14 @@ private:
     std::vector<glm::mat4> matricesHuesos_;
     std::vector<glm::mat4> matricesHuesosCompletas_;
     std::vector<glm::mat4> transformsGlobalesHuesos_;
+    // Copia del mapa nombre->hueso del ultimo esqueleto evaluado: la lee
+    // obtenerMatrizHueso entre cuadros. Se vuelve a copiar solo si el mapa del
+    // esqueleto evaluado es distinto.
     std::unordered_map<std::string, int> mapaHuesosCache_;
+    // Memoria de trabajo de EvaluadorEsqueleto y de la mascara de huesos
+    // ocultos, reutilizada entre cuadros.
+    EvaluadorEsqueleto::Memoria memoriaEvaluacion_;
+    std::vector<bool> nodoOculto_;
     // Dibujado desde la ultima actualizacion (arranca en true: el primer
     // cuadro siempre evalua la pose).
     mutable bool dibujado_ = true;

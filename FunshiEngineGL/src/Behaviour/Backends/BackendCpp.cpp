@@ -201,8 +201,11 @@ std::string BackendCpp::artefacto(const std::string& fuente,
     std::vector<std::string> dirsInclude;
     const std::string dirSrc = directorioSrcMotor();
     if (!dirSrc.empty()) dirsInclude.push_back(dirSrc);
+    // Dentro de una carga de scripts (CompiladorScriptsEscena) la huella de
+    // cada fuente se calcula una vez y la comparten la consulta de cache y la
+    // compilacion de todas sus instancias.
     const std::string version =
-        CacheArtefactosCpp::huellaVersionFuente(fuente, dirsInclude);
+        CacheArtefactosCpp::huellaVersionFuenteMemo(fuente, dirsInclude);
     return (std::filesystem::path(directorioCache()) /
             ("script_" + hashBase + "_" + version + "." + FUNSHI_ARTEFACTO_EXT))
         .string();

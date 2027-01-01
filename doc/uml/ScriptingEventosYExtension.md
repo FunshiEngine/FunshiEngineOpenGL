@@ -57,7 +57,7 @@ Ubicación: `src/Behaviour/Reflection/BehaviourReflection.{h,cpp}`, `BehaviourRe
 flowchart TD
     S1["1. Android? -> dlopen directo libfunshi_script_&lt;stem&gt;.so desde nativeLibraryDir"]
     S2["2. Desktop: ManifiestoScriptsPrecompilados::buscarArtefacto('cpp', versionRuntimeScript)<br/>Si existe: reutiliza handle en modulosPrecompilados sin compilar"]
-    S3["3. Clave de caché (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | compilador | flags | runtime=versionRuntimeScript))<br/>version = huellaVersionFuente(fuente, dirsInclude)<br/>(fnv1a64 recursivo del .cpp + todos los #include locales/SDK, profundidad máx. 32, máx. 256 archivos)"]
+    S3["3. Clave de caché (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | compilador | flags | runtime=versionRuntimeScript))<br/>version = huellaVersionFuenteMemo(fuente, dirsInclude)<br/>(una huella por fuente en cada paso de CompiladorScriptsEscena, con SesionHuellas)<br/>(fnv1a64 recursivo del .cpp + todos los #include locales/SDK, profundidad máx. 32, máx. 256 archivos)"]
     S4["4. Mutex por artefacto lockCompilacion(ruta):<br/>Si artefactoDisponible + sidecars (.strict_ok/.warnings) cumplen opciones -> saltar compilación"]
     S5["5. Compilar en tmp_&lt;id&gt;/modulo.&lt;ext&gt; vía Proceso::ejecutar / ejecutarConBloque(vcvars64 UTF-16)<br/>GCC/Clang: -std=c++17 -shared -fPIC -O2 -fno-gnu-unique<br/>MSVC: /LD /std:c++17 /O2 /MD[d] /EHsc /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO"]
     S6["6. Renombrar atómicamente a &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;version&gt;.&lt;ext&gt;"]

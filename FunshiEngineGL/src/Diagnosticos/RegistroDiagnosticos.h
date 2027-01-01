@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <chrono>
+#include <deque>
 #include <filesystem>
 #include <exception>
 #include <mutex>
@@ -103,7 +104,9 @@ private:
     std::string proyecto_;
     std::size_t maximoEnMemoria_;
     mutable std::mutex mutex_;
-    std::vector<EventoDiagnostico> eventos_;
+    // Cola acotada a maximoEnMemoria_: los eventos nuevos entran por el final
+    // y los mas viejos salen por el frente sin mover el resto.
+    std::deque<EventoDiagnostico> eventos_;
     std::unordered_map<std::string, std::chrono::steady_clock::time_point>
         ultimoPorClave_;
     std::atomic<std::uint64_t> revision_{0};

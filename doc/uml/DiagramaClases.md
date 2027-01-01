@@ -113,7 +113,7 @@ classDiagram
         #parentEntity: Entity*
         #childEntities: vector~Entity~
         #globalTransformCache: Transform
-        +addComponent(component)
+        +addComponent(component) bool
         +deleteComponent(component)
         +extractComponent(component) unique_ptr~Component~
         +getComponentByName(typeName) Component*
@@ -372,6 +372,7 @@ classDiagram
         +restoreSubtree(objs, parent) GameObject*
         +resolver(handle) GameObject*
         +getObjectByID(id) GameObject*
+        +cambiarId(obj, id) bool
     }
     class EditorController {
         -scene: SceneRegistry*
@@ -684,6 +685,7 @@ classDiagram
         +addRigidBody(body)
         +removeRigidBody(body)
         +tomarEventosContacto() vector~EventoContacto~
+        +tomarEventosContacto(salida)
         +raycast(...) ResultadoRaycast
         +fijarAvisoPasoFijo(cb)
     }

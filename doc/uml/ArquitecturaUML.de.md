@@ -150,7 +150,7 @@ Der Quellbaum ist in 41 funktionale Verzeichnisse sowie die Wurzel-Anwendungsein
 | `ImGui` | `ImGui/` | Integriertes Dear ImGui mit den Backends `imgui_impl_glfw` und `imgui_impl_opengl3` |
 | `Input` | `Input/{Acciones}` | `EditorInput`, `IEstadoInterfaz`, `EstadoOrbita`, `AtajosEditor`, `InputScripts`, `MapaAccionesJuego` (`InputActions.json`) |
  `Inspeccion` | `Inspeccion/` | Headless-API zur Inspektion und rückgängig machbaren Mutation (`IApiEscena` v1, `InspeccionEscena`, `CatalogoPropiedades` für 31 Komponenten, `TextoValor`) |
- `Localizacion` | `Localizacion/` | Positionstabelle `Textos.inc` (6 Sprachen × `Localizacion::kCantidadTextos` Einträge; bei 967 Einträgen pro Sprache 5802 Texte) mit O(1)-Zugriff und `static_assert` zur Kompilierungszeit |
+ `Localizacion` | `Localizacion/` | Positionstabelle `Textos.inc` (6 Sprachen × `Localizacion::kCantidadTextos` Einträge; bei 968 Einträgen pro Sprache 5808 Texte) mit O(1)-Zugriff und `static_assert` zur Kompilierungszeit |
 | `Matematicas` | `Matematicas/` | `StructVec3.h` (Header-only `vec3` und `vec2`, kompatibel mit C++-Skripten) |
 | `Mods` | `Mods/{Api,Carga,Formato}` | System für native `.fmod`-Mods (`ApiMod` v2, `ManifiestoMod`, `LectorZip` mit Anti-Zip-Slip, `GestorMods` mit topologischer Sortierung nach Kahn, `CargadorMods`, `RegistroPanelesMods`) |
 | `Navegacion` | `Navegacion/` | `NavGrid2D` (2.5D-Baking per Raycasts, Randkosten, A* in 8 Richtungen, String-Pulling-Glättung) |

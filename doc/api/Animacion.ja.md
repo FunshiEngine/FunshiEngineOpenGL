@@ -95,8 +95,12 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 
 | 関数 | 説明 |
 |---|---|
-| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | 階層を先行順に走査して `tiempoSegundos` におけるクリップを評価し、ボーンごとのスキニング行列（最大 `kMaxHuesos`）を `outMatrices` に書き込む。`outGlobalesHuesos` が渡された場合は各ボーンのグローバルな姿勢も保存する。クリップのインデックスが無効な場合はレストポーズを評価し、`ignorarRootMotion` ではルートボーンのレストポーズの平行移動を保持する。 |
-| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false)` | 2 つのクリップを評価し、[0, 1] に切り詰めた `factorBlend` に従って、そのローカルチャンネルを TRS ごとに（位置とスケールは線形補間、回転は slerp）ブレンドする。0 は A のみ、1 は B のみに相当する。両端の値や負のインデックスの場合は `evaluarPose` に委譲する。一方のクリップにチャンネルがないノードはレスト時の変換を使う。 |
+| `static void evaluarPose(const DatosEsqueleto & esqueleto,int indiceClip,float tiempoSegundos,bool bucle,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr)` | 階層を先行順に走査して `tiempoSegundos` におけるクリップを評価し、ボーンごとのスキニング行列（最大 `kMaxHuesos`）を `outMatrices` に書き込む。`outGlobalesHuesos` が渡された場合は各ボーンのグローバルな姿勢も保存する。クリップのインデックスが無効な場合はレストポーズを評価し、`ignorarRootMotion` ではルートボーンのレストポーズの平行移動を保持する。`memoria` を渡すと、新しく作る代わりにその作業用ベクターを再利用する。 |
+| `static void evaluarPoseConBlend(const DatosEsqueleto & esqueleto,int indiceClipA,float tiempoA,bool bucleA,int indiceClipB,float tiempoB,bool bucleB,float factorBlend,std::vector<glm::mat4> & outMatrices,std::vector<glm::mat4> * outGlobalesHuesos=nullptr,bool ignorarRootMotion=false,Memoria * memoria=nullptr)` | 2 つのクリップを評価し、[0, 1] に切り詰めた `factorBlend` に従って、そのローカルチャンネルを TRS ごとに（位置とスケールは線形補間、回転は slerp）ブレンドする。0 は A のみ、1 は B のみに相当する。両端の値や負のインデックスの場合は `evaluarPose` に委譲する。一方のクリップにチャンネルがないノードはレスト時の変換を使う。`memoria` を渡すと、新しく作る代わりにその作業用ベクターを再利用する。 |
+
+### `struct EvaluadorEsqueleto::Memoria`
+
+評価用の任意の作業メモリ。ノードのグローバル変換と、ノード名順（同名の場合はクリップ内の位置順）に並べたクリップ A と B のチャンネルを持つ。`AnimadorEsqueletico` のように頻繁に呼び出す側がこれを保持し、ベクターの容量を再利用する。呼び出し間で結果は保持しない。
 
 ## [`Animacion/EvaluadorEsqueleto.cpp`](../../FunshiEngineGL/src/Animacion/EvaluadorEsqueleto.cpp)
 
@@ -114,7 +118,8 @@ OpenGL にも ImGui にも依存しないエンジンのアニメーションロ
 | `TrsLocal descomponerMat4(const glm::mat4 & m)` | 4×4 行列を平行移動、スケール（各列の長さ）、回転（スケールを除いた列から得た正規化クォータニオン）に分解する。 |
 | `glm::mat4 componerMat4(const TrsLocal & trs)` | `TrsLocal` から、平行移動 × 回転 × スケールの順で 4×4 行列を合成する。 |
 | `TrsLocal muestrearCanal(const CanalHueso & canal,float ticks)` | `CanalHueso` の位置、回転、スケールのキーを `ticks` でサンプリングし、結果の `TrsLocal` を返す。デフォルトでは位置は 0、スケールは 1 である。 |
-| `std::unordered_map<std::string,const CanalHueso * > indexarCanales(const ClipEsqueletico * clip)` | ノード名から、クリップ内の対応する `CanalHueso` へのマップを構築する。`clip` が `nullptr` の場合は空のマップを返す。 |
+| `void indexarCanales(const ClipEsqueletico * clip,std::vector<std::pair<const std::string *,const CanalHueso * >> & indice)` | クリップのチャンネルをノード名順（同名の場合はクリップ内の位置順）に並べて `indice` に入れる（容量は再利用する）。`clip` が `nullptr` の場合は空にする。 |
+| `const CanalHueso * buscarCanal(const std::vector<std::pair<const std::string *,const CanalHueso * >> & indice,const std::string & nombre)` | `indice` を二分探索してノード `nombre` のチャンネルを探す。クリップにそのノードのチャンネルが複数ある場合は最後のものを返す。ない場合は `nullptr` を返す。 |
 | `int encontrarIndiceNodoRaizHueso(const DatosEsqueleto & esqueleto)` | ボーンを持つ祖先が 1 つもない、ボーンを持つ最初のノード（ボーン階層のルート）のインデックスを返す。存在しない場合は -1 を返す。 |
 
 ## [`Animacion/GeometriaGrafoAnimacion.h`](../../FunshiEngineGL/src/Animacion/GeometriaGrafoAnimacion.h)

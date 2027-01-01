@@ -20,13 +20,42 @@ Abstract base class of the editor's ImGui windows. Stores the internal name, the
 | `virtual ~GeneralUserInterface() = default` | Default virtual destructor. |
 | `void setNameGui(string nameGUI)` | Replaces the window's internal name. |
 | `void setStateGui(bool stateGUI)` | Changes the window's visibility state (open or closed). |
-| `string getNameGui() const` | Returns a copy of the window's internal name. |
+| `const string & getNameGui() const` | Returns a constant reference to the window's internal name. |
 | `bool getStateGui() const` | Returns the visibility state of the window. |
 | `ImGuiWindowFlags getFlagGui() const` | Returns the window's ImGui flags. |
 | `virtual void initGUI()` | Opens the window with `ImGui::Begin` using the translated title from `WindowNames::titulo`, the visibility state (which ImGui can set to `false` when closing it) and the flags. |
 | `virtual void contentGUI() = 0` | Pure virtual method: draws the panel content inside the open window. |
 | `virtual void printGUI() = 0` | Pure virtual method: draws the panel's whole window in the current frame. |
 | `virtual void endGUI()` | Closes the window with `ImGui::End`. |
+
+### [`GUI/RutasAbiertas.h`](../../FunshiEngineGL/src/GUI/RutasAbiertas.h)
+
+#### `class RutasAbiertas::FormaCacheada`
+
+Canonical form of the path open in a workspace: it is computed once and reused while the path stays the same.
+
+| Function | Description |
+|---|---|
+| `const std::filesystem::path & de(const std::string & ruta)` | Returns the canonical form of `ruta`; it computes it only the first time or when `ruta` differs from the previous one. |
+
+#### `class RutasAbiertas::Consulta`
+
+Compares a path with one or more open paths using the same rule as `coinciden`: the canonical form of the queried path is computed at most once and that of each open path comes from its `FormaCacheada`.
+
+| Function | Description |
+|---|---|
+| `explicit Consulta(const std::string & ruta)` | Prepares the query for `ruta`, which must stay alive while the query is used. |
+| `bool coincide(const std::string & abierta,FormaCacheada & formaAbierta)` | Returns `true` if the queried path and `abierta` name the same file (equal as text or with the same canonical form); `false` if `abierta` is empty. |
+
+#### Free and internal functions
+
+| Function | Description |
+|---|---|
+| `std::filesystem::path formaCanonica(const std::string & ruta)` | Returns the canonical form of `ruta` using `weakly_canonical` (resolves `.`, `..` and the symbolic links of the part that exists), or an empty path if it fails. |
+| `bool coinciden(const std::string & ruta,const std::string & abierta)` | Returns `true` if `ruta` and `abierta` name the same file: they are equal as text or have the same canonical form, also through symbolic links. An empty open path matches nothing. |
+| `bool coinciden(const std::string & ruta,const std::filesystem::path & formaRuta,const std::string & abierta,FormaCacheada & formaAbierta)` | Same as the previous one, with the canonical form of `ruta` already computed in `formaRuta` and that of `abierta` taken from `formaAbierta`. |
+| `void calcularFormas(const std::vector<std::string> & rutas,std::vector<std::filesystem::path> & formas)` | Replaces the contents of `formas` with the canonical form of each path in `rutas`, in the same order. |
+| `std::size_t formasCalculadas() noexcept` | Returns how many canonical forms have been computed since the process started. |
 
 ### [`GUI/WindowNames.h`](../../FunshiEngineGL/src/GUI/WindowNames.h)
 
@@ -290,7 +319,7 @@ Full-screen workspace for creating and editing animation state graphs (`.animgra
 | `bool guardarComo(const std::string & nombreBase)` | Creates the `Animaciones` folder if missing and writes the graph as `<nombre>.animgraph.json`, which becomes the open file. Returns `false` and shows the error if it fails. |
 | `void asignarAObjetoVinculado()` | Saves the graph if needed and assigns its relative path to the linked object's animator, marking it as modified; reports an error if there is no object or it has no animator. |
 | `GameObject * resolverObjetoVinculado() const` | Returns the scene object with the linked id, or `nullptr`. |
-| `void refrescarArchivosProyecto()` | Recursively traverses the assets root and rebuilds, sorted, the lists of graphs (`.animgraph.json`), clips (`.anim.json`) and textures (`.png`, `.jpg`, `.jpeg`, `.tga`). |
+| `void refrescarArchivosProyecto()` | Recursively walks the assets root and rebuilds, sorted, the lists of graphs (`.animgraph.json`), clips (`.anim.json`) and textures (`.png`, `.jpg`, `.jpeg`, `.tga`), and computes the canonical form of each graph, which the list uses to highlight the open one. |
 | `void dibujarBarraSuperior()` | Draws the bar with the graph's name and its change mark, the New, Save, add state, Center view and Assign to object buttons, and the status message. |
 | `void dibujarPanelIzquierdo(float ancho)` | Draws the left panel with the linked object selector, the filterable list of the project's graphs and the parameter editing, whose values also control the live preview. |
 | `void dibujarCanvasCentral()` | Draws the canvas with grid, zoom and pan, the transitions as arcs with a draggable handle, the Any State node and the state nodes with their ports, and handles dragging nodes, creating, selecting and deleting transitions and the context menu. |
@@ -413,7 +442,7 @@ Full-screen workspace for creating and editing PNG sprites pixel by pixel or spr
 | `bool guardarActual()` | If the open file keeps its name, overwrites the PNG and notifies its reload; otherwise, saves with `guardarComo`. Returns `false` and shows the error if the write fails. |
 | `bool guardarComo(const std::string & nombreBase)` | Creates the `Sprites` folder if missing, saves the canvas as `<nombre>.png`, leaves it as the open file and notifies the texture reload. Returns `false` and shows the error if it fails. |
 | `void notificarRecargaTextura(const std::string & rutaAbsoluta)` | Invalidates the texture in the texture manager by its absolute and relative path and invokes the stored sprite callback. |
-| `void refrescarArchivosProyecto()` | Recursively traverses the assets root and rebuilds, sorted, the list of `.png`, `.jpg`, `.jpeg`, `.bmp` and `.tga` images. |
+| `void refrescarArchivosProyecto()` | Recursively walks the assets root and rebuilds, sorted, the list of `.png`, `.jpg`, `.jpeg`, `.bmp` and `.tga` images, and computes the canonical form of each one, which the list uses to highlight the open one. |
 | `void sincronizarTexturaGpu()` | If the canvas version or size changed, updates its RGBA texture with nearest filtering in the render backend, recreating it when the dimensions change. |
 | `void liberarTexturaGpu()` | Destroys the canvas texture in the render backend and resets its dimensions and version. |
 | `void encuadrarEnCanvas(float canvasAncho,float canvasAlto)` | Computes an integer zoom (between 1 and 32) that makes the sprite fill 78 % of the canvas area and centers it. |
@@ -787,6 +816,17 @@ Rename modal shared by the tree and the content panel: stores the path of the it
 | `inline void publicarReubicacion(EditorEventBus * bus,const std::string & rutaAnterior,const std::string & rutaNueva)` | Publishes on the bus an `ArchivosReubicados` event with the previous path and the new one; does nothing if the bus is null. |
 | `inline bool ejecutar(FileManager * fileManager,EditorEventBus * bus,const std::string & ruta,const std::string & nombreNuevo)` | Renames the item at `ruta` to `nombreNuevo` with `FileManager::renombrar` and publishes the relocation on the bus. Returns `false` if the name is empty, the path does not change or the rename fails. |
 
+### [`GUI/FileManagerGUI/RevisionFiltroArbol.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/RevisionFiltroArbol.h)
+
+#### `class RevisionFiltroArbol`
+
+Decides when the file tree panel walks the folders again for the item counts, the subfolders and the search filter: when the tree was rescanned, when it is another tree, when the text changed or when the panel was not drawn in the previous frame.
+
+| Function | Description |
+|---|---|
+| `void invalidar() noexcept` | Marks that the tree changed: the next query asks to recompute. |
+| `bool necesitaRecalcular(const void * arbol,const char * filtro,int cuadro)` | Returns `true` if a recompute is needed in frame `cuadro` with that tree and filter (a null filter counts as empty), and records what was used for the next query. |
+
 ### [`GUI/FileManagerGUI/SoltarEnCarpeta.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/SoltarEnCarpeta.h)
 
 #### Free and internal functions
@@ -813,10 +853,10 @@ Tree panel of the file explorer, derived from `GeneralUserInterface`. Shows the 
 | `void contentGUI() override` | Refreshes the tree if the counter changed or there were external changes, applies the requested navigation, draws the bar with the create button and search, the root folder box with its tree of rows, and finally executes the deferred deletion, first releasing the selection if it was inside the deleted branch. |
 | `void endGUI() override` | Closes the ImGui window and restores the style. |
 | `void printGUI() override` | Draws the window every frame so that it keeps its position in the dock, and its content only if it is visible. |
-| `void refrescarArbol()` | Rescans the `FileManager` tree, takes the new tree, discards the queued deletion and records the change counter already processed. |
+| `void refrescarArbol()` | Rescans the `FileManager` tree, takes the new tree, discards the queued deletion, records the change counter already processed and marks the filter to be recomputed. |
 | `void aplicarNavegacionPendiente()` | Applies the navigation requested in the selection: resolves the path against the current tree, sets it as the current and visible folder, and expands all its parents. |
 | `TreeIG::RowResult drawFolderRow(File * element,bool wasOpen)` | Draws a folder row: selection background, arrow if it has subfolders (forced open when filtering), icon, name and item count. Clicking selects it, it can be dragged as a source and it receives dropped items. Returns whether the node was left open and whether it was toggled. |
-| `void prepararFiltro()` | Traverses the tree and computes, for each folder, the number of children and whether it has subfolders; with an active filter it marks as visible the folders that match and their parents, and if there are no matches it indicates so. |
+| `void prepararFiltro()` | If the tree or the search text changed, or the panel was not drawn in the previous frame, walks the tree and computes, for each folder, the number of children and whether it has subfolders; with an active filter it marks as visible the folders that match and their parents, and flags when there are no matches. If nothing changed, it keeps what was computed. |
 | `void menuCarpeta(Carpeta * carpeta)` | Draws a folder's context menu with options to rename and delete (except at the root) and to create a subfolder. |
 | `void destinoSoltar(Carpeta * carpeta)` | Makes the last item a drag target: shows a notice when hovering with a dragged path and, on drop, moves the item to the folder with `soltarEnCarpeta`. |
 | `void dibujarMenuCrear()` | Draws the create button menu for the selected folder (or the root): new folder or new script; the script is requested from the content panel, which is brought to the front. |
@@ -1137,6 +1177,7 @@ Collection of `PanelModInterface` windows for the panels registered by mods. It 
 | `PanelesModsInterface()` | Constructs the collection and immediately synchronizes it with the panel registry. |
 | `void printGUI()` | Synchronizes the collection with the registry and draws each panel. |
 | `std::vector<std::pair<std::string,std::string>> etiquetas() const` | Returns, for the windows menu, the (window key, visible title) pairs of all registered panels. |
+| `bool mismasEtiquetas(const std::vector<std::pair<std::string,std::string>> & etiquetas) const` | Returns `true` if `etiquetas` holds the same (window key, visible title) pairs, in the same order, as the registered panels, without building the list. |
 | `void sincronizar()` | Removes the wrappers whose panel is not in `RegistroPanelesMods` and creates a `PanelModInterface` for each registered panel that does not have one yet. |
 
 ## GUI/Navegacion
@@ -2169,7 +2210,9 @@ Interface of the editor's fixed strips, derived from `GeneralUserInterface`: the
 | `void setPanelEscenas(PanelEscenas * panel)` | Sets the scenes panel that the File menu uses to create and open scenes. |
 | `void setDimensionProyecto(bool dosD)` | Indicates whether the open project is 2D. |
 | `void setVentanas(const std::map<std::string,bool> & estados)` | Copies the open or closed state of each window shown by the Windows menu. |
+| `bool actualizarVentana(const std::string & nombre,bool abierta)` | Changes the open or closed state of a window the menu already knows without rebuilding the map; returns `false` if the window is not in the map. |
 | `void setPanelesMods(const std::vector<std::pair<std::string,std::string>> & paneles)` | Copies the list of panels contributed by mods (window key and visible label). |
+| `const std::vector<std::pair<std::string,std::string>> & panelesMods() const noexcept` | Returns the list of mod panels (window key and visible label) shown by the menu. |
 | `void setProyectoActual(const std::string & proyecto)` | Sets the active project and propagates it to the export dialog if it exists. |
 | `void setEspacioActivo(EspacioTrabajoEditor espacio)` | Sets the workspace that appears selected. |
 | `void setOnCambiarEspacio(std::function<void (EspacioTrabajoEditor)> cb)` | Sets the callback invoked when another workspace is chosen. |
@@ -2228,7 +2271,7 @@ Reusable widget that draws the scene hierarchy inside the active window: one row
 | `void applyDeferredOperations()` | Applies after the traversal, with undoable and grouped commands, the pending operations: reparent, apply a dropped file, clone a dragged component, create objects or interface elements, unnest to the root, empty the scene, delete and paste (duplicate and, if cut, delete the originals). |
 | `void resetState(bool limpiarNodosAbiertos=true)` | Discards pending pointers and operations, the current selection and the clipboard; if `limpiarNodosAbiertos`, it also forgets the open nodes. |
 | `void unbind()` | Cancels the event bus subscription, if any. |
-| `void dibujarDialogosModales()` | Draws the active dialog: change id (positive, or 0 for the root), rename, delete one or several objects, clear the scene or create a prefab, and on confirmation applies the change or leaves the operation deferred. |
+| `void dibujarDialogosModales()` | Draws the active dialog: change id (positive, or 0 for the root; with an id already used by another object the dialog stays open and shows the warning), rename, delete one or several objects, clear the scene or create a prefab, and on confirmation applies the change or leaves the operation deferred. |
 | `void manejarAtajos()` | With the window focused and no active field, saves the selection without descendants to the clipboard with Ctrl+C or Ctrl+X and, with Ctrl+V, schedules pasting it under the selected object or at the root. |
 | `static bool esDescendiente(GameObject * nodo,GameObject * ancestro)` | Returns `true` if `ancestro` appears among the parents of `nodo`. |
 | `void prepararFiltro()` | Traverses the tree once per frame to note the objects with children and, if there is a filter, the visible ones (those that match and their ancestors); marks whether there were no matches. |

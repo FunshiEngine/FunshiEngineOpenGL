@@ -100,6 +100,22 @@ struct ResultadoSeleccion {
     int porLimite = 0;
 };
 
+// Aviso de las luces con sombra que quedan fuera por el limite de mapas.
+// Responde si hay que avisar segun cuantas quedaron fuera en el cuadro: se
+// avisa cuando esa cantidad cambia y no es 0. Al volver a 0 se recuerda, asi
+// que la proxima vez que se pase el limite se vuelve a avisar.
+class AvisoLimiteProyectores {
+public:
+    bool debeAvisar(int porLimite) noexcept {
+        const bool avisar = porLimite > 0 && porLimite != ultimo_;
+        ultimo_ = porLimite;
+        return avisar;
+    }
+
+private:
+    int ultimo_ = 0;
+};
+
 // Elige los proyectores de sombra entre los candidatos (en orden, hasta el
 // limite) y calcula sus matrices. 'centroEscena' es el punto alrededor del que
 // se encuadra la luz direccional (lo que la camara mira). Con la caja de la

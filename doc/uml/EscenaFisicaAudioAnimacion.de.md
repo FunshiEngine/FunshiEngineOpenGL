@@ -80,7 +80,7 @@ classDiagram
     EditorController --> EventBus : veröffentlicht Änderungen
 ```
 
-- **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`indicePorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden.
+- **O(1)-Indizes von `SceneRegistry`**: nach `ObjetoHandle` (`indicePorHandle_`), nach Position im Baum (`posicionPorObjeto_`), nach ID (`indicePorId_`) und nach Tag (`indicePorEtiqueta_`, bei Bedarf aufgebaut); `idsLibres_` speichert die freigegebenen IDs, um sie aufsteigend wiederzuverwenden. `cambiarId()` ändert die ID eines registrierten Objekts, hält `indicePorId_`, `idsLibres_` und die höchste gesehene ID aktuell und lehnt IDs ab, die bereits ein anderes Objekt verwendet.
 - **`ObjetoEscena`**: Wurzel der Registrierung (`id = 0`, Name `Scene`), zusammen mit ihrer `PropiedadesEscena` erzeugt.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, vergeben aus dem atomaren Zähler `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state` und `dirty_`.
 - **`CatalogoComponentes`** (Singleton): 42 `DescriptorComponente`; `ComponentFactory` erzeugt jede Komponente anhand ihres persistierten Namens.
@@ -118,7 +118,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>relative Pfade zu src&lt;Proyecto&gt;/ (Mesh, 4 Texturen, scripts[],<br/>6 Skybox-Seiten, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["BBDDObjetos.txt in std::ios::binary öffnen (exaktes Look-Ahead)<br/>GuardCargaLote + ObjectN&lt;int&gt;.db validieren"]
-    L1 --> L2["loadEntity(): erkennt das Format FOB2 v2 oder das Format v1<br/>ComponentFactory::create(nombreSimpleTipo) + unbekannte per payloadLen überspringen<br/>onLoaded(owner) auf allen Komponenten nach Registrierung aufrufen"]
+    L1 --> L2["loadEntity(): erkennt das Format FOB2 v2 oder das Format v1<br/>ComponentFactory::create(nombreSimpleTipo) + unbekannte per payloadLen überspringen<br/>v2: Lesen jeder Komponente auf ihre payloadLen begrenzt (AdaptadorFlujo::LimitePayload)<br/>onLoaded(owner) auf allen Komponenten nach Registrierung aufrufen"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (Vorrang vor .db)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + Caches bereinigen"]
 ```
@@ -144,7 +144,7 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (vor den Skripten: die Klicks des Frames erreichen die Skripte im selben Frame)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. Reset oder Flanke von start?"}
-    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (kürzt Undo)<br/>-> inputScripts.avanzarFrame() und Rückkehr"]
+    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (kürzt Undo)<br/>-> inputScripts.avanzarFrame() und Rückkehr"]
     R_IN["Play-Start (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm oder tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Play-Ende (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (kürzt Undo)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (Umgebungslicht + Schwerkraft bei Änderung)"]
@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>und verwirft Paare statisch/kinematisch gegen statisch/kinematisch
     Note over PE: 3. Extrahiert Manifolds (Distanz <= 0.01f), markiert enSuelo (|normal.y|>0.5),<br/>   sortiert kanonische Paare (min, max), wählt größten Impuls,<br/>   vergleicht gegen contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: X-Sweep (Sweep-and-Prune) + Ebenenmaske + btCollisionWorld::contactPairTest<br/>für Paare, bei denen mindestens ein Collider keinen RigidBody besitzt (esSensor=true)
     GS->>EVT: notificarContacto() bei beiden Eigentümern + EventosScript::emitirColision()

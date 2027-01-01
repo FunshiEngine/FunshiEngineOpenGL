@@ -150,7 +150,7 @@ flowchart TD
 | `ImGui` | `ImGui/` | `imgui_impl_glfw` および `imgui_impl_opengl3` バックエンド付き統合 Dear ImGui |
 | `Input` | `Input/{Acciones}` | `EditorInput`、`IEstadoInterfaz`、`EstadoOrbita`、`AtajosEditor`、`InputScripts`、`MapaAccionesJuego`（`InputActions.json`） |
 | `Inspeccion` | `Inspeccion/` | 取り消し可能なヘッドレスインスペクション／変更 API（`IApiEscena` v1、`InspeccionEscena`、31 コンポーネントの `CatalogoPropiedades`、`TextoValor`） |
-| `Localizacion` | `Localizacion/` | 位置テーブル `Textos.inc`（6 言語 × `Localizacion::kCantidadTextos` エントリ。1 言語あたり 967 エントリで 5802 テキスト）、O(1) 参照およびコンパイル時 `static_assert` |
+| `Localizacion` | `Localizacion/` | 位置テーブル `Textos.inc`（6 言語 × `Localizacion::kCantidadTextos` エントリ。1 言語あたり 968 エントリで 5808 テキスト）、O(1) 参照およびコンパイル時 `static_assert` |
 | `Matematicas` | `Matematicas/` | `StructVec3.h`（C++ スクリプト互換のヘッダーオンリー `vec3` および `vec2`） |
 | `Mods` | `Mods/{Api,Carga,Formato}` | `.fmod` ネイティブ Mod システム（`ApiMod` v2、`ManifiestoMod`、Zip-slip 防止 `LectorZip`、Kahn トポロジカルソート `GestorMods`、`CargadorMods`、`RegistroPanelesMods`） |
 | `Navegacion` | `Navegacion/` | `NavGrid2D`（レイキャストによる 2.5D ベイク、エッジコスト、8 方向 A*、ストリングプリング平滑化） |

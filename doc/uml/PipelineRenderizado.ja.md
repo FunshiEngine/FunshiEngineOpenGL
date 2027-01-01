@@ -179,7 +179,7 @@ flowchart TD
     F1["1. GameScene::gameScene()<br/>LightSystem::collectLights() + 3D リスナー同期 + FrameContext"]
     F2["2. SceneRenderer::render() — CronometroEstadisticas と abrirPasadaEscena() を開始"]
     F3["3. PasadaSombras::ejecutar() (フレームあたり 1 回)<br/>最大 4 プロジェクター (平行+近傍) · 静的/動的 CacheSombras (copyDepthTarget) · インスタンシング + シャドウ LOD + テレイン"]
-    F4["4. dibujarViewportsPrevios()<br/>pintar==true の各 CameraComponent ごとに 400x250 FBO を描画"]
+    F4["4. dibujarViewportsPrevios()<br/>pintar==true の各 CameraComponent ごとに 400x250 FBO を描画（エディタのインターフェースがある場合のみ）"]
     F5["5. recogerResaltado() + PasadaEfectos (revisarArchivos 500ms + resolverEfectosComponentes)"]
     F6["6. メイン描画先のルーティング<br/>(エフェクト FBO / パネル FBO / 深度用 destinoVentana_ / ウィンドウ FBO)"]
 

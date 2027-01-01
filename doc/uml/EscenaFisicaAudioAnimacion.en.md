@@ -80,7 +80,7 @@ classDiagram
     EditorController --> EventBus : publishes changes
 ```
 
-- **`SceneRegistry` O(1) indices**: by `ObjetoHandle` (`indicePorHandle_`), by position in the tree (`posicionPorObjeto_`), by ID (`indicePorId_`), and by tag (`indicePorEtiqueta_`, built on demand); `idsLibres_` stores released IDs to reuse them from lowest to highest.
+- **`SceneRegistry` O(1) indices**: by `ObjetoHandle` (`indicePorHandle_`), by position in the tree (`posicionPorObjeto_`), by ID (`indicePorId_`), and by tag (`indicePorEtiqueta_`, built on demand); `idsLibres_` stores released IDs to reuse them from lowest to highest. `cambiarId()` changes the ID of a registered object keeping `indicePorId_`, `idsLibres_` and the maximum seen up to date, and rejects IDs already used by another object.
 - **`ObjetoEscena`**: root of the registry (`id = 0`, name `Scene`), created with its `PropiedadesEscena`.
 - **`GameObject`**: `ObjetoHandle` (`handleRuntime_`, assigned from the atomic counter `gSiguienteHandleRuntime`), `id`, `inputName[256]` (`kMaxNombre`), `tag_`, `state`, and `dirty_`.
 - **`CatalogoComponentes`** (singleton): 42 `DescriptorComponente`; `ComponentFactory` creates each component by its persisted name.
@@ -118,7 +118,7 @@ flowchart TD
     BIN --> MAN["ManifiestoAssets::guardar(SceneAssets.json v2)<br/>paths relative to src&lt;Proyecto&gt;/ (malla, 4 textures, scripts[],<br/>6 skybox faces, interfazHtml, uiTexturas[], particulasPerfil, particulasTextura, animacionClip, animacionGrafo)"]
 
     LOAD["GameScene::loadScene(pathTxt, semiPath)"] --> L1["Open BBDDObjetos.txt in std::ios::binary (exact look-ahead)<br/>GuardCargaLote + validate ObjectN&lt;int&gt;.db"]
-    L1 --> L2["loadEntity(): detects the FOB2 v2 format or the v1 format<br/>ComponentFactory::create(nombreSimpleTipo) + skip unknowns via payloadLen<br/>Invoke onLoaded(owner) on all components after registration"]
+    L1 --> L2["loadEntity(): detects the FOB2 v2 format or the v1 format<br/>ComponentFactory::create(nombreSimpleTipo) + skip unknowns via payloadLen<br/>v2: each component read bounded to its payloadLen (AdaptadorFlujo::LimitePayload)<br/>Invoke onLoaded(owner) on all components after registration"]
     L2 --> L3["PropiedadesEscenaRaiz::garantizar() + ManifiestoAssets::cargar() (precedence over .db)"]
     L3 --> L4["EditorController::registerSceneRigidBodies() + sanarRutasInexistentes() + purge caches"]
 ```
@@ -144,7 +144,7 @@ flowchart TD
     U4["4. actualizarInterfazNativa() (before scripts: the frame's clicks reach the scripts in the same frame)"]
     U5["5. sistemaParticulas.actualizar(dtParticulas) + emitirParticulas(dtParticulas)<br/>dtParticulas = start ? dtJuego : dt"]
     U6{"6. Reset or start edge?"}
-    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacion -> descartarHastaMarca (trims undo)<br/>-> inputScripts.avanzarFrame() and return"]
+    R_RST["Reset (resetSimulacionPendiente && start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion -> restaurarSnapshotSimulacionValidado -> descartarHastaMarca (trims undo)<br/>-> inputScripts.avanzarFrame() and return"]
     R_IN["Play Start (start && !previousStart): inicializarSimulacionEscena()<br/>capturarEstadoVentanaEditor -> reiniciarEstadoRuntimeV32 -> guardarSnapshotSimulacion (/dev/shm or tmp)<br/>-> syncGameObjectToPhysics -> sincronizarAudioPlay -> inyectarServiciosScript -> encolarScriptsIniciales"]
     R_OUT["Play End (previousStart && !start): restaurarEstadoVentanaEditorSiModificada -> reiniciarEstadoRuntimeV32<br/>-> limpiarRuntimeSimulacion(true) -> restaurarSnapshotSimulacion -> descartarHastaMarca (trims undo)<br/>-> eliminarSnapshotSimulacion"]
     U7["7. aplicarPropiedadesEscena() (ambient light + gravity if changed)"]
@@ -185,7 +185,7 @@ sequenceDiagram
     end
     Note over BW: FiltroCapasFisica: (groupA & maskB) && (groupB & maskA)<br/>and discards static/kinematic vs static/kinematic pairs
     Note over PE: 3. Extracts manifolds (dist <= 0.01f), marks enSuelo (|normal.y|>0.5),<br/>   orders canonical pairs (min, max), picks highest impulse,<br/>   diffs against contactosAnteriores_ -> Inicio / Persistencia / Fin
-    GS->>PE: tomarEventosContacto()
+    GS->>PE: tomarEventosContacto(eventosContactoCuadro_)
     GS->>DET: detectar(objetosFisica)
     Note over DET: X sweep-and-prune + layer mask + btCollisionWorld::contactPairTest<br/>for pairs where at least one Collider has no RigidBody (esSensor=true)
     GS->>EVT: notificarContacto() on both owners + EventosScript::emitirColision()

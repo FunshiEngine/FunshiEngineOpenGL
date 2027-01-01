@@ -24,7 +24,8 @@ Escena del motor usada por el editor y por el juego exportado (sin `GUIManager`)
 | `void limpiarDirtyEscena()` | Quita la marca de modificado de la raíz y de todos los objetos de la escena. |
 | `bool guardarSnapshotSimulacion()` | Guarda la escena en un directorio temporal nuevo (`/dev/shm`, el directorio temporal del sistema o junto a la escena) para restaurarla al detener o reiniciar la simulación, y recuerda la cámara activa. Devuelve `false` si no pudo crear un snapshot válido. |
 | `bool snapshotSimulacionDisponible() const` | Indica si existe un snapshot de simulación con índice y binarios válidos. |
-| `bool restaurarSnapshotSimulacion()` | Carga la escena desde el snapshot de simulación limpiando la interfaz de juego, las herramientas de canvas y las cachés del renderer, prepara la escena con la cámara activa guardada y conserva la selección y los nodos abiertos del árbol. Devuelve `false` si no hay snapshot válido. |
+| `bool restaurarSnapshotSimulacion()` | Valida el snapshot con `snapshotSimulacionDisponible` y lo restaura con `restaurarSnapshotSimulacionValidado`. Devuelve `false` si no hay snapshot válido. |
+| `bool restaurarSnapshotSimulacionValidado()` | Carga la escena desde el snapshot de simulación sin volver a validarlo, limpiando la interfaz de juego, las herramientas de canvas y las cachés del renderer, prepara la escena con la cámara activa guardada y conserva la selección y los nodos abiertos del árbol. La usa el reset, que valida el snapshot antes de detener los scripts. Devuelve `false` si no hay serializador. |
 | `void eliminarSnapshotSimulacion()` | Borra del disco el directorio del snapshot de simulación, si existe, y olvida sus rutas; informa por `stderr` si no se pudo borrar. |
 | `void conectarEscenasScript()` | Configura qué escenas están disponibles y publica a los scripts los servicios de escenas (solicitar cambio por nombre o índice, recargar, consultar la actual, llevar o mantener objetos entre escenas); también permite que el servidor de red pida cambios de escena. |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | Prepara la simulación al entrar en play o tras un cambio de escena: en un inicio de play guarda la marca de deshacer y el estado de cambios, inicia el catálogo de escenas y crea el snapshot (solo en el editor); luego sincroniza los cuerpos rígidos con sus objetos, arranca el audio, inyecta los servicios de scripts y encola la carga de scripts. |
@@ -400,7 +401,7 @@ Controlador de las operaciones del editor sobre la escena, que no posee el regis
 | `void registerSceneRigidBodies()` | Recorre todos los objetos de la escena, incluida la raíz, y reconstruye y registra en el mundo físico el cuerpo de los que tienen `RigidBody`; se usa después de cargar una escena. |
 | `void refreshRigidBody(GameObject * object)` | Reconstruye el cuerpo físico del objeto: invalida la forma de colisión cacheada, aplica las restricciones 2D si corresponde, quita el cuerpo viejo del mundo, crea uno nuevo y lo vuelve a agregar. No hace nada si el objeto no tiene `RigidBody`. |
 | `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | Pone al día la colisión de los terrenos de la lista: si cambió una región vuelve a registrar el cuerpo en el mundo y si cambió por completo lo reconstruye. Se llama una vez por frame. |
-| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | Reconstruye el cuerpo físico de los objetos de la lista cuyo `TilemapCollider` informa cambios en celdas, capas o formas de colisión. |
+| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | Reconstruye el cuerpo físico de los objetos de la lista cuyo `TilemapCollider` informa cambios en celdas, capas o formas de colisión. Si no hay ningún `TilemapCollider` vivo en el proceso, sale sin recorrer la lista. |
 | `GameObject * getSelectedObject() const` | Devuelve el objeto principal de la selección, o `nullptr` si no hay selección. |
 | `const std::vector<GameObject * > & getSeleccion() const` | Devuelve la selección múltiple en orden, que incluye al objeto principal cuando existe. |
 | `std::size_t cantidadSeleccion() const` | Devuelve la cantidad de objetos seleccionados. |
@@ -955,6 +956,7 @@ Intersección del rayo del ratón con un Canvas 3D: el objeto Canvas, el píxel 
 | `int modoDe(GameObject & canvas)` | Devuelve el modo del componente `Canvas` del objeto; `Pantalla` si no tiene Canvas o el valor guardado no es `Camara` ni `Mundo`. |
 | `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos)` | Devuelve los Canvas raíz de la escena en modo `Pantalla`, en el orden de dibujo de `RecolectorCanvas`. |
 | `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | Devuelve los Canvas raíz de la escena que se dibujan en 3D (modos `Camara` y `Mundo`), en el orden de dibujo de `RecolectorCanvas`. |
+| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena)` | Hace una sola recolección de `RecolectorCanvas` y la reparte con una partición estable: `pantalla` recibe los Canvas en modo `Pantalla` y `escena` los de `Camara` y `Mundo`, en el mismo orden que `recolectarPantalla` y `recolectar`. Reemplaza el contenido de ambos vectores y conserva su capacidad. |
 | `GameObject * camaraDe(GameObject & canvas,ListaDE<GameObject * > * objetos,GameObject * camaraJuego)` | Devuelve el objeto cuyo nombre coincide con la cámara indicada en el Canvas y que tiene `CameraComponent`; si el Canvas no nombra ninguna o no se encuentra, devuelve `camaraJuego`. |
 | `void tamano(GameObject & canvas,float anchoVista,float altoVista,float & ancho,float & alto)` | Calcula el tamaño en píxeles de la superficie del Canvas: la resolución de referencia (mínimo 1) en modo `Mundo` y el tamaño de la vista en los demás modos. |
 | `bool plano(GameObject & canvas,GameObject * camara,float anchoVista,float altoVista,PlanoCanvas & salida)` | Calcula en `salida` el plano del Canvas en el mundo: en modo `Mundo` a partir de la transformación global del objeto y en modo `Camara` delante de la cámara, a la distancia del Canvas y no más cerca que el plano cercano. Devuelve `false` si falta el Canvas, la cámara o la transformación, el tamaño es vacío o el plano no es válido. |
@@ -1021,8 +1023,8 @@ Cola de compilación de los scripts de la escena en dos fases por cuadro (mostra
 | `CompiladorScriptsEscena & operator =(const CompiladorScriptsEscena &) = delete` | Operador de asignación por copia eliminado: `CompiladorScriptsEscena` no se puede copiar. |
 | `void vincularEscena(SceneRegistry * registry,EventBus * events)` | Vincula el registro y el bus de eventos de la escena y se suscribe a los eventos de escena vaciada, objeto eliminado y cambio de estructura de componentes para invalidar entradas de la cola. |
 | `void desvincularEscena()` | Cancela la suscripción al bus de eventos y olvida el registro y el bus. |
-| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | Recorre los scripts de la escena que necesitan compilarse: carga en el mismo cuadro los que están en caché (o todos si `inmediato` es verdadero) y encola el resto con la carga aplazada. Reinicia los contadores y resultados y deja la compilación en curso si quedan entradas válidas. |
-| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | Fuera de simulación vacía la cola. En simulación, con la cola vacía busca scripts que necesiten compilarse (salvo en el runtime exportado); con entradas alterna por cuadro entre publicar el nombre del script actual y cargarlo, registrando el resultado y avanzando a la siguiente entrada válida. |
+| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | Recorre los scripts de la escena que necesitan compilarse: carga en el mismo cuadro los que están en caché (o todos si `inmediato` es verdadero) y encola el resto con la carga aplazada. Reinicia los contadores y resultados y deja la compilación en curso si quedan entradas válidas. Mientras dura la llamada mantiene abierta una `CacheArtefactosCpp::SesionHuellas`, de modo que la consulta de caché y la carga de todas las instancias de un fuente comparten una sola huella de includes. |
+| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | Fuera de simulación vacía la cola. En simulación, con la cola vacía busca scripts que necesiten compilarse (salvo en el runtime exportado); con entradas alterna por cuadro entre publicar el nombre del script actual y cargarlo, registrando el resultado y avanzando a la siguiente entrada válida. Cada paso mantiene abierta una `CacheArtefactosCpp::SesionHuellas` solo mientras dura la llamada. |
 | `void limpiarCola(ListaDE<GameObject * > * objs=nullptr)` | Quita el aplazamiento de carga de los scripts aún encolados que siguen siendo válidos y vacía la cola. |
 | `void descargarTodos(ListaDE<GameObject * > * objs)` | Vacía la cola, limpia todas las interfaces Kotlin y libera el comportamiento de cada `Script` de los objetos de la escena. |
 | `void notificarInicioPlay()` | Muestra el aviso de progreso durante el tiempo mínimo `kOverlayProgresoMin` y marca que al terminar debe mostrarse el resultado. |
@@ -1229,10 +1231,11 @@ Dueño de todos los `GameObject` de una escena: los guarda como `std::unique_ptr
 | `GameObject * createObject(std::unique_ptr<GameObject> object,GameObject * parent=nullptr)` | Toma la propiedad del objeto y lo inserta como hijo de `parent` (o de la raíz); si el árbol está vacío lo convierte en raíz. Asigna un id libre si el objeto tiene id 0 o retira su id de los libres, y devuelve el puntero sin propiedad, o `nullptr` si el objeto es nulo o el padre no está registrado. |
 | `int siguienteIdDisponible() const` | Devuelve sin reservarlo el menor id liberado o, si no hay, el siguiente id no usado a partir del máximo visto (mínimo 1). |
 | `int reservarSiguienteId()` | Toma y devuelve el menor id liberado o, si no hay, el siguiente id disponible, actualizando el máximo id visto. |
+| `bool cambiarId(GameObject * object,int nuevoId)` | Cambia el id de un objeto registrado y actualiza el índice por id: quita la entrada del id anterior si apunta al objeto, retira el id nuevo de los liberados y actualiza el máximo id visto; el id anterior no pasa a los liberados. Devuelve `true` si el objeto ya tenía ese id y `false` si el objeto no está registrado, el id es negativo o lo usa otro objeto. |
 | `bool replaceRoot(std::unique_ptr<GameObject> root)` | Vacía la escena y reemplaza la raíz por el objeto recibido, reiniciando todos los índices y contadores. Devuelve `false` si el objeto es nulo. |
 | `bool deleteObject(GameObject * object)` | Borra el objeto y su subárbol completo, liberando sus ids; si es la raíz, vacía la escena. Devuelve `false` si el objeto no está registrado. |
 | `bool deleteObjectByID(int id)` | Borra el objeto con el id dado y su subárbol. Devuelve `false` si no existe. |
-| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | Mueve el objeto para que sea hijo de `parent`; por defecto reescribe su transformación local para conservar la pose mundial. Devuelve `false` si alguno no está registrado, son el mismo objeto, el objeto es la raíz o `parent` es descendiente del objeto. |
+| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | Mueve el objeto para que sea hijo de `parent`; por defecto reescribe su transformación local para conservar la pose mundial. Si mueve el objeto incrementa la revisión estructural, de modo que el índice por etiqueta sigue el preorden nuevo. Devuelve `false` si alguno no está registrado, son el mismo objeto, el objeto es la raíz o `parent` es descendiente del objeto. |
 | `void clear()` | Vacía la escena: elimina el árbol, la vista, los índices, los ids liberados y todos los objetos, y crea una raíz por defecto nueva. |
 | `GameObject * getObjectByID(int id) const` | Devuelve el objeto con el id dado usando el índice por id y, si no está, recorriendo los objetos poseídos; devuelve `nullptr` si no existe. |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | Devuelve la lista de objetos con la etiqueta dada, reconstruyendo el índice por etiqueta solo si cambió la estructura o alguna etiqueta; devuelve una lista vacía si no hay coincidencias. |
@@ -1258,12 +1261,28 @@ Persistencia de escenas del motor. Guarda el árbol de `GameObject` como un índ
 
 ### [`Scenes/Serializacion/AdaptadorFlujo.h`](../../FunshiEngineGL/src/Scenes/Serializacion/AdaptadorFlujo.h)
 
+#### `struct AdaptadorFlujo::detalle::LimiteLectura`
+
+Fin del payload que acota las lecturas de `leer` sobre un flujo: el flujo al que se aplica y la posición absoluta donde termina el payload. Con flujo nulo no hay límite.
+
+#### `class AdaptadorFlujo::LimitePayload`
+
+Guarda RAII que, mientras vive, hace que `leer` sobre el flujo indicado copie solo hasta el fin del payload del componente (FOB2 v2) en lugar de hasta el final del flujo. Al destruirse restaura el límite anterior, así que se puede anidar.
+
+| Función | Descripción |
+|---|---|
+| `LimitePayload(const std::istream * flujo,std::streampos fin)` | Constructor: guarda el límite activo y fija `fin` como límite de las lecturas sobre `flujo`; con `flujo` nulo deja las lecturas sin límite. |
+| `~LimitePayload()` | Destructor: restaura el límite que estaba activo al construirse. |
+| `LimitePayload(const LimitePayload &) = delete` | Constructor de copia eliminado: `LimitePayload` no se puede copiar. |
+| `LimitePayload & operator =(const LimitePayload &) = delete` | Operador de asignación por copia eliminado: `LimitePayload` no se puede copiar. |
+
 #### Funciones libres e internas
 
 | Función | Descripción |
 |---|---|
 | `inline void escribir(std::ostream * archivo,const funshi::escena::Escritor & out)` | Vuelca al flujo de salida los bytes acumulados en el `Escritor`; no hace nada si el flujo es nulo o el escritor está vacío. |
-| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | Lee el resto del flujo desde la posición actual, lo decodifica con `decodificar(Lector&)` y deja el cursor justo después de lo consumido. Si el bloque está truncado o es inválido, mueve el flujo al final, lo marca con `failbit` y devuelve `false`. |
+| `inline LimiteLectura & limiteActual()` | Devuelve el límite de lectura activo en el hilo actual (variable `thread_local`). |
+| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | Lee desde la posición actual hasta el final del flujo o, si hay un `LimitePayload` activo para ese flujo, solo hasta el fin del payload; lo decodifica con `decodificar(Lector&)` y deja el cursor justo después de lo consumido. Si el bloque está truncado o es inválido, mueve el flujo al final, lo marca con `failbit` y devuelve `false`. |
 
 ### [`Scenes/Serializacion/ManifiestoAssets.h`](../../FunshiEngineGL/src/Scenes/Serializacion/ManifiestoAssets.h)
 

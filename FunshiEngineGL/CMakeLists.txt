@@ -844,9 +844,19 @@ endif()
 add_executable(banco-fisica EXCLUDE_FROM_ALL ${FUNSHI_TESTS_CI_DIR}/BancoFisica.cpp)
 target_link_libraries(banco-fisica PRIVATE funshi_engine)
 set_target_properties(banco-fisica PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+# Banco headless de escena: mide consultas por objeto, pasadas por cuadro y
+# guardado/carga sobre escenas sinteticas. Igual que banco-fisica: fuera de
+# "all" y sin add_test (la CI solo lo compila).
+add_executable(banco-escena EXCLUDE_FROM_ALL ${FUNSHI_TESTS_CI_DIR}/BancoEscena.cpp)
+target_link_libraries(banco-escena PRIVATE funshi_engine)
+set_target_properties(banco-escena PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
+if(WIN32)
+    target_link_libraries(banco-escena PRIVATE dbghelp)
+    target_compile_definitions(banco-escena PRIVATE _HAS_STD_BYTE=0)
+endif()
 
 add_executable(escena-serializacion-tests
-    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests12.cpp
+    ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests2.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests3.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests4.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests5.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests6.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests7.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests8.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests9.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests10.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests11.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests12.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests13.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests14.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests17.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests16.cpp ${FUNSHI_TESTS_CI_DIR}/SceneSerializationTests15.cpp
 )
 target_include_directories(escena-serializacion-tests PRIVATE
     ${SRC_DIR}
@@ -864,6 +874,27 @@ add_test(NAME escena-serializacion-tests COMMAND escena-serializacion-tests)
 # ese recorrido no avanza (cuelgue al seleccionar un objeto), la prueba no
 # vuelve y CTest la da por fallida por timeout en lugar de quedarse esperando.
 set_tests_properties(escena-serializacion-tests PROPERTIES TIMEOUT 60)
+
+# --- Pruebas headless de los invariantes de la escena ------------------------
+# Fijan lo que una optimizacion no puede cambiar: punteros estables a objetos y
+# componentes, orden de actualizacion por objeto, direccion del transform
+# global entre cuadros, bytes de FOB2 tras guardar y recargar y el refresco del
+# Color desde auxColor. Necesita funshi_engine, como escena-serializacion-tests.
+add_executable(invariantes-escena-tests
+    ${FUNSHI_TESTS_CI_DIR}/InvariantesEscenaTests.cpp ${FUNSHI_TESTS_CI_DIR}/InvariantesEscenaTests2.cpp
+)
+target_include_directories(invariantes-escena-tests PRIVATE
+    ${SRC_DIR}
+    ${CMAKE_SOURCE_DIR}/External
+    ${CMAKE_SOURCE_DIR}/External/imgui
+)
+target_link_libraries(invariantes-escena-tests PRIVATE funshi_engine)
+set_target_properties(invariantes-escena-tests PROPERTIES
+    CXX_STANDARD 17
+    CXX_STANDARD_REQUIRED ON
+    CXX_EXTENSIONS OFF
+)
+add_test(NAME invariantes-escena-tests COMMAND invariantes-escena-tests)
 
 add_executable(escena-recarga-externa-tests
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/escena_recarga_externa_tests.cpp
@@ -1242,7 +1273,7 @@ add_test(NAME impostor-tests COMMAND impostor-tests)
 # Comprueba cache estatico/dinamico de sombras, shaders custom por material,
 # transparencia/depthMask, mallas dinamicas y ApiScriptGameObject v19.
 add_executable(render-v45-tests
-    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp
+    ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests2.cpp ${FUNSHI_TESTS_CI_DIR}/RenderV45Tests3.cpp
 )
 target_include_directories(render-v45-tests PRIVATE
     ${SRC_DIR}
@@ -1282,6 +1313,8 @@ add_test(NAME exportacion-tests COMMAND exportacion-tests)
 if(WIN32)
     target_link_libraries(escena-serializacion-tests PRIVATE dbghelp)
     target_compile_definitions(escena-serializacion-tests PRIVATE _HAS_STD_BYTE=0)
+    target_link_libraries(invariantes-escena-tests PRIVATE dbghelp)
+    target_compile_definitions(invariantes-escena-tests PRIVATE _HAS_STD_BYTE=0)
     target_link_libraries(catalogo-componentes-tests PRIVATE dbghelp)
     target_compile_definitions(catalogo-componentes-tests PRIVATE _HAS_STD_BYTE=0)
     target_link_libraries(iconos-componentes-tests PRIVATE dbghelp)
@@ -1382,6 +1415,7 @@ endif()
 add_executable(tilemap-tests
     ${FUNSHI_TESTS_CI_DIR}/TilemapTests.cpp
     ${FUNSHI_TESTS_CI_DIR}/TilemapTests2.cpp
+    ${FUNSHI_TESTS_CI_DIR}/TilemapTests3.cpp
 )
 target_include_directories(tilemap-tests PRIVATE
     ${SRC_DIR}

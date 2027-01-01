@@ -18,7 +18,14 @@
 */
 #include "TypeUtils.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <mutex>
+#include <shared_mutex>
 #include <typeinfo>
+#include <unordered_map>
+#include <utility>
 
 #if defined(__GNUG__)
 #include <cxxabi.h>
@@ -72,6 +79,67 @@ std::string nombreSimpleTipo(const std::string& nombre) {
     return base;
 }
 
-std::string nombreSimpleTipo(const std::type_info& tipo) {
-    return nombreSimpleTipo(std::string(tipo.name()));
+namespace {
+
+// Cache global de nombres simples por tipo, indexada por el nombre crudo de
+// typeid() (el mismo criterio de igualdad que std::type_index en GCC). Se
+// guarda la copia del nombre crudo y no el type_info: el type_info de un tipo
+// definido en una biblioteca de scripts deja de existir al descargarla. Los
+// nodos de unordered_map no se mueven al crecer, asi que las referencias a la
+// clave y al nombre son estables. No se destruye nunca: puede consultarse
+// desde destructores de objetos estaticos al cerrar.
+struct CacheNombresTipo {
+    std::shared_mutex mutex;
+    std::unordered_map<std::string, std::string> nombres;
+};
+
+CacheNombresTipo& cacheNombresTipo() {
+    static CacheNombresTipo* cache = new CacheNombresTipo();
+    return *cache;
+}
+
+// Devuelve la entrada (nombre crudo, nombre simple) del tipo, calculandola la
+// primera vez.
+const std::pair<const std::string, std::string>& buscarOCalcularNombre(
+    const std::type_info& tipo) {
+    CacheNombresTipo& cache = cacheNombresTipo();
+    std::string crudo(tipo.name());
+    {
+        std::shared_lock<std::shared_mutex> lectura(cache.mutex);
+        auto it = cache.nombres.find(crudo);
+        if (it != cache.nombres.end()) return *it;
+    }
+    std::string simple = nombreSimpleTipo(crudo);
+    std::unique_lock<std::shared_mutex> escritura(cache.mutex);
+    return *cache.nombres.emplace(std::move(crudo), std::move(simple)).first;
+}
+
+// Atajo por hilo indexado por la direccion del type_info: evita el hash y el
+// bloqueo en las consultas repetidas. La entrada se confirma comparando el
+// nombre crudo guardado en la cache global con el del tipo consultado, de modo
+// que una direccion reutilizada por otro tipo (biblioteca descargada y otra
+// cargada en su lugar) no devuelve un nombre ajeno. Es de tamano fijo y
+// trivialmente destructible (sigue usable durante el cierre del hilo); una
+// colision solo reemplaza la entrada.
+struct EntradaAtajoNombre {
+    const std::type_info* tipo;
+    const char* crudo;
+    const std::string* nombre;
+};
+constexpr std::size_t kEntradasAtajoNombre = 64;
+thread_local EntradaAtajoNombre atajoNombres[kEntradasAtajoNombre] = {};
+
+} // namespace
+
+const std::string& nombreSimpleTipo(const std::type_info& tipo) {
+    const std::uintptr_t direccion = reinterpret_cast<std::uintptr_t>(&tipo);
+    EntradaAtajoNombre& entrada =
+        atajoNombres[(direccion >> 4) % kEntradasAtajoNombre];
+    if (entrada.tipo == &tipo && std::strcmp(entrada.crudo, tipo.name()) == 0)
+        return *entrada.nombre;
+    const auto& par = buscarOCalcularNombre(tipo);
+    entrada.tipo = &tipo;
+    entrada.crudo = par.first.c_str();
+    entrada.nombre = &par.second;
+    return par.second;
 }

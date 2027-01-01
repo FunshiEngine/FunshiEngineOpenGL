@@ -88,8 +88,18 @@ Static factory of scene objects that creates `SimpleObject` instances with a nam
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Creates a `SimpleObject` with the default name `Objeto N`, choosing the first free number in the tree of `raiz`. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Creates a `SimpleObject` with `nombre`; if it is in use in the tree of `raiz` it appends a numeric suffix starting at 2, and if it is empty it uses the default name `Objeto N`. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Creates an unnamed `SimpleObject`, for callers that name it right away, and advances the `Objeto N` counter just like `createSimpleObject(raiz)`, so later default names do not change. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Which names of the form `base` and `base N` are taken: whether the bare base is in use and the numbers N in use.
+
+| Function | Description |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Marks the base as taken if `nombre` equals `baseBuscada`, or adds its number if `nombre` is `baseBuscada N`; ignores empty names. |
+| `int primerLibreDesde(int desde)` | Sorts the numbers in use and returns the first N greater than or equal to `desde` whose `base N` is free. |
 
 #### Free and internal functions
 
@@ -98,6 +108,9 @@ Static factory of scene objects that creates `SimpleObject` instances with a nam
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Adds to `nombres` the non-empty names of `nodo` and its entire subtree. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Returns all non-empty names in the tree of `raiz`, which may be null. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Returns the first name `base N` that is not in use in the tree of `raiz`, starting to try from `contador`, and updates `contador` with the chosen number. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Returns `true` if `nombre` is exactly `base`, a space and a number greater than or equal to 1 written as `std::to_string` writes it (without sign or leading zeros), and stores that number in `sufijo`. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Records in `uso` the names of `nodo` and its whole subtree that are `base` or `base N`, without copying them. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Leaves `contador` at the same value as `porDefecto(base, contador, raiz)`, the first free `base N` from `contador`, without building the name or copying the tree's names. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ Sound source component: stores the clip path, the volume, the loop, autoplay on 
 | `void setReproduccionAutomatica(bool b)` | Indicates whether the clip plays automatically when entering play. |
 | `bool isEspacial() const` | Returns `true` if the sound is spatial (3D) and `false` if it is global (2D). |
 | `void setEspacial(bool b)` | Chooses between spatial sound (3D, `true`) and global sound (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | If the sound is spatial and is playing, sends to the engine the current global position of `owner` for the current handle; otherwise it does nothing. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | If the sound is spatial and is playing, sends to the engine the current global position of `owner` for the current handle; otherwise it does nothing. It only queues the position if it changed since the last one sent for the same handle and engine; after each `reproducir` or `detener` the next one is always sent. |
 | `void reproducir()` | Stops the previous playback and queues in the engine the playback of the clip with the configured volume and loop, storing the returned handle. If no engine is assigned it writes a warning to `std::cerr` and does not play. |
 | `void detener()` | Stops in the engine the sound of the current handle, if any, and marks the component as not playing. |
 | `bool isReproduciendo() const` | Returns `true` if the last playback obtained a valid handle and has not been stopped from the component. |
@@ -366,13 +379,18 @@ Abstract base collision component. Owns its Bullet shape, created only once on d
 | `void olvidarContacto(const Collider * otro)` | Removes `otro` from the contact list, for example when it leaves the physics world. |
 | `std::size_t cantidadContactos() const` | Returns the number of colliders in contact. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Returns the contacting collider at position `indice`, or `nullptr` if it is out of range. |
-| `Transform getGlobalTransform() const` | Returns by value the collider's global transform: the owner's global matrix multiplied by the local transform; without an owner it uses the parent's transform and, with neither, returns a copy of the local transform. |
+| `Transform getGlobalTransform() const` | Returns by value the collider's global transform: the owner's global matrix multiplied by the local transform; without an owner it uses the parent's transform and, with neither, returns a copy of the local transform. The owner's global transform is requested on every query; the composition goes through `componerConPadre`, which reuses the result if nothing changed. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Composes `padre` with the local transform and decomposes the matrix onto a new `Transform` (if it is not finite, the default value remains). If the path and the 10 values of the parent and of the local transform are, bit for bit, those of the previous query, it returns the stored copy without recomputing. |
 | `btCollisionShape * getCollisionShape()` | Returns the Bullet shape (non-owning), creating it with `createCollisionShape` the first time; if the derived class returns `nullptr`, it uses a `btSphereShape` of the current radius. The shape lives as long as the collider exists or until it is invalidated. |
 | `void invalidateCollisionShape()` | Destroys the cached Bullet shape so that it is rebuilt on the next `getCollisionShape`; whoever has a rigid body with that shape must rebuild it. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Pure virtual method: each derived class draws its wireframe with the given RGBA color, or the default green if null. |
 | `virtual bool soloEstatico() const` | Returns whether the shape only supports a static body (the `RigidBody` simulates it with mass 0); in the base class it returns `false`. |
 | `virtual bool isCollision(Collider * other)` | Returns `true` if the distance between the global positions of both colliders is less than the sum of their radii; returns `false` if `other` is null. |
 | `~Collider() = default` | Default virtual destructor, defined in the `.cpp` to destroy the wireframe line batch, the Bullet shape and the local transform. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Last global transform composed by the collider: whether it is valid, the path used (owner or parent transform), the 10 values of the parent and of the local transform in that computation, and the result.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +399,7 @@ Abstract base collision component. Owns its Bullet shape, created only once on d
 | Function | Description |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Returns `v` clamped to the range 0 to 1, or `defecto` if `v` is not finite. |
+| `void capturarTransform10(Transform * t,float out[10])` | Copies into `out` the 10 values read by `buildMatrixFromTransform`: translation (3), rotation as angle and axis (4) and scale (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +447,8 @@ Collider derived from the mesh of the owner's `Model` component. In convex mode 
 | `bool soloEstatico() const override` | Returns `true` in concave mode, because Bullet does not simulate triangle meshes on dynamic bodies. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Builds the shape from the owner's `Model`: in concave mode, a `btBvhTriangleMeshShape` with the mesh's non-degenerate triangles; in convex mode, a convex hull of the vertices, simplified according to the performance configuration. Returns `nullptr` without an owner, without a model or without valid triangles. |
 | `~MallaCollider()` | Frees the collision shape before the triangle mesh that the shape references. |
-| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the closed polyline of the convex hull's points; if the shape is not a hull, draws the model's bounding box or, without it, a box the size of the radius. |
+| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the closed polyline of the convex hull's points; if the shape is not a hull, draws the model's bounding box or, without it, a box the size of the radius. The hull lines are kept between draws and rebuilt only when the shape is rebuilt or the color changes; the box is built on every draw. |
+| `const LineBuilder * lineasDepuracion() const` | Returns the wireframe lines built in the last `dibujarCollider`, or `nullptr` if it has not been drawn yet. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +490,12 @@ Collider of the owner's `Tilemap` component: builds a compound shape with thin b
 
 | Function | Description |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Creates the collider with the given radius, parent transform and owner. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Creates the collider with the given radius, parent transform and owner. Adds the instance to the count of live `TilemapCollider` objects. |
+| `~TilemapCollider() override` | Removes the instance from the count of live `TilemapCollider` objects. |
+| `static int instanciasVivas()` | Returns the number of live `TilemapCollider` objects in the process; with 0, `EditorController::sincronizarTilemaps` does not walk the scene. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Creates a compound shape with a `btBoxShape` of half-depth 0.5 for each box and an extruded `btConvexHullShape` for each polygon of the tilemap, and stores the revision used; without a tilemap it returns the empty compound. |
-| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the edges of each box and of each extruded polygon of the tilemap; does nothing without an owner or without a tilemap. |
+| `void dibujarCollider(const float color[4]) override` | Draws at its global transform, with the given color or green, the edges of each box and of each extruded polygon of the tilemap; does nothing without an owner or without a tilemap. The lines are kept between draws and rebuilt only when the tilemap, its revision or the color change. |
+| `const LineBuilder * lineasDepuracion() const` | Returns the wireframe lines built in the last `dibujarCollider`, or `nullptr` if it has not been drawn yet. |
 | `bool sincronizar()` | If the tilemap revision changed since the last build, invalidates the collision shape and returns `true`; otherwise, returns `false`. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -1368,7 +1391,7 @@ Abstract base class of all components of a `GameObject`. Each derived class impl
 | `virtual ~Component()` | Empty virtual destructor. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Engine entry point for saving the component: forwards to `serializeComponent`. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Engine entry point for loading the component: forwards to `deserializeComponent`. |
-| `virtual void onLoaded(GameObject &)` | Hook invoked after loading all the object's components, to apply the state to the owner; the base implementation does nothing. |
+| `virtual void onLoaded(GameObject &)` | Hook to apply the state to the owner: when a scene is loaded it is invoked after loading and adding all the object's components, in reading order; when a prefab is instantiated, right after loading the component and before adding it; the base implementation does nothing. |
 | `virtual void onUpdate(GameObject &,float)` | Per-frame hook that `GameObject::update` invokes with the owner and the time delta; the base implementation does nothing. |
 
 #### Free and internal functions

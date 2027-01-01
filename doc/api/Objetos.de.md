@@ -88,8 +88,18 @@ Statische Fabrik für Szenenobjekte, die `SimpleObject` mit einem Namen erzeugt,
 |---|---|
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz=nullptr)` | Erstellt ein `SimpleObject` mit dem Standardnamen `Objeto N`, wobei die erste freie Nummer im Baum von `raiz` gewählt wird. |
 | `static std::unique_ptr<GameObject> createSimpleObject(const GameObject * raiz,const std::string & nombre)` | Erstellt ein `SimpleObject` mit `nombre`; ist der Name im Baum von `raiz` bereits vergeben, wird ein numerisches Suffix ab 2 angehängt, und ist er leer, wird der Standardname `Objeto N` verwendet. |
+| `static std::unique_ptr<GameObject> createSimpleObjectSinNombre(const GameObject * raiz)` | Erstellt ein unbenanntes `SimpleObject` für Aufrufer, die es sofort benennen, und erhöht den Zähler für `Objeto N` genauso wie `createSimpleObject(raiz)`, damit spätere Standardnamen gleich bleiben. |
 
 ### [`Objetos/NombreUnico.h`](../../FunshiEngineGL/src/Objetos/NombreUnico.h)
+
+#### `struct NombresUnicos::SufijosEnUso`
+
+Welche Namen der Form `base` und `base N` belegt sind: ob die bloße Basis verwendet wird und welche Zahlen N belegt sind.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void anotar(const char * nombre,const std::string & baseBuscada)` | Markiert die Basis als belegt, wenn `nombre` gleich `baseBuscada` ist, oder fügt seine Zahl hinzu, wenn `nombre` `baseBuscada N` lautet; leere Namen werden ignoriert. |
+| `int primerLibreDesde(int desde)` | Sortiert die belegten Zahlen und gibt das erste N größer oder gleich `desde` zurück, dessen `base N` frei ist. |
 
 #### Freie und interne Funktionen
 
@@ -98,6 +108,9 @@ Statische Fabrik für Szenenobjekte, die `SimpleObject` mit einem Namen erzeugt,
 | `inline void recolectar(const GameObject * nodo,std::vector<std::string> & nombres)` | Fügt `nombres` die nicht leeren Namen von `nodo` und seines gesamten Teilbaums hinzu. |
 | `inline std::vector<std::string> enUso(const GameObject * raiz)` | Gibt alle nicht leeren Namen des Baums von `raiz` zurück, das null sein kann. |
 | `inline std::string porDefecto(const std::string & base,int & contador,const GameObject * raiz)` | Gibt den ersten Namen `base N` zurück, der im Baum von `raiz` nicht verwendet wird, wobei ab `contador` probiert wird, und aktualisiert `contador` mit der gewählten Zahl. |
+| `inline bool sufijoNumerico(const char * nombre,const std::string & base,int & sufijo)` | Gibt `true` zurück, wenn `nombre` genau `base`, ein Leerzeichen und eine Zahl größer oder gleich 1 ist, geschrieben wie `std::to_string` sie schreibt (ohne Vorzeichen und führende Nullen), und legt diese Zahl in `sufijo` ab. |
+| `inline void anotarSubarbol(const GameObject * nodo,const std::string & base,SufijosEnUso & uso)` | Erfasst in `uso` die Namen von `nodo` und seinem gesamten Teilbaum, die `base` oder `base N` lauten, ohne sie zu kopieren. |
+| `inline void avanzarContador(const std::string & base,int & contador,const GameObject * raiz)` | Setzt `contador` auf denselben Wert wie `porDefecto(base, contador, raiz)`, das erste freie `base N` ab `contador`, ohne den Namen zu bilden oder die Namen des Baums zu kopieren. |
 
 ### [`Objetos/ObjetoEscena.h`](../../FunshiEngineGL/src/Objetos/ObjetoEscena.h)
 
@@ -266,7 +279,7 @@ Komponente für eine Klangquelle: speichert den Pfad des Clips, die Lautstärke,
 | `void setReproduccionAutomatica(bool b)` | Gibt an, ob der Clip beim Eintritt in Play automatisch abgespielt wird. |
 | `bool isEspacial() const` | Gibt `true` zurück, wenn der Sound räumlich (3D) ist, und `false`, wenn er global (2D) ist. |
 | `void setEspacial(bool b)` | Wählt zwischen räumlichem Sound (3D, `true`) und globalem Sound (2D, `false`). |
-| `void onUpdate(GameObject & owner,float deltaTime) override` | Ist der Sound räumlich und läuft er, wird die aktuelle globale Position von `owner` für das laufende Handle an die Engine gesendet; andernfalls geschieht nichts. |
+| `void onUpdate(GameObject & owner,float deltaTime) override` | Ist der Sound räumlich und läuft er, wird die aktuelle globale Position von `owner` für das laufende Handle an die Engine gesendet; andernfalls geschieht nichts. Die Position wird nur eingereiht, wenn sie sich seit der zuletzt für denselben Handle und dieselbe Engine gesendeten geändert hat; nach jedem `reproducir` oder `detener` wird die nächste immer gesendet. |
 | `void reproducir()` | Stoppt die vorherige Wiedergabe und reiht in der Engine die Wiedergabe des Clips mit der konfigurierten Lautstärke und Schleife ein, wobei das zurückgegebene Handle gespeichert wird. Ist keine Engine zugewiesen, wird eine Warnung in `std::cerr` geschrieben und nichts abgespielt. |
 | `void detener()` | Hält in der Engine den Sound des aktuellen Handles an, falls vorhanden, und markiert die Komponente als nicht spielend. |
 | `bool isReproduciendo() const` | Gibt `true` zurück, wenn die letzte Wiedergabe ein gültiges Handle erhalten hat und nicht von der Komponente angehalten wurde. |
@@ -366,13 +379,18 @@ Abstrakte Basiskomponente für Kollisionen. Besitzt ihre Bullet-Form, die einmal
 | `void olvidarContacto(const Collider * otro)` | Entfernt `otro` aus der Kontaktliste, zum Beispiel wenn er die Physikwelt verlässt. |
 | `std::size_t cantidadContactos() const` | Gibt die Anzahl der Collider in Kontakt zurück. |
 | `Collider * contactoEnIndice(std::size_t indice) const` | Gibt den berührenden Collider an der Position `indice` zurück oder `nullptr`, wenn sie außerhalb des Bereichs liegt. |
-| `Transform getGlobalTransform() const` | Gibt das globale Transform des Colliders als Wert zurück: die globale Matrix des Besitzers multipliziert mit dem lokalen Transform; ohne Besitzer wird das Transform des Elternobjekts verwendet und ohne beides eine Kopie des lokalen Transforms zurückgegeben. |
+| `Transform getGlobalTransform() const` | Gibt das globale Transform des Colliders als Wert zurück: die globale Matrix des Besitzers multipliziert mit dem lokalen Transform; ohne Besitzer wird das Transform des Elternobjekts verwendet und ohne beides eine Kopie des lokalen Transforms zurückgegeben. Das globale Transform des Besitzers wird bei jeder Abfrage angefordert; die Zusammensetzung läuft über `componerConPadre`, das das Ergebnis wiederverwendet, wenn sich nichts geändert hat. |
+| `Transform componerConPadre(int camino,Transform * padre) const` | Setzt `padre` mit dem lokalen Transform zusammen und zerlegt die Matrix in ein neues `Transform` (ist sie nicht endlich, bleibt der Standardwert). Stimmen der Pfad und die 10 Werte des Elternobjekts und des lokalen Transforms bitgenau mit der vorherigen Abfrage überein, wird die gespeicherte Kopie ohne Neuberechnung zurückgegeben. |
 | `btCollisionShape * getCollisionShape()` | Gibt die Bullet-Form zurück (nicht besitzend) und erstellt sie beim ersten Mal mit `createCollisionShape`; gibt die abgeleitete Klasse `nullptr` zurück, wird eine `btSphereShape` mit dem aktuellen Radius verwendet. Die Form lebt, solange der Collider existiert oder bis sie ungültig gemacht wird. |
 | `void invalidateCollisionShape()` | Zerstört die zwischengespeicherte Bullet-Form, damit sie beim nächsten `getCollisionShape` neu erstellt wird; wer einen Rigid Body mit dieser Form hat, muss ihn neu erstellen. |
 | `virtual void dibujarCollider(const float color[4]) = 0` | Rein virtuelle Methode: jede abgeleitete Klasse zeichnet ihr Wireframe mit der angegebenen RGBA-Farbe oder dem Standardgrün, wenn sie null ist. |
 | `virtual bool soloEstatico() const` | Gibt zurück, ob die Form nur einen statischen Körper zulässt (der `RigidBody` simuliert sie mit Masse 0); in der Basisklasse wird `false` zurückgegeben. |
 | `virtual bool isCollision(Collider * other)` | Gibt `true` zurück, wenn der Abstand zwischen den globalen Positionen beider Collider kleiner als die Summe ihrer Radien ist; gibt `false` zurück, wenn `other` null ist. |
 | `~Collider() = default` | Virtueller Standarddestruktor, im `.cpp` definiert, um den Linien-Batch des Wireframes, die Bullet-Form und den lokalen Transform zu zerstören. |
+
+#### `struct Collider::MemoTransformGlobal`
+
+Letztes vom Collider zusammengesetztes globales Transform: ob es gültig ist, der verwendete Pfad (Besitzer oder Transform des Elternobjekts), die 10 Werte des Elternobjekts und des lokalen Transforms bei dieser Berechnung und das Ergebnis.
 
 ### [`Objetos/Componentes/Colliders/Collider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/Collider.cpp)
 
@@ -381,6 +399,7 @@ Abstrakte Basiskomponente für Kollisionen. Besitzt ihre Bullet-Form, die einmal
 | Funktion | Beschreibung |
 |---|---|
 | `float acotarCanalColor(float v,float defecto)` | Gibt `v` begrenzt auf den Bereich 0 bis 1 zurück oder `defecto`, wenn `v` nicht endlich ist. |
+| `void capturarTransform10(Transform * t,float out[10])` | Kopiert nach `out` die 10 Werte, die `buildMatrixFromTransform` liest: Translation (3), Rotation als Winkel und Achse (4) und Skalierung (3). |
 
 ### [`Objetos/Componentes/Colliders/CubeCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/CubeCollider.h)
 
@@ -428,7 +447,8 @@ Vom Mesh der Komponente `Model` des Besitzers abgeleiteter Collider. Im konvexen
 | `bool soloEstatico() const override` | Gibt im konkaven Modus `true` zurück, weil Bullet keine Dreiecks-Meshes in dynamischen Körpern simuliert. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Erstellt die Form aus dem `Model` des Besitzers: im konkaven Modus eine `btBvhTriangleMeshShape` mit den nicht degenerierten Dreiecken des Meshs; im konvexen Modus eine konvexe Hülle der Vertices, vereinfacht gemäß der Leistungskonfiguration. Gibt ohne Besitzer, ohne Modell oder ohne gültige Dreiecke `nullptr` zurück. |
 | `~MallaCollider()` | Gibt die Kollisionsform vor dem Dreiecks-Mesh frei, auf das diese Form verweist. |
-| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die geschlossene Polylinie der Punkte der konvexen Hülle; ist die Form keine Hülle, wird die Bounding Box des Modells gezeichnet oder, ohne diese, eine Box in der Größe des Radius. |
+| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die geschlossene Polylinie der Punkte der konvexen Hülle; ist die Form keine Hülle, wird die Bounding Box des Modells gezeichnet oder, ohne diese, eine Box in der Größe des Radius. Die Linien der Hülle bleiben zwischen Zeichnungen erhalten und werden nur neu erstellt, wenn die Form neu erstellt wird oder sich die Farbe ändert; die Box wird bei jeder Zeichnung erstellt. |
+| `const LineBuilder * lineasDepuracion() const` | Gibt die beim letzten `dibujarCollider` erstellten Linien des Drahtgitters zurück, oder `nullptr`, wenn noch nicht gezeichnet wurde. |
 
 ### [`Objetos/Componentes/Colliders/TerrenoCollider.h`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TerrenoCollider.h)
 
@@ -470,9 +490,12 @@ Collider der Komponente `Tilemap` des Besitzers: baut eine zusammengesetzte Form
 
 | Funktion | Beschreibung |
 |---|---|
-| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Erzeugt den Collider mit dem angegebenen Radius, Eltern-Transform und Besitzer. |
+| `TilemapCollider(float radio,Transform * transformOfDadObject,GameObject * owner=nullptr)` | Erzeugt den Collider mit dem angegebenen Radius, Eltern-Transform und Besitzer. Zählt die Instanz zu den lebenden `TilemapCollider` hinzu. |
+| `~TilemapCollider() override` | Zieht die Instanz von der Anzahl lebender `TilemapCollider` ab. |
+| `static int instanciasVivas()` | Gibt die Anzahl lebender `TilemapCollider` im Prozess zurück; bei 0 durchläuft `EditorController::sincronizarTilemaps` die Szene nicht. |
 | `std::unique_ptr<btCollisionShape> createCollisionShape() override` | Erstellt eine zusammengesetzte Form mit einer `btBoxShape` der halben Tiefe 0,5 für jede Box und einer extrudierten `btConvexHullShape` für jedes Polygon der Tilemap und speichert die verwendete Revision; ohne Tilemap wird die leere zusammengesetzte Form zurückgegeben. |
-| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die Kanten jeder Box und jedes extrudierten Polygons der Tilemap; tut ohne Besitzer oder ohne Tilemap nichts. |
+| `void dibujarCollider(const float color[4]) override` | Zeichnet in ihrem globalen Transform mit der angegebenen Farbe oder in Grün die Kanten jeder Box und jedes extrudierten Polygons der Tilemap; tut ohne Besitzer oder ohne Tilemap nichts. Die Linien bleiben zwischen Zeichnungen erhalten und werden nur neu erstellt, wenn sich die Tilemap, ihre Revision oder die Farbe ändern. |
+| `const LineBuilder * lineasDepuracion() const` | Gibt die beim letzten `dibujarCollider` erstellten Linien des Drahtgitters zurück, oder `nullptr`, wenn noch nicht gezeichnet wurde. |
 | `bool sincronizar()` | Hat sich die Revision der Tilemap seit dem letzten Aufbau geändert, wird die Kollisionsform invalidiert und `true` zurückgegeben; andernfalls wird `false` zurückgegeben. |
 
 ### [`Objetos/Componentes/Colliders/TilemapCollider.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Colliders/TilemapCollider.cpp)
@@ -1368,7 +1391,7 @@ Abstrakte Basisklasse aller Komponenten eines `GameObject`. Jede abgeleitete Kla
 | `virtual ~Component()` | Leerer virtueller Destruktor. |
 | `void saveComponent(std::ostream * fileNamePathContentObject)` | Einstiegspunkt der Engine zum Speichern der Komponente: leitet an `serializeComponent` weiter. |
 | `void loadComponent(std::istream * fileNamePathContentObject)` | Einstiegspunkt der Engine zum Laden der Komponente: leitet an `deserializeComponent` weiter. |
-| `virtual void onLoaded(GameObject &)` | Hook, der nach dem Laden aller Komponenten des Objekts aufgerufen wird, um den Zustand auf den Besitzer anzuwenden; die Basisimplementierung bewirkt nichts. |
+| `virtual void onLoaded(GameObject &)` | Hook, um den Zustand auf den Besitzer anzuwenden: beim Laden einer Szene wird er nach dem Laden und Hinzufügen aller Komponenten des Objekts in Lesereihenfolge aufgerufen; beim Instanziieren eines Prefabs direkt nach dem Laden der Komponente und vor dem Hinzufügen; die Basisimplementierung bewirkt nichts. |
 | `virtual void onUpdate(GameObject &,float)` | Hook pro Frame, der `GameObject::update` mit dem Besitzer und dem Zeit-Delta aufruft; die Basisimplementierung bewirkt nichts. |
 
 #### Freie und interne Funktionen

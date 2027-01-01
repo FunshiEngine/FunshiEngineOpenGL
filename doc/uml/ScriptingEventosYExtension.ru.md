@@ -57,7 +57,7 @@ flowchart TD
 flowchart TD
     S1["1. Android? -> прямой dlopen libfunshi_script_&lt;stem&gt;.so из nativeLibraryDir"]
     S2["2. Desktop: ManifiestoScriptsPrecompilados::buscarArtefacto('cpp', versionRuntimeScript)<br/>Если найден: переиспользует handle в modulosPrecompilados без компиляции"]
-    S3["3. Ключ кэша (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | компилятор | флаги | runtime=versionRuntimeScript))<br/>version = huellaVersionFuente(fuente, dirsInclude)<br/>(рекурсивный fnv1a64 для .cpp + всех локальных/SDK #include, макс. глубина 32, макс. 256 файлов)"]
+    S3["3. Ключ кэша (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | компилятор | флаги | runtime=versionRuntimeScript))<br/>version = huellaVersionFuenteMemo(fuente, dirsInclude)<br/>(один отпечаток на исходник за каждый шаг CompiladorScriptsEscena, через SesionHuellas)<br/>(рекурсивный fnv1a64 для .cpp + всех локальных/SDK #include, макс. глубина 32, макс. 256 файлов)"]
     S4["4. Мьютекс на артефакт lockCompilacion(ruta):<br/>Если artefactoDisponible + sidecar-файлы (.strict_ok/.warnings) соответствуют опциям -> пропуск компиляции"]
     S5["5. Компиляция в tmp_&lt;id&gt;/modulo.&lt;ext&gt; через Proceso::ejecutar / ejecutarConBloque(vcvars64 UTF-16)<br/>GCC/Clang: -std=c++17 -shared -fPIC -O2 -fno-gnu-unique<br/>MSVC: /LD /std:c++17 /O2 /MD[d] /EHsc /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO"]
     S6["6. Атомарное переименование в &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;version&gt;.&lt;ext&gt;"]

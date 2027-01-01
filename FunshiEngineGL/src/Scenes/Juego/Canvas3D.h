@@ -48,6 +48,12 @@ std::vector<GameObject*> recolectarPantalla(ListaDE<GameObject*>* objetos);
 // en el orden del Canvas.
 std::vector<GameObject*> recolectar(ListaDE<GameObject*>* objetos);
 
+// Las dos listas anteriores con una sola recoleccion: `pantalla` recibe los
+// de Pantalla y `escena` los de Camara y Mundo, cada una en el orden del
+// Canvas. Reemplaza el contenido de ambas y conserva su capacidad.
+void recolectarPorModo(ListaDE<GameObject*>* objetos, std::vector<GameObject*>& pantalla,
+                       std::vector<GameObject*>& escena);
+
 // Objeto con la camara de un Canvas en modo Camara: el que nombra el
 // componente o, si no nombra ninguno (o no existe), `camaraJuego`.
 GameObject* camaraDe(GameObject& canvas, ListaDE<GameObject*>* objetos,

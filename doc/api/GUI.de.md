@@ -20,13 +20,42 @@ Abstrakte Basisklasse der ImGui-Fenster des Editors. Speichert den internen Name
 | `virtual ~GeneralUserInterface() = default` | Virtueller Standarddestruktor. |
 | `void setNameGui(string nameGUI)` | Ersetzt den internen Namen des Fensters. |
 | `void setStateGui(bool stateGUI)` | Ändert den Sichtbarkeitszustand (geöffnet oder geschlossen) des Fensters. |
-| `string getNameGui() const` | Gibt eine Kopie des internen Fensternamens zurück. |
+| `const string & getNameGui() const` | Gibt eine konstante Referenz auf den internen Fensternamen zurück. |
 | `bool getStateGui() const` | Gibt den Sichtbarkeitszustand des Fensters zurück. |
 | `ImGuiWindowFlags getFlagGui() const` | Gibt die ImGui-Flags des Fensters zurück. |
 | `virtual void initGUI()` | Öffnet das Fenster mit `ImGui::Begin` unter Verwendung des übersetzten Titels aus `WindowNames::titulo`, des Sichtbarkeitszustands (den ImGui beim Schließen auf `false` setzen kann) und der Flags. |
 | `virtual void contentGUI() = 0` | Rein virtuelle Methode: zeichnet den Inhalt des Panels im geöffneten Fenster. |
 | `virtual void printGUI() = 0` | Rein virtuelle Methode: zeichnet das vollständige Fenster des Panels im aktuellen Frame. |
 | `virtual void endGUI()` | Schließt das Fenster mit `ImGui::End`. |
+
+### [`GUI/RutasAbiertas.h`](../../FunshiEngineGL/src/GUI/RutasAbiertas.h)
+
+#### `class RutasAbiertas::FormaCacheada`
+
+Kanonische Form des in einem Arbeitsbereich geöffneten Pfads: Sie wird einmal berechnet und wiederverwendet, solange der Pfad gleich bleibt.
+
+| Funktion | Beschreibung |
+|---|---|
+| `const std::filesystem::path & de(const std::string & ruta)` | Gibt die kanonische Form von `ruta` zurück; sie wird nur beim ersten Mal oder wenn sich `ruta` vom vorherigen unterscheidet berechnet. |
+
+#### `class RutasAbiertas::Consulta`
+
+Vergleicht einen Pfad mit einem oder mehreren geöffneten Pfaden nach derselben Regel wie `coinciden`: Die kanonische Form des abgefragten Pfads wird höchstens einmal berechnet, die jedes geöffneten Pfads stammt aus seiner `FormaCacheada`.
+
+| Funktion | Beschreibung |
+|---|---|
+| `explicit Consulta(const std::string & ruta)` | Bereitet die Abfrage für `ruta` vor, das gültig bleiben muss, solange die Abfrage verwendet wird. |
+| `bool coincide(const std::string & abierta,FormaCacheada & formaAbierta)` | Gibt `true` zurück, wenn der abgefragte Pfad und `abierta` dieselbe Datei bezeichnen (als Text gleich oder mit derselben kanonischen Form); `false`, wenn `abierta` leer ist. |
+
+#### Freie und interne Funktionen
+
+| Funktion | Beschreibung |
+|---|---|
+| `std::filesystem::path formaCanonica(const std::string & ruta)` | Gibt die kanonische Form von `ruta` mit `weakly_canonical` zurück (löst `.`, `..` und die symbolischen Links des existierenden Teils auf) oder einen leeren Pfad, wenn es fehlschlägt. |
+| `bool coinciden(const std::string & ruta,const std::string & abierta)` | Gibt `true` zurück, wenn `ruta` und `abierta` dieselbe Datei bezeichnen: Sie sind als Text gleich oder haben dieselbe kanonische Form, auch über symbolische Links. Ein leerer geöffneter Pfad passt zu nichts. |
+| `bool coinciden(const std::string & ruta,const std::filesystem::path & formaRuta,const std::string & abierta,FormaCacheada & formaAbierta)` | Wie die vorige, wobei die kanonische Form von `ruta` bereits in `formaRuta` berechnet ist und die von `abierta` aus `formaAbierta` stammt. |
+| `void calcularFormas(const std::vector<std::string> & rutas,std::vector<std::filesystem::path> & formas)` | Ersetzt den Inhalt von `formas` durch die kanonische Form jedes Pfads aus `rutas`, in derselben Reihenfolge. |
+| `std::size_t formasCalculadas() noexcept` | Gibt zurück, wie viele kanonische Formen seit dem Start des Prozesses berechnet wurden. |
 
 ### [`GUI/WindowNames.h`](../../FunshiEngineGL/src/GUI/WindowNames.h)
 
@@ -290,7 +319,7 @@ Vollbild-Arbeitsbereich zum Erstellen und Bearbeiten von Animationszustandsgraph
 | `bool guardarComo(const std::string & nombreBase)` | Erstellt den Ordner `Animaciones`, falls er fehlt, und schreibt den Graphen als `<nombre>.animgraph.json`, das zur geöffneten Datei wird. Gibt `false` zurück und zeigt den Fehler an, wenn dies fehlschlägt. |
 | `void asignarAObjetoVinculado()` | Speichert den Graphen, falls nötig, und weist seinen relativen Pfad dem Animator des verknüpften Objekts zu, das als geändert markiert wird; meldet einen Fehler, wenn kein Objekt vorhanden ist oder es keinen Animator hat. |
 | `GameObject * resolverObjetoVinculado() const` | Gibt das Szenenobjekt mit der verknüpften ID zurück oder `nullptr`. |
-| `void refrescarArchivosProyecto()` | Durchläuft die Asset-Wurzel rekursiv und baut die sortierten Listen der Graphen (`.animgraph.json`), Clips (`.anim.json`) und Texturen (`.png`, `.jpg`, `.jpeg`, `.tga`) neu auf. |
+| `void refrescarArchivosProyecto()` | Durchläuft rekursiv die Asset-Wurzel und baut die Listen der Graphen (`.animgraph.json`), Clips (`.anim.json`) und Texturen (`.png`, `.jpg`, `.jpeg`, `.tga`) sortiert neu auf, und berechnet die kanonische Form jedes Graphen, mit der die Liste den geöffneten hervorhebt. |
 | `void dibujarBarraSuperior()` | Zeichnet die Leiste mit dem Namen des Graphen und seiner Änderungsmarkierung, den Schaltflächen Nuevo, Guardar, Zustand hinzufügen, Centrar vista und Asignar al objeto sowie der Statusmeldung. |
 | `void dibujarPanelIzquierdo(float ancho)` | Zeichnet das linke Panel mit der Auswahl des verknüpften Objekts, der filterbaren Liste der Graphen des Projekts und der Parameterbearbeitung, deren Werte auch die Live-Vorschau steuern. |
 | `void dibujarCanvasCentral()` | Zeichnet die Leinwand mit Raster, Zoom und Verschieben, die Übergänge als Bögen mit ziehbarem Griff, den Knoten Cualquier Estado und die Zustandsknoten mit ihren Ports und verwaltet das Ziehen von Knoten, das Erstellen, Auswählen und Löschen von Übergängen sowie das Kontextmenü. |
@@ -413,7 +442,7 @@ Vollbild-Arbeitsbereich zum Erstellen und Bearbeiten von PNG-Sprites Pixel für 
 | `bool guardarActual()` | Behält die geöffnete Datei ihren Namen, wird das PNG überschrieben und dessen Neuladen gemeldet; andernfalls wird mit `guardarComo` gespeichert. Gibt `false` zurück und zeigt den Fehler an, wenn das Schreiben fehlschlägt. |
 | `bool guardarComo(const std::string & nombreBase)` | Erstellt den Ordner `Sprites`, falls er fehlt, speichert die Leinwand als `<nombre>.png`, setzt sie als geöffnete Datei und meldet das Neuladen der Textur. Gibt `false` zurück und zeigt den Fehler an, wenn dies fehlschlägt. |
 | `void notificarRecargaTextura(const std::string & rutaAbsoluta)` | Invalidiert die Textur im Texturmanager anhand ihres absoluten und relativen Pfads und ruft den Callback für gespeicherte Sprites auf. |
-| `void refrescarArchivosProyecto()` | Durchläuft die Asset-Wurzel rekursiv und baut die sortierte Liste der Bilder `.png`, `.jpg`, `.jpeg`, `.bmp` und `.tga` neu auf. |
+| `void refrescarArchivosProyecto()` | Durchläuft rekursiv die Asset-Wurzel und baut die Liste der Bilder `.png`, `.jpg`, `.jpeg`, `.bmp` und `.tga` sortiert neu auf, und berechnet die kanonische Form jedes Bildes, mit der die Liste das geöffnete hervorhebt. |
 | `void sincronizarTexturaGpu()` | Haben sich Version oder Größe der Leinwand geändert, wird ihre RGBA-Textur mit Nearest-Filterung im Render-Backend aktualisiert und bei geänderten Abmessungen neu erstellt. |
 | `void liberarTexturaGpu()` | Zerstört die Leinwandtextur im Render-Backend und setzt ihre Abmessungen und Version zurück. |
 | `void encuadrarEnCanvas(float canvasAncho,float canvasAlto)` | Berechnet einen ganzzahligen Zoom (zwischen 1 und 32), bei dem das Sprite 78 % der Leinwandfläche einnimmt, und zentriert es. |
@@ -787,6 +816,17 @@ Vom Baum und vom Inhaltspanel gemeinsam genutztes Umbenennungs-Modal: speichert 
 | `inline void publicarReubicacion(EditorEventBus * bus,const std::string & rutaAnterior,const std::string & rutaNueva)` | Veröffentlicht im Bus ein Ereignis `ArchivosReubicados` mit dem vorherigen und dem neuen Pfad; bewirkt nichts, wenn der Bus null ist. |
 | `inline bool ejecutar(FileManager * fileManager,EditorEventBus * bus,const std::string & ruta,const std::string & nombreNuevo)` | Benennt das Element unter `ruta` mit `FileManager::renombrar` in `nombreNuevo` um und veröffentlicht die Verschiebung im Bus. Gibt `false` zurück, wenn der Name leer ist, den Pfad nicht ändert oder das Umbenennen fehlschlägt. |
 
+### [`GUI/FileManagerGUI/RevisionFiltroArbol.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/RevisionFiltroArbol.h)
+
+#### `class RevisionFiltroArbol`
+
+Entscheidet, wann das Panel des Dateibaums die Ordner erneut für die Elementanzahl, die Unterordner und den Suchfilter durchläuft: wenn der Baum neu gescannt wurde, wenn es ein anderer Baum ist, wenn sich der Text geändert hat oder wenn das Panel im vorherigen Frame nicht gezeichnet wurde.
+
+| Funktion | Beschreibung |
+|---|---|
+| `void invalidar() noexcept` | Markiert, dass sich der Baum geändert hat: Die nächste Abfrage verlangt eine Neuberechnung. |
+| `bool necesitaRecalcular(const void * arbol,const char * filtro,int cuadro)` | Gibt `true` zurück, wenn im Frame `cuadro` mit diesem Baum und diesem Filter neu berechnet werden muss (ein Null-Filter zählt als leer), und merkt sich das Verwendete für die nächste Abfrage. |
+
 ### [`GUI/FileManagerGUI/SoltarEnCarpeta.h`](../../FunshiEngineGL/src/GUI/FileManagerGUI/SoltarEnCarpeta.h)
 
 #### Freie und interne Funktionen
@@ -813,10 +853,10 @@ Baumpanel des Datei-Explorers, abgeleitet von `GeneralUserInterface`. Zeigt die 
 | `void contentGUI() override` | Aktualisiert den Baum, wenn sich der Zähler geändert hat oder externe Änderungen vorlagen, wendet die angeforderte Navigation an, zeichnet die Leiste mit Erstellen-Schaltfläche und Suche sowie die Box des Stammordners mit seinem Zeilenbaum und führt am Ende die verzögerte Löschung aus, wobei zuvor die Auswahl aufgehoben wird, falls sie im gelöschten Zweig lag. |
 | `void endGUI() override` | Schließt das ImGui-Fenster und stellt den Stil wieder her. |
 | `void printGUI() override` | Zeichnet das Fenster in jedem Frame, damit es seine Position im Dock behält, und seinen Inhalt nur, wenn es sichtbar ist. |
-| `void refrescarArbol()` | Scannt den Baum von `FileManager` erneut, übernimmt den neuen Baum, verwirft die in die Warteschlange gestellte Löschung und registriert den bereits verarbeiteten Änderungszähler. |
+| `void refrescarArbol()` | Scannt den Baum von `FileManager` erneut, übernimmt den neuen Baum, verwirft das eingereihte Löschen, merkt sich den bereits verarbeiteten Änderungszähler und markiert den Filter zur Neuberechnung. |
 | `void aplicarNavegacionPendiente()` | Wendet die in der Auswahl angeforderte Navigation an: löst den Pfad gegen den aktuellen Baum auf, setzt ihn als aktuellen und sichtbaren Ordner und klappt alle seine Elternordner auf. |
 | `TreeIG::RowResult drawFolderRow(File * element,bool wasOpen)` | Zeichnet die Zeile eines Ordners: Auswahlhintergrund, Pfeil, wenn er Unterordner hat (beim Filtern zwangsweise geöffnet), Symbol, Name und Anzahl der Elemente. Ein Klick wählt ihn aus, er kann als Quelle gezogen werden und nimmt abgelegte Elemente auf. Gibt zurück, ob der Knoten geöffnet blieb und ob er umgeschaltet wurde. |
-| `void prepararFiltro()` | Durchläuft den Baum und berechnet für jeden Ordner die Anzahl der Kinder und ob er Unterordner hat; bei aktivem Filter werden die übereinstimmenden Ordner und ihre Eltern als sichtbar markiert, und wenn es keine Treffer gibt, wird dies angezeigt. |
+| `void prepararFiltro()` | Wenn sich der Baum oder der Suchtext geändert hat oder das Panel im vorherigen Frame nicht gezeichnet wurde, durchläuft es den Baum und berechnet für jeden Ordner die Anzahl der Kinder und ob er Unterordner hat; bei aktivem Filter markiert es die passenden Ordner und ihre Eltern als sichtbar und zeigt an, wenn es keine Treffer gibt. Hat sich nichts geändert, behält es das Berechnete bei. |
 | `void menuCarpeta(Carpeta * carpeta)` | Zeichnet das Kontextmenü eines Ordners mit Optionen zum Umbenennen und Löschen (außer bei der Wurzel) und zum Erstellen eines Unterordners. |
 | `void destinoSoltar(Carpeta * carpeta)` | Macht das letzte Element zum Ablageziel: zeigt beim Überfahren mit einem gezogenen Pfad einen Hinweis an und verschiebt beim Ablegen das Element mit `soltarEnCarpeta` in den Ordner. |
 | `void dibujarMenuCrear()` | Zeichnet das Menü der Erstellen-Schaltfläche für den ausgewählten Ordner (oder das Stammverzeichnis): neuer Ordner oder neues Skript; das Skript wird beim Inhaltspanel angefordert, das in den Vordergrund geholt wird. |
@@ -1137,6 +1177,7 @@ Sammlung von `PanelModInterface`-Fenstern für die von den Mods registrierten Pa
 | `PanelesModsInterface()` | Konstruiert die Sammlung und synchronisiert sie sofort mit dem Panel-Register. |
 | `void printGUI()` | Synchronisiert die Sammlung mit dem Register und zeichnet jedes Panel. |
 | `std::vector<std::pair<std::string,std::string>> etiquetas() const` | Gibt für das Fenstermenü die Paare (Fensterschlüssel, sichtbarer Titel) aller registrierten Panels zurück. |
+| `bool mismasEtiquetas(const std::vector<std::pair<std::string,std::string>> & etiquetas) const` | Gibt `true` zurück, wenn `etiquetas` dieselben Paare (Fensterschlüssel, sichtbarer Titel) in derselben Reihenfolge wie die registrierten Panels enthält, ohne die Liste aufzubauen. |
 | `void sincronizar()` | Entfernt die Wrapper, deren Panel nicht in `RegistroPanelesMods` ist, und erstellt ein `PanelModInterface` für jedes registrierte Panel, das noch keines hat. |
 
 ## GUI/Navegacion
@@ -2169,7 +2210,9 @@ Oberfläche der festen Leisten des Editors, abgeleitet von `GeneralUserInterface
 | `void setPanelEscenas(PanelEscenas * panel)` | Setzt das Szenen-Panel, das das Menü Datei zum Erstellen und Öffnen von Szenen verwendet. |
 | `void setDimensionProyecto(bool dosD)` | Gibt an, ob das geöffnete Projekt 2D ist. |
 | `void setVentanas(const std::map<std::string,bool> & estados)` | Kopiert den geöffneten oder geschlossenen Zustand jedes Fensters, das das Menü Fenster anzeigt. |
+| `bool actualizarVentana(const std::string & nombre,bool abierta)` | Ändert den geöffneten oder geschlossenen Zustand eines Fensters, das das Menü bereits kennt, ohne die Map neu aufzubauen; gibt `false` zurück, wenn das Fenster nicht in der Map ist. |
 | `void setPanelesMods(const std::vector<std::pair<std::string,std::string>> & paneles)` | Kopiert die Liste der von den Mods beigesteuerten Panels (Fensterschlüssel und sichtbare Beschriftung). |
+| `const std::vector<std::pair<std::string,std::string>> & panelesMods() const noexcept` | Gibt die Liste der Mod-Panels (Fensterschlüssel und sichtbare Beschriftung) zurück, die das Menü anzeigt. |
 | `void setProyectoActual(const std::string & proyecto)` | Setzt das aktive Projekt und gibt es an den Exportdialog weiter, falls dieser existiert. |
 | `void setEspacioActivo(EspacioTrabajoEditor espacio)` | Setzt den Arbeitsbereich, der als ausgewählt erscheint. |
 | `void setOnCambiarEspacio(std::function<void (EspacioTrabajoEditor)> cb)` | Setzt den Callback, der beim Wählen eines anderen Arbeitsbereichs aufgerufen wird. |
@@ -2228,7 +2271,7 @@ Wiederverwendbares Widget, das die Szenenhierarchie innerhalb des aktiven Fenste
 | `void applyDeferredOperations()` | Wendet nach dem Durchlauf mit rückgängig machbaren und gruppierten Befehlen die ausstehenden Operationen an: neu zuordnen, eine abgelegte Datei anwenden, eine gezogene Komponente klonen, Objekte oder Oberflächenelemente erzeugen, auf die Wurzel entschachteln, die Szene leeren, löschen und einfügen (duplizieren und, falls ausgeschnitten wurde, die Originale löschen). |
 | `void resetState(bool limpiarNodosAbiertos=true)` | Verwirft die ausstehenden Zeiger und Operationen, die laufende Auswahl und die Zwischenablage; wenn `limpiarNodosAbiertos`, werden auch die geöffneten Knoten vergessen. |
 | `void unbind()` | Kündigt das Abonnement des Ereignisbusses, falls vorhanden. |
-| `void dibujarDialogosModales()` | Zeichnet den aktiven Dialog: ID ändern (positiv oder 0 für die Wurzel), umbenennen, ein oder mehrere Objekte löschen, die Szene leeren oder ein Prefab erstellen, und wendet bei Bestätigung die Änderung an oder belässt die Operation verzögert. |
+| `void dibujarDialogosModales()` | Zeichnet den aktiven Dialog: ID ändern (positiv oder 0 für die Wurzel; bei einer ID, die bereits ein anderes Objekt verwendet, bleibt der Dialog offen und zeigt den Hinweis), umbenennen, ein oder mehrere Objekte löschen, die Szene leeren oder ein Prefab erstellen, und wendet bei Bestätigung die Änderung an oder belässt die Operation verzögert. |
 | `void manejarAtajos()` | Bei fokussiertem Fenster und ohne aktives Feld wird die Auswahl ohne Nachkommen mit Strg+C oder Strg+X in der Zwischenablage gespeichert und mit Strg+V das Einfügen unter dem ausgewählten Objekt oder in der Wurzel eingeplant. |
 | `static bool esDescendiente(GameObject * nodo,GameObject * ancestro)` | Gibt `true` zurück, wenn `ancestro` unter den Eltern von `nodo` vorkommt. |
 | `void prepararFiltro()` | Durchläuft den Baum einmal pro Frame, um die Objekte mit Kindern und, wenn ein Filter vorhanden ist, die sichtbaren (die übereinstimmenden und ihre Vorfahren) zu vermerken; markiert, ob es keine Treffer gab. |

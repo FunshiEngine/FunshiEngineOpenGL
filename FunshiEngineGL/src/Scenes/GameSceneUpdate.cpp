@@ -100,7 +100,9 @@ void GameScene::update(float value) {
         MotorScript::restaurarEstadoVentanaEditorSiModificada();
         MotorScript::reiniciarEstadoRuntimeV32();
         limpiarRuntimeSimulacion();
-        if (restaurarSnapshotSimulacion()) {
+        // El snapshot ya se valido al entrar al reset: se restaura sin
+        // recorrer otra vez el indice y los binarios.
+        if (restaurarSnapshotSimulacionValidado()) {
             if (marcaUndoSimulacionValida_ && editorController &&
                 editorController->getGestorComandos()) {
                 editorController->getGestorComandos()->descartarHastaMarca(
@@ -258,8 +260,11 @@ void GameScene::update(float value) {
                         : nullptr;
             }
         };
-        std::vector<EventoContacto> eventosContacto =
-            phisics->tomarEventosContacto();
+        // Buffer de eventos de la escena, tomado prestado durante el reparto
+        // y devuelto vacio al final: conserva su capacidad entre cuadros.
+        std::vector<EventoContacto> eventosContacto;
+        eventosContacto.swap(eventosContactoCuadro_);
+        phisics->tomarEventosContacto(eventosContacto);
         if (!detectorColisionesSinCuerpo_) {
             detectorColisionesSinCuerpo_ =
                 std::make_unique<DetectorColisionesSinCuerpo>();
@@ -274,8 +279,11 @@ void GameScene::update(float value) {
 
             // Emitir evento global de colision a cualquier script suscrito,
             // sin requerir que el receptor pertenezca a ninguno de los dos
-            // GameObjects involucrados.
-            if (evento.colliderA && evento.colliderB) {
+            // GameObjects involucrados. Sin suscripciones a colisiones no se
+            // arman los datos del evento (se consulta por contacto: un oyente
+            // de notificar puede suscribirse en el mismo cuadro).
+            if (evento.colliderA && evento.colliderB &&
+                EventosScript::global().hayOyentesDeColision()) {
                 GameObject* ownerA = evento.colliderA->getOwner();
                 GameObject* ownerB = evento.colliderB->getOwner();
                 const bool aValido =
@@ -310,6 +318,8 @@ void GameScene::update(float value) {
                 }
             }
         }
+        eventosContacto.clear();
+        eventosContactoCuadro_.swap(eventosContacto);
     }
 
     // Sincronizar la fisica de vuelta a los GameObjects del mundo

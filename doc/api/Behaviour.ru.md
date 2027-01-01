@@ -225,7 +225,8 @@ C++-обёртка для скриптов над игровыми данным�
 | `bool desuscribir(std::int64_t id)` | Удаляет подписку с этим id и освобождает её, откладывая освобождение, если её слушатель выполняется. Возвращает `false`, если id не положителен или не существует. |
 | `void quitarDe(Dueno dueno)` | Удаляет и освобождает все подписки `dueno`; при `nullptr` удаляет все. |
 | `std::size_t oyentes(Dueno dueno=nullptr) const` | Возвращает количество подписок `dueno` или общее количество, если он равен `nullptr`. |
-| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Возвращает количество подписок на указанное событие или общее количество, если имя пусто. |
+| `std::size_t oyentesDeEvento(const std::string & nombreEvento) const` | Возвращает количество подписок на указанное событие или общее количество, если имя пусто. Берёт значение из счётчика по имени события, не обходя подписки. |
+| `bool hayOyentesDeColision() const` | Возвращает `true`, если хотя бы одна подписка слушает `ColisionInicio`, `ColisionPersistencia` или `ColisionFin`. Сцена проверяет это перед тем, как собирать данные каждого столкновения. |
 | `bool publicarPersonalizado(const std::string & nombre,const std::string & datos,void * emisor=nullptr)` | Синхронно генерирует пользовательское событие с полезной нагрузкой `datos` и необязательным отправителем. Возвращает `false`, если имя пусто или это зарезервированное событие движка. |
 | `void emitirMotor(const Datos & datos)` | Генерирует копию события с источником `Motor`; ничего не делает, если имя пустое. Предназначена только для подсистем движка. |
 | `void emitirColision(int tipoContacto,const DatosColision & colision)` | Формирует и генерирует событие столкновения, соответствующее типу контакта (от 1 до 3), с заданными данными; игнорирует неизвестные типы. |
@@ -234,6 +235,8 @@ C++-обёртка для скриптов над игровыми данным�
 | `static bool coincide(const Filtro & filtro,const Datos & datos)` | Возвращает `true`, если событие удовлетворяет фильтру: имя совпадает, фильтруемый объект (если он задан) является источником или одним из объектов столкновения, а фильтруемые теги совпадают с тегами столкновения в любом порядке. Если в фильтре есть теги, событие, не являющееся столкновением, не совпадает. |
 | `void emitirInterno(const Datos & datos)` | Берёт в порядке id активные подписки, соответствующие событию, и вызывает каждого слушателя с установленным текущим владельцем `TareasScript`, перехватывая и регистрируя их исключения и освобождая тех, кто был удалён во время своего вызова. Отбрасывает генерацию с сообщением в `std::cerr`, если достигнута максимальная глубина 16. |
 | `void soltar(const std::shared_ptr<Suscripcion> & s)` | Помечает подписку как неактивную и, если её слушатель не выполняется, удаляет его и вызывает его `liberar`; иначе освобождение происходит по завершении текущего вызова. |
+| `void sumarAlConteo(const std::string & nombreEvento)` | Добавляет одну подписку к счётчику по имени события, который используют `oyentesDeEvento` и `hayOyentesDeColision`. |
+| `void restarDelConteo(const std::string & nombreEvento)` | Вычитает одну подписку из счётчика события и удаляет запись, когда он доходит до нуля. |
 
 #### `enum EventosScript::Origen`
 
@@ -502,7 +505,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 | `const ScriptServices * tablaServicios()` | Возвращает статическую таблицу `ScriptServices` (версия 32), которую движок внедряет в скрипты; почти все её функции обёрнуты `GuardiaHiloScript` и действуют только из главного потока, тогда как функции задач можно вызывать из любого потока. |
 | `void inyectarServiciosScript(AudioEngine * audio,SceneRegistry * escena,InputScripts * input,PhysicsEngine * fisica=nullptr,EditorController * editor=nullptr,EstadoInterfaces * interfaces=nullptr,SistemaParticulas * particulas=nullptr,bool (* fijarCamara)(void * contexto,GameObject * camara)=nullptr,void * contextoCamara=nullptr)` | Подключает сервисы скриптов к подсистемам сцены (аудио, реестр, ввод, физика, редактор, интерфейсы, частицы и callback камеры). При отключении с нулевыми аудио, сценой и вводом останавливает звуки скриптов и снимает экранные эффекты; без сцены отбрасывает запросы объектов и навигационную сетку. |
 | `void inyectarEscenasScript(const ServiciosEscenasScript * servicios)` | Копирует callback сцен, которые будут использовать сервисы скриптов; при `nullptr` отключает их. |
-| `void procesarPeticionesObjetos()` | Применяет в конце кадра накопленные скриптами запросы: вставляет новые объекты (регистрируя их `RigidBody` в физике), добавляет ожидающие компоненты, соблюдая, что коллайдер должен быть один, а тело требует коллайдер, и уничтожает помеченные объекты. Без редактора или сцены отбрасывает все запросы. |
+| `void procesarPeticionesObjetos()` | Применяет в конце кадра накопленные скриптами запросы: вставляет новые объекты (регистрируя их `RigidBody` в физике), добавляет ожидающие компоненты, соблюдая, что коллайдер должен быть один, а тело требует коллайдер, и уничтожает помеченные объекты. Без редактора или сцены отбрасывает все запросы. Новые объекты вставляются в пакетном режиме: плоское представление сцены перестраивается один раз, до применения компонентов и удалений. |
 | `void esperarGuardadosUsuarioPendientes()` | Блокирует вызывающий поток, пока счётчик выполняющихся асинхронных сохранений не достигнет 0; используется при остановке Play и перед остановкой общего пула. |
 | `bool cierreJuegoSolicitado()` | Возвращает, запросил ли скрипт закрытие игры, не потребляя запрос. |
 | `bool consumirSolicitudCierreJuego()` | Возвращает, был ли запрос на закрытие игры, и удаляет его в той же атомарной операции. |
@@ -547,7 +550,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 | `void * objetoDeCollider(const void * collider)` | Возвращает `GameObject`, владеющий указываемым `Collider`, или `nullptr`, если коллайдер нулевой. |
 | `float rotacionEje(void * objeto,int indice)` | Возвращает компонент `indice` вращения «угол-ось» `Transform`: индекс 0 — угол, преобразованный в радианы, а 1–3 — компоненты оси; 0, если `Transform` нет. |
 | `float escalaEje(void * objeto,int indice)` | Возвращает компоненту `indice` локального масштаба `Transform` или 1, если у объекта нет `Transform`. |
-| `void imprimirConsola(const char * texto)` | Выводит текст в `std::cout` с префиксом `[script]` и регистрирует его как диагностическое событие уровня «информация» модуля `Script`; игнорирует нулевые тексты. |
+| `void imprimirConsola(const char * texto)` | Выводит текст в `std::cout` с префиксом `[script]` и переводом строки, не сбрасывая буфер, и регистрирует его как диагностическое событие уровня «информация» модуля `Script`; игнорирует нулевые тексты. |
 | `EmisorParticulas * emisorDe(const void * objeto)` | Возвращает компонент `EmisorParticulas` объекта или `nullptr`, если его нет. |
 | `bool emisorActivoObjeto(const void * objeto)` | Возвращает `true`, если эмиттер частиц объекта активен; `false`, если эмиттера нет. |
 | `bool emisorEstablecerActivoObjeto(void * objeto,bool activo)` | Включает или выключает эмиттер частиц объекта. Возвращает `false`, если эмиттера нет. |
@@ -912,7 +915,7 @@ C++-обёртка для скриптов над сетевыми сервис�
 
 | Функция | Описание |
 |---|---|
-| `std::string nombreLibrePara(const std::string & base,std::vector<std::string> & tomados)` | Возвращает имя на основе `base`, отсутствующее в `tomados`, используя `ClonadorObjetos::nombreLibre`, которая также добавляет выбранное имя в список. |
+| `std::string nombreLibrePara(const std::string & base)` | Возвращает `base`, если его не использует ни один объект сцены и ни одно ожидающее добавление скриптов, а иначе `base N` с первым свободным N ≥ 1 (тот же результат, что и у `ClonadorObjetos::nombreLibre`), отмечая занятые суффиксы без копирования имён. |
 | `std::vector<std::string> nombresTomados()` | Возвращает имена, используемые в сцене, а также имена объектов, созданных скриптами и ещё ожидающих попадания в сцену. |
 | `bool encolarComponente(GameObject * o,std::unique_ptr<Component> componente)` | Ставит компонент в очередь на добавление к объекту в конце кадра. Возвращает `false`, если нет редактора или сцены, объект не принадлежит сцене или компонент равен null. |
 | `bool componentePendiente(GameObject * o,bool collider)` | Возвращает `true`, если для объекта уже поставлен в очередь коллайдер (при истинном `collider`) или `RigidBody` (при ложном `collider`). |
@@ -1095,7 +1098,7 @@ Backend-ы языков скриптов движка. Каждый backend ре
 | `void llamarDetener(ComportamientoCargado & comportamiento,GameObject * owner) override` | Вызывает `onStop` экземпляра с защитой от исключений. |
 | `void llamarContacto(ComportamientoCargado & comportamiento,GameObject * owner,Collider * propio,Collider * otro,TipoContacto tipo) override` | Вызывает `onCollisionEnter`, `onCollisionStay` или `onCollisionExit` в зависимости от `tipo` с защитой от исключений; ничего не делает, если поведение недопустимо или уже дало сбой. |
 | `static std::string hashBaseArtefacto(const std::string & fuente)` | Возвращает в шестнадцатеричном виде 64-битный хеш FNV-1a канонического пути исходного файла, компилятора, его флагов и версии среды выполнения скриптов. |
-| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Возвращает путь к артефакту в папке кэша, образованный из `hashBase` и отпечатка версии исходника и его include движка, с расширением библиотеки платформы. |
+| `static std::string artefacto(const std::string & fuente,const std::string & hashBase)` | Возвращает путь к артефакту в папке кэша, образованный из `hashBase` и отпечатка версии исходника и его include движка (вычисленного через `huellaVersionFuenteMemo`), с расширением библиотеки платформы. |
 | `static std::string compiladorRuta()` | Возвращает компилятор C++, используемый для скриптов, для отображения в строке состояния редактора. |
 | `static std::string cacheDir()` | Возвращает папку кэша артефактов скриптов. |
 
@@ -1624,6 +1627,21 @@ RAII-страж кадра локальных ссылок JNI: `abrir` поме
 
 Глобальное состояние кэша артефактов C++, защищённое mutex: mutex компиляции на каждый путь артефакта, количество активных загрузок на артефакт, последний артефакт для каждого базового хеша и базовый хеш каждого артефакта.
 
+#### `struct CacheArtefactosCpp::MemoHuellas`
+
+Мемо отпечатков версий на сеанс загрузки, защищённое мьютексом: количество открытых сеансов, поколение, которое меняется при открытии первого сеанса и закрытии последнего, и уже вычисленные отпечатки по исходнику и каталогам include.
+
+#### `class CacheArtefactosCpp::SesionHuellas`
+
+RAII-страж, который открывает сеанс мемо отпечатков при создании и закрывает его при уничтожении; сеансы могут быть вложенными.
+
+| Функция | Описание |
+|---|---|
+| `SesionHuellas()` | Конструктор: открывает сеанс через `abrirSesionHuellas`. |
+| `~SesionHuellas()` | Деструктор: закрывает сеанс через `cerrarSesionHuellas`. |
+| `SesionHuellas(const SesionHuellas &) = delete` | Копирующий конструктор удалён: `SesionHuellas` не копируется. |
+| `SesionHuellas & operator =(const SesionHuellas &) = delete` | Удалённый оператор копирующего присваивания: `SesionHuellas` нельзя копировать. |
+
 #### Свободные и внутренние функции
 
 | Функция | Описание |
@@ -1634,6 +1652,10 @@ RAII-страж кадра локальных ссылок JNI: `abrir` поме
 | `inline bool extraerIncludeDeLinea(const std::string & linea,std::string & rutaOut,bool & esComillasOut)` | Если строка является директивой `#include` с кавычками или угловыми скобками, записывает включаемый путь в `rutaOut`, указывает в `esComillasOut`, используются ли кавычки, и возвращает `true`; иначе возвращает `false`. |
 | `inline void acumularHuellaArchivoRec(const std::filesystem::path & archivo,const std::vector<std::string> & dirsInclude,std::unordered_set<std::string> & visitados,std::uint64_t & h,int profundidad)` | Накапливает в `h` размер и содержимое файла и рекурсивно — каждого include, разрешаемого в его папке (только в кавычках) или в `dirsInclude`. Посещает каждый файл один раз и ограничивается 32 уровнями и 256 файлами. |
 | `inline std::string huellaVersionFuente(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | Возвращает в шестнадцатеричном виде отпечаток исходного файла и всех include, которые можно из него разрешить, так что он меняется при изменении любого из этих файлов. |
+| `inline MemoHuellas & memoHuellas()` | Возвращает единственный (статический) экземпляр `MemoHuellas`. |
+| `inline void abrirSesionHuellas()` | Открывает сеанс мемо; при открытии первого очищает мемо и меняет поколение. |
+| `inline void cerrarSesionHuellas()` | Закрывает сеанс мемо; при закрытии последнего очищает мемо и меняет поколение, поэтому следующая загрузка снова читает файлы. |
+| `inline std::string huellaVersionFuenteMemo(const std::string & fuente,const std::vector<std::string> & dirsInclude={})` | То же, что `huellaVersionFuente`, но при открытом сеансе вычисляет отпечаток каждого исходника и каталогов include только один раз и повторно использует его до закрытия последнего сеанса; без сеанса вычисляет его всегда. Вычисление выполняется без захвата мьютекса. |
 | `inline EstadoRegistro & registro()` | Возвращает единственный (статический) экземпляр `EstadoRegistro`. |
 | `inline std::shared_ptr<std::mutex> lockCompilacion(const std::string & artefactoPath)` | Возвращает общий mutex, связанный с путём артефакта, создавая его при отсутствии, чтобы сериализовать компиляцию одного и того же артефакта между потоками. |
 | `inline void registrarCarga(const std::string & hashBase,const std::string & artefactoPath,const std::string & dirCache)` | Учитывает одну активную загрузку артефакта, регистрирует его как последний для его базового хеша и удаляет из папки кеша остальные артефакты этого базового хеша, которые не загружены. |

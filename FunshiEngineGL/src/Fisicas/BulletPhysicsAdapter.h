@@ -94,6 +94,7 @@ public:
     void addRigidBody(RigidBody* body) override;
     void removeRigidBody(RigidBody* body) override;
     std::vector<EventoContacto> tomarEventosContacto() override;
+    void tomarEventosContacto(std::vector<EventoContacto>& salida) override;
     void fijarGravedad(float x, float y, float z) override;
     void gravedad(float& x, float& y, float& z) const override;
     ResultadoRaycast raycast(float ox, float oy, float oz,

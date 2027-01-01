@@ -24,7 +24,8 @@
 | `void limpiarDirtyEscena()` | ルートとシーン内のすべてのオブジェクトから変更済みマークを取り除く。 |
 | `bool guardarSnapshotSimulacion()` | シミュレーションの停止または再開時に復元するため、シーンを新しい一時ディレクトリー（`/dev/shm`、システムの一時ディレクトリー、またはシーンの隣）に保存し、アクティブカメラを記憶する。有効なスナップショットを作成できなかった場合は `false` を返す。 |
 | `bool snapshotSimulacionDisponible() const` | 有効なインデックスとバイナリを持つシミュレーションのスナップショットが存在するかを示す。 |
-| `bool restaurarSnapshotSimulacion()` | ゲームインターフェース、canvas ツール、レンダラーのキャッシュをクリアしたうえでシミュレーションのスナップショットからシーンをロードし、保存されたアクティブカメラでシーンを準備し、ツリーの選択と開いているノードを保持する。有効なスナップショットがない場合は `false` を返す。 |
+| `bool restaurarSnapshotSimulacion()` | `snapshotSimulacionDisponible` でスナップショットを検証し、`restaurarSnapshotSimulacionValidado` で復元する。有効なスナップショットがない場合は `false` を返す。 |
+| `bool restaurarSnapshotSimulacionValidado()` | スナップショットを再検証せずに、ゲームインターフェース、canvas ツール、レンダラーのキャッシュをクリアしたうえでシミュレーションのスナップショットからシーンをロードし、保存されたアクティブカメラでシーンを準備し、ツリーの選択と開いているノードを保持する。スクリプトを停止する前にスナップショットを検証するリセットが使用する。シリアライザーがない場合は `false` を返す。 |
 | `void eliminarSnapshotSimulacion()` | シミュレーションのスナップショットのディレクトリが存在すればディスクから削除し、そのパスを忘れる。削除できなかった場合は `stderr` に報告する。 |
 | `void conectarEscenasScript()` | 利用可能なシーンを設定し、シーンサービス（名前またはインデックスによる切り替え要求、再読み込み、現在のシーンの照会、シーン間でのオブジェクトの持ち越しや保持）をスクリプトに公開する。また、ネットワークサーバーがシーンの切り替えを要求できるようにする。 |
 | `void inicializarSimulacionEscena(bool porCambioEscena)` | プレイ開始時またはシーン変更後にシミュレーションを準備する。プレイ開始時には元に戻すマークと変更状態を保存し、シーンカタログを開始してスナップショットを作成する（エディター内のみ）。その後、剛体をそのオブジェクトと同期し、オーディオを開始し、スクリプトサービスを注入して、スクリプトの読み込みをキューに入れる。 |
@@ -400,7 +401,7 @@
 | `void registerSceneRigidBodies()` | ルートを含むシーン内のすべてのオブジェクトを走査し、`RigidBody` を持つものについてボディを再構築して物理ワールドに登録する。シーンのロード後に使用する。 |
 | `void refreshRigidBody(GameObject * object)` | オブジェクトの物理ボディを再構築する。キャッシュされた衝突形状を無効化し、該当する場合は 2D の制約を適用し、古いボディをワールドから取り除いて、新しいボディを作成して再度追加する。オブジェクトが `RigidBody` を持たない場合は何もしない。 |
 | `void sincronizarTerrenos(ListaDE<GameObject * > * objetos)` | リスト内の地形のコリジョンを最新にする。領域が変わった場合はボディをワールドに再登録し、全体が変わった場合は再構築する。1 フレームに 1 回呼び出される。 |
-| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | リスト内のオブジェクトのうち、`TilemapCollider` がセル、レイヤー、またはコリジョン形状の変更を報告したものの物理ボディを再構築する。 |
+| `void sincronizarTilemaps(ListaDE<GameObject * > * objetos)` | リスト内のオブジェクトのうち、`TilemapCollider` がセル、レイヤー、またはコリジョン形状の変更を報告したものの物理ボディを再構築する。プロセス内に生存中の `TilemapCollider` がなければ、リストを走査せずに戻る。 |
 | `GameObject * getSelectedObject() const` | 選択の主オブジェクトを返す。選択がない場合は `nullptr` を返す。 |
 | `const std::vector<GameObject * > & getSeleccion() const` | 複数選択を順序どおりに返す。主オブジェクトが存在する場合はそれも含む。 |
 | `std::size_t cantidadSeleccion() const` | 選択されたオブジェクトの数を返す。 |
@@ -955,6 +956,7 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `int modoDe(GameObject & canvas)` | オブジェクトの `Canvas` コンポーネントのモードを返す。Canvas がない場合や、保存された値が `Camara` でも `Mundo` でもない場合は `Pantalla` を返す。 |
 | `std::vector<GameObject * > recolectarPantalla(ListaDE<GameObject * > * objetos)` | シーンの `Pantalla` モードのルート Canvas を、`RecolectorCanvas` の描画順で返す。 |
 | `std::vector<GameObject * > recolectar(ListaDE<GameObject * > * objetos)` | シーンのルート Canvas のうち 3D で描画されるもの（`Camara` モードと `Mundo` モード）を、`RecolectorCanvas` の描画順で返す。 |
+| `void recolectarPorModo(ListaDE<GameObject * > * objetos,std::vector<GameObject * > & pantalla,std::vector<GameObject * > & escena)` | `RecolectorCanvas` による収集を一度だけ行い、安定な分割で振り分ける。`pantalla` には `Pantalla` モードの Canvas、`escena` には `Camara` と `Mundo` モードの Canvas が、`recolectarPantalla` と `recolectar` と同じ順で入る。両方のベクターの内容を置き換え、容量は保つ。 |
 | `GameObject * camaraDe(GameObject & canvas,ListaDE<GameObject * > * objetos,GameObject * camaraJuego)` | Canvas で指定されたカメラと名前が一致し、`CameraComponent` を持つオブジェクトを返す。Canvas がカメラを指定していない場合、または見つからない場合は `camaraJuego` を返す。 |
 | `void tamano(GameObject & canvas,float anchoVista,float altoVista,float & ancho,float & alto)` | Canvas の表面のピクセルサイズを計算する。`Mundo` モードでは基準解像度（最小 1）、その他のモードではビューのサイズとなる。 |
 | `bool plano(GameObject & canvas,GameObject * camara,float anchoVista,float altoVista,PlanoCanvas & salida)` | ワールドにおける Canvas の平面を `salida` に計算する。`Mundo` モードではオブジェクトのグローバル変換から、`Camara` モードではカメラの前方、Canvas の距離で、ニアクリップ面より近くならない位置に計算する。Canvas、カメラ、変換のいずれかがない場合、サイズが空の場合、または平面が有効でない場合は `false` を返す。 |
@@ -1021,8 +1023,8 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `CompiladorScriptsEscena & operator =(const CompiladorScriptsEscena &) = delete` | 削除されたコピー代入演算子。`CompiladorScriptsEscena` はコピーできない。 |
 | `void vincularEscena(SceneRegistry * registry,EventBus * events)` | シーンのレジストリとイベントバスをリンクし、シーンのクリア、オブジェクトの削除、コンポーネント構造の変更の各イベントを購読して、キューのエントリを無効化する。 |
 | `void desvincularEscena()` | イベントバスの購読を解除し、レジストリとバスを忘れる。 |
-| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | コンパイルが必要なシーンのスクリプトを走査する。キャッシュにあるもの（`inmediato` が真であればすべて）は同じフレーム内で読み込み、残りは読み込みを延期してキューに入れる。カウンターと結果をリセットし、有効なエントリが残っていればコンパイルを進行中にする。 |
-| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | シミュレーション外ではキューを空にする。シミュレーション中は、キューが空であればコンパイルが必要なスクリプトを探し（エクスポートされたランタイムを除く）、エントリーがあればフレームごとに現在のスクリプト名の公開とその読み込みを交互に行い、結果を記録して次の有効なエントリーに進む。 |
+| `void encolarIniciales(ListaDE<GameObject * > * objs,bool inmediato=false)` | コンパイルが必要なシーンのスクリプトを走査する。キャッシュにあるもの（`inmediato` が真であればすべて）は同じフレーム内で読み込み、残りは読み込みを延期してキューに入れる。カウンターと結果をリセットし、有効なエントリが残っていればコンパイルを進行中にする。呼び出しの間は `CacheArtefactosCpp::SesionHuellas` を開いたままにするため、キャッシュの確認と同じソースのすべてのインスタンスの読み込みで、インクルードのフィンガープリントを 1 つだけ共有する。 |
+| `void procesar(ListaDE<GameObject * > * objs,bool enSimulacion,bool esRuntimeExportado=false)` | シミュレーション外ではキューを空にする。シミュレーション中は、キューが空であればコンパイルが必要なスクリプトを探し（エクスポートされたランタイムを除く）、エントリーがあればフレームごとに現在のスクリプト名の公開とその読み込みを交互に行い、結果を記録して次の有効なエントリーに進む。各ステップは呼び出しの間だけ `CacheArtefactosCpp::SesionHuellas` を開いたままにする。 |
 | `void limpiarCola(ListaDE<GameObject * > * objs=nullptr)` | キューに残っていてまだ有効なスクリプトの読み込み延期を解除し、キューを空にする。 |
 | `void descargarTodos(ListaDE<GameObject * > * objs)` | キューを空にし、すべての Kotlin インターフェースをクリアし、シーンのオブジェクトの各 `Script` の振る舞いを解放する。 |
 | `void notificarInicioPlay()` | 最低時間 `kOverlayProgresoMin` の間進捗通知を表示し、終了時に結果を表示すべきことをマークする。 |
@@ -1229,10 +1231,11 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 | `GameObject * createObject(std::unique_ptr<GameObject> object,GameObject * parent=nullptr)` | オブジェクトの所有権を取得し、`parent`（またはルート）の子として挿入する。ツリーが空の場合はルートにする。オブジェクトの id が 0 の場合は空いている id を割り当て、そうでなければその id を空き id から取り除く。非所有ポインターを返し、オブジェクトが null の場合や親が登録されていない場合は `nullptr` を返す。 |
 | `int siguienteIdDisponible() const` | 解放された最小の id を確保せずに返し、ない場合はこれまでに見た最大値以降で未使用の次の id（最小 1）を返す。 |
 | `int reservarSiguienteId()` | 解放された最小の id を取得して返し、ない場合は次に利用可能な id を返して、これまでに見た最大 id を更新する。 |
+| `bool cambiarId(GameObject * object,int nuevoId)` | 登録済みオブジェクトの id を変更し、id 別のインデックスを更新する。以前の id のエントリがそのオブジェクトを指していれば削除し、新しい id を解放済みの id から外し、これまでに見た最大 id を更新する。以前の id は解放済みの id に加えない。オブジェクトがすでにその id を持っていれば `true` を返し、オブジェクトが登録されていない場合、id が負の場合、または別のオブジェクトがその id を使っている場合は `false` を返す。 |
 | `bool replaceRoot(std::unique_ptr<GameObject> root)` | シーンを空にし、受け取ったオブジェクトでルートを置き換え、すべてのインデックスとカウンタをリセットする。オブジェクトが null の場合は `false` を返す。 |
 | `bool deleteObject(GameObject * object)` | オブジェクトとそのサブツリー全体を削除し、その id を解放する。ルートの場合はシーンを空にする。オブジェクトが登録されていない場合は `false` を返す。 |
 | `bool deleteObjectByID(int id)` | 指定した id のオブジェクトとそのサブツリーを削除する。存在しない場合は `false` を返す。 |
-| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | オブジェクトを `parent` の子になるよう移動する。デフォルトではワールド上のポーズを保つようローカル変換を書き換える。いずれかが登録されていない場合、同じオブジェクトである場合、オブジェクトがルートである場合、または `parent` がオブジェクトの子孫である場合は `false` を返す。 |
+| `bool reparent(GameObject * object,GameObject * parent,bool preservarPoseMundial=true)` | オブジェクトを `parent` の子になるよう移動する。デフォルトではワールド上のポーズを保つようローカル変換を書き換える。オブジェクトを移動した場合は構造リビジョンを増やし、タグ別のインデックスが新しい前順に従うようにする。いずれかが登録されていない場合、同じオブジェクトである場合、オブジェクトがルートである場合、または `parent` がオブジェクトの子孫である場合は `false` を返す。 |
 | `void clear()` | シーンを空にする。ツリー、ビュー、インデックス、解放済み id、すべてのオブジェクトを削除し、新しいデフォルトのルートを作成する。 |
 | `GameObject * getObjectByID(int id) const` | id によるインデックスを使って指定した id のオブジェクトを返し、見つからなければ所有するオブジェクトを走査する。存在しない場合は `nullptr` を返す。 |
 | `const std::vector<GameObject * > & obtenerObjetosPorEtiqueta(const std::string & etiqueta) const` | 指定したタグを持つオブジェクトのリストを返す。構造またはいずれかのタグが変わった場合にのみタグ別のインデックスを再構築する。一致するものがない場合は空のリストを返す。 |
@@ -1258,12 +1261,28 @@ Canvas の描画モード：`Pantalla`（ビューに重ねる）、`Camara`（�
 
 ### [`Scenes/Serializacion/AdaptadorFlujo.h`](../../FunshiEngineGL/src/Scenes/Serializacion/AdaptadorFlujo.h)
 
+#### `struct AdaptadorFlujo::detalle::LimiteLectura`
+
+ストリームに対する `leer` の読み込みを制限するペイロードの終端。適用されるストリームと、ペイロードが終わる絶対位置を持つ。ストリームが null の場合は制限がない。
+
+#### `class AdaptadorFlujo::LimitePayload`
+
+存続中は、指定したストリームに対する `leer` がストリームの末尾までではなく、コンポーネントのペイロード（FOB2 v2）の終端までだけをコピーするようにする RAII ガード。破棄時に以前の制限を復元するため、入れ子にできる。
+
+| 関数 | 説明 |
+|---|---|
+| `LimitePayload(const std::istream * flujo,std::streampos fin)` | コンストラクタ。有効な制限を保存し、`flujo` に対する読み込みの制限として `fin` を設定する。`flujo` が null の場合は読み込みを制限しない。 |
+| `~LimitePayload()` | デストラクター。構築時に有効だった制限を復元する。 |
+| `LimitePayload(const LimitePayload &) = delete` | 削除されたコピーコンストラクタ。`LimitePayload` はコピーできない。 |
+| `LimitePayload & operator =(const LimitePayload &) = delete` | 削除されたコピー代入演算子。`LimitePayload` はコピーできない。 |
+
 #### フリー関数と内部関数
 
 | 関数 | 説明 |
 |---|---|
 | `inline void escribir(std::ostream * archivo,const funshi::escena::Escritor & out)` | `Escritor` に蓄積されたバイトを出力ストリームに書き出す。ストリームが null の場合やライターが空の場合は何もしない。 |
-| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | 現在位置からストリームの残りを読み込み、`decodificar(Lector&)` でデコードして、消費した位置の直後にカーソルを置く。ブロックが切り詰められているか無効な場合は、ストリームを末尾に移動して `failbit` を設定し、`false` を返す。 |
+| `inline LimiteLectura & limiteActual()` | 現在のスレッドで有効な読み込み制限（`thread_local` 変数）を返す。 |
+| `template<class Decodificar> bool leer(std::istream * archivo,Decodificar && decodificar)` | 現在位置からストリームの末尾まで、またはそのストリームに対して `LimitePayload` が有効な場合はペイロードの終端までだけを読み込み、`decodificar(Lector&)` でデコードして、消費した位置の直後にカーソルを置く。ブロックが切り詰められているか無効な場合は、ストリームを末尾に移動して `failbit` を設定し、`false` を返す。 |
 
 ### [`Scenes/Serializacion/ManifiestoAssets.h`](../../FunshiEngineGL/src/Scenes/Serializacion/ManifiestoAssets.h)
 

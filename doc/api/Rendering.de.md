@@ -716,23 +716,29 @@ Tiefenpyramide auf der CPU für Hi-Z-Okklusion: Stufen halber Größe, in denen 
 
 #### `class RenderTarget`
 
-RAII-Wrapper für ein Render-to-Texture-Ziel des Backends (ein FBO in OpenGL) mit Farb- und Tiefentexturen. Verwendet von den Kameravorschauen, der Hervorhebung und der Hi-Z-Okklusion.
+RAII-Wrapper für ein Render-to-Texture-Ziel des Backends (ein FBO in OpenGL) mit Farb- und Tiefentexturen. Verwendet von den Kameravorschauen, der Hervorhebung und der Hi-Z-Okklusion. Die verwendete Größe entspricht der Texturgröße, außer bei `resizeReservando`, das die Texturen größer lässt und in das Teilrechteck (0, 0, Breite, Höhe) zeichnet; das Szenenpanel verwendet es während des Viewport-Übergangs.
 
 | Funktion | Beschreibung |
 |---|---|
-| `void destroy()` | Zerstört das Ziel im Backend, falls es existiert, und setzt die Handles auf ungültig und die Größe auf 0. |
+| `void destroy()` | Zerstört das Ziel im Backend, falls vorhanden, und lässt die Handles ungültig sowie die verwendete Größe und die Texturgröße auf 0. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Zerstört das aktuelle Ziel, erstellt eines mit Texturen von `anchoTexturas` mal `altoTexturas` und übernimmt dessen Farb- und Tiefentexturen; schlägt die Erstellung fehl, bleibt es leer. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Konstruiert ein leeres Ziel, das dem Backend zugeordnet ist, mit dem es seine Ressourcen erzeugt. |
 | `~RenderTarget()` | Destruktor: zerstört das Ziel im Backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Gelöschter Kopierkonstruktor: `RenderTarget` kann nicht kopiert werden. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Gelöschter Kopierzuweisungsoperator: `RenderTarget` kann nicht kopiert werden. |
-| `void resize(int w,int h)` | Erstellt das Ziel mit der gegebenen Größe neu und holt seine Farb- und Tiefentexturen. Tut nichts, wenn die Größe nicht positiv ist oder sich nicht geändert hat; schlägt die Erstellung fehl, bleibt es leer. |
+| `void resize(int w,int h)` | Lässt das Ziel mit Texturen genau der angegebenen Größe und holt seine Farb- und Tiefentexturen: Es wird neu erstellt, wenn die verwendete Größe oder die Texturgröße abweicht. Tut nichts, wenn die Größe nicht positiv ist oder bereits genau so ist; schlägt die Erstellung fehl, bleibt es leer. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Setzt die verwendete Größe auf `w` mal `h`, ohne das Ziel neu zu erstellen, solange seine Texturen ausreichen; andernfalls erstellt es sie mit `max(w, reservaAncho)` mal `max(h, reservaAlto)` neu. Gezeichnet wird in das Rechteck (0, 0, `w`, `h`), angezeigt mit den UV aus `getUvMaxU` und `getUvMaxV`. Tut nichts, wenn die Größe nicht positiv ist; schlägt die Erstellung fehl, bleibt es leer. |
 | `void bind()` | Bindet das Ziel als Zeichen-Framebuffer, falls es existiert. |
 | `void unbind()` | Bindet den Standard-Framebuffer des Fensters erneut. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Gibt das Handle des Ziels im Backend zurück. |
 | `Rendering::Backend::Handle getColorTexture() const` | Gibt das Handle der Farbtextur zurück. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Gibt das Handle der Tiefentextur zurück oder `kInvalidHandle`, wenn das Backend sie nicht bereitstellt. |
-| `int getWidth() const` | Gibt die aktuelle Breite in Pixeln zurück. |
-| `int getHeight() const` | Gibt die aktuelle Höhe in Pixeln zurück. |
+| `int getWidth() const` | Gibt die verwendete Breite in Pixeln zurück. |
+| `int getHeight() const` | Gibt die verwendete Höhe in Pixeln zurück. |
+| `int getAllocatedWidth() const` | Gibt die Texturbreite in Pixeln zurück; sie entspricht der verwendeten Breite außer bei `resizeReservando`. |
+| `int getAllocatedHeight() const` | Gibt die Texturhöhe in Pixeln zurück; sie entspricht der verwendeten Höhe außer bei `resizeReservando`. |
+| `float getUvMaxU() const` | Gibt die U-Koordinate zurück, an der die verwendete Breite endet (verwendete Breite geteilt durch die Texturbreite), oder 1, wenn es keine Texturen gibt. |
+| `float getUvMaxV() const` | Gibt die V-Koordinate zurück, an der die verwendete Höhe endet (verwendete Höhe geteilt durch die Texturhöhe), oder 1, wenn es keine Texturen gibt. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,14 +780,14 @@ Render-Durchlauf der Szene, der die `GameObject` nur als Daten über einen `Fram
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Injiziert in den `MeshRenderer` den Resolver, der das Material jeder Region eines Meshes bestimmt. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Speichert den Shader-Manager und verteilt ihn an den Effektdurchlauf, den `MeshRenderer`, die Impostoren, den globalen Linien-Renderer und die Renderer für Sprites, Tilemaps, Terrains, Partikel und 3D-Canvas. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Gibt den internen `TerrenoRenderer` zurück, den das Pinselwerkzeug verwendet, um den geänderten Bereich hochzuladen und den Pinselring zu zeichnen. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Rendert den Frame aus der aktiven Kamera: Bereitet die Schatten vor, zeichnet die Vorschauen, sammelt die Hervorhebung und löst die Bildschirmeffekte auf und zeichnet anschließend den Hauptdurchlauf in das Ziel des Panels oder in das Fenster, wobei ein eigenes Ziel verwendet wird, wenn Effekte, Hervorhebung oder Occlusion vorhanden sind. |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Gibt die Renderziele der im letzten Frame erzeugten Kameravorschauen zurück. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Rendert den Frame aus der aktiven Kamera: Bereitet die Schatten vor, zeichnet die Vorschauen, sammelt die Hervorhebung und löst die Bildschirmeffekte auf und zeichnet anschließend den Hauptdurchlauf in das Ziel des Panels oder in das Fenster, wobei ein eigenes Ziel verwendet wird, wenn Effekte, Hervorhebung oder Occlusion vorhanden sind. Bringt der Kontext eine Reserve für das Panelziel mit, reserviert es mit `resizeReservando` und zeichnet in das Teilrechteck der angeforderten Größe. |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Gibt die Renderziele der im letzten Frame erzeugten Kameravorschauen zurück; leer, wenn der Frame keine Editoroberfläche hat. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Gibt die Kameraobjekte zurück, die jede Vorschau erzeugt haben, in derselben Reihenfolge wie `viewportTargets()`. |
 | `void limpiarCachesEscena()` | Gibt die an die aktuelle Szene gebundenen GPU-Caches frei (statische Batches, Impostoren, Meshes von Tilemaps und des `MeshRenderer`, Partikel, Canvas und Terrains), ohne Shader oder gemeinsam genutzte Texturen zu verwerfen. |
 | `void purgarTexturasExpiradas()` | Fordert den `MeshRenderer` auf, abgelaufene gemeinsam genutzte Texturen freizugeben. |
 | `void destruir()` | Gibt bei aktivem Grafikkontext alle GPU-Ressourcen des Renderers frei: Batches, Impostoren, Raster, Effekte, Cubemap und Würfel der Skybox, Sprites, Partikel, Canvas, Tilemaps, Terrains, den Shader des Linien-Renderers sowie die Ziele und Programme der Hervorhebung. |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | Schreibt die Löschfarbe des Frames in `out`: die des Kontexts, falls dieser eine mitbringt, oder den effektiven Hintergrund des Erscheinungsprofils (Schwarz, wenn auch kein Profil vorhanden ist). |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | Zeichnet für jede Kamera mit aktiver Vorschau die Szene in ein Ziel von 400x250, wobei das des vorherigen Frames für dasselbe Objekt wiederverwendet wird, und ersetzt die Listen der Ziele und Objekte. Tut nichts, wenn das Backend nicht verfügbar ist. |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | Zeichnet für jede Kamera mit aktiver Vorschau die Szene in ein Ziel von 400x250, wobei das des vorherigen Frames für dasselbe Objekt wiederverwendet wird, und ersetzt die Listen der Ziele und Objekte. Tut nichts, wenn das Backend nicht verfügbar ist. Ohne Editoroberfläche (`hayInterfazEditor` falsch) verknüpft sie jede Kamera mit Vorschau mit ihrem Objekt, zeichnet aber nichts, erstellt keine Ziele und lässt die Listen leer. |
 | `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Zeichnet die Szene mit der angegebenen View und Projektion: konfiguriert den Linien-Renderer und den Horizont, zeichnet den Himmel (außerhalb von 2D) und das Raster, setzt Nebel und Lichter und zeichnet Objekte, Terrains, Tilemaps, Sprites (gegebenenfalls im Mesh-Modus), Partikel, 3D-Canvas und im Hauptdurchlauf die Achsenführung. |
 | `void prepararLucesFrame(const FrameContext & ctx)` | Übergibt dem `MeshRenderer` die Lichter des Frames und das globale Umgebungslicht. |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | Erstellt den Eintrag von `PasadaSombras` mit den Lichtern und ihren Besitzern, den Objekten, den Terrains (außerhalb von 2D), der Framebuffer-Größe sowie Position und Blickrichtung der Kamera und führt den Durchlauf aus, der die Tiefenmaps des Frames erzeugt. |
@@ -813,7 +819,7 @@ Render-Durchlauf der Szene, der die `GameObject` nur als Daten über einen `Fram
 
 #### `struct SceneRenderer::FrameContext`
 
-Szenendaten für einen Render-Frame, nur während `render` gültig: Objektliste, Erscheinungsbildprofil, `AssetManager`, Zeitdelta, Auswahl, Lichter und deren Besitzer, Größe des Framebuffers und optionales Ziel des Panels, Achsenführung, 2D-Modus, Partikelsystem, Szeneneigenschaften, Hintergrundfarbe, Spielkamera, Ansichtsflags des Editors, Gitter und Mesh-Modus sowie Oberflächenskalierung.
+Szenendaten für einen Render-Frame, nur während `render` gültig: Objektliste, Erscheinungsbildprofil, `AssetManager`, Zeitdelta, Auswahl, Lichter und deren Besitzer, Größe des Framebuffers und optionales Ziel des Panels, Achsenführung, 2D-Modus, Partikelsystem, Szeneneigenschaften, Hintergrundfarbe, Spielkamera, Ansichtsflags des Editors, Gitter und Mesh-Modus, Oberflächenskalierung sowie ob es eine Editoroberfläche gibt, die die Kameravorschauen anzeigt.
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1402,7 +1408,7 @@ Mesh-Renderer auf dem Grafik-Backend mit shadern: speichert nach Mesh-Identität
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | Gibt die zwischengespeicherte `MeshGPU` des Meshes zurück oder erstellt sie: baut gemäß der Konfiguration Cluster und Detailstufen auf (außer bei dynamischen Meshes), wandelt die Knochenkennungen um und lädt alle Buffer hoch. Lädt sie erneut hoch, wenn sich die Revision geändert hat, die Stufen aktiviert wurden oder sich der Cluster-Schwellenwert geändert hat. Gibt `nullptr` ohne Mesh oder ohne Backend zurück. |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | Gibt die Cluster der Region zurück, wenn eine Cluster-Ansicht zugewiesen ist, das Culling in der Konfiguration aktiv ist und das Mesh welche besitzt; andernfalls `nullptr`. |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | Ermittelt, welche Cluster der Region durch Frustum mit Rand, Normalenkegel (bei gleichmäßiger Skalierung und verworfenen Rückseiten) und Hi-Z-Verdeckung außerhalb des Nahbereichs sichtbar sind, registriert die Statistiken und zeichnet nur ihre Bereiche. Zeichnet die gesamte Region, wenn alle sichtbar sind oder die Bereiche 95 % abdecken. |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Deaktiviert die vier Textur-Slots und bindet, falls eine Verwaltung und ein Material vorhanden sind und das Mesh UVs hat, die diffuse, spekulare und Emissionstextur und, falls das Mesh Tangenten hat, die Normal-Map, wobei jede Verwendung entsprechend dem Ergebnis aktiviert wird. |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Lädt das Verwendungsflag jedes der vier Textur-Slots einmal pro Zeichnung mit seinem Endwert hoch: Falls eine Verwaltung und ein Material vorhanden sind und das Mesh UVs hat, bindet sie die diffuse, spekulare und Emissionstextur und, falls das Mesh Tangenten hat, die Normal-Map, wobei jede Verwendung entsprechend dem Ergebnis aktiviert wird; andernfalls bleiben sie deaktiviert. |
 | `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Holt das Bild unter `path` vom Manager, lädt es auf die GPU hoch, falls es nicht im Cache ist, bindet es an `unit` und weist den Sampler zu. Löst das Laden eine Ausnahme aus, wird der Pfad als fehlgeschlagen registriert, um ihn nicht erneut zu versuchen. Gibt `true` zurück, wenn es gebunden wurde. |
 
 #### `struct MeshRenderer::ParametrosProfundidad`
@@ -1794,6 +1800,14 @@ Ausgewählter Schattenwerfer: Lichtmatrix (oder eine pro Cubemap-Seite bei Punkt
 
 Ergebnis der Auswahl der Schattenwerfer: wie viele ausgewählt wurden und wie viele wegen des Limits ausgeschlossen blieben.
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+Entscheidet, wann vor Lichtern mit Schatten gewarnt wird, die wegen des Map-Limits ausgeschlossen bleiben: Es wird gewarnt, wenn sich die Anzahl der Ausgeschlossenen ändert und nicht 0 ist; nach der Rückkehr zu 0 wird beim nächsten Überschreiten des Limits erneut gewarnt.
+
+| Funktion | Beschreibung |
+|---|---|
+| `bool debeAvisar(int porLimite)` | Erhält die Anzahl der im Frame ausgeschlossenen Lichter und gibt `true` zurück, wenn sie von der vorherigen abweicht und größer als 0 ist. Merkt sich die Anzahl für den nächsten Frame. |
+
 #### `class Rendering::MapaSombras`
 
 Besitzer der Tiefenziele der Shadow-Maps im Backend: erzeugt pro Slot eine 2D- oder Cubemap-Map, wenn sie fehlt oder sich ihre Auflösung oder ihr Typ ändert, und gibt die nicht mehr verwendeten frei.
@@ -1839,7 +1853,7 @@ Schattendurchlauf eines Frames: sammelt die Lichter mit aktivem `Sombras`, prior
 | Funktion | Beschreibung |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | Erzeugt den dem Backend zugeordneten Durchlauf mit den Verwaltungen für normale und statische Maps. |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Führt den Durchlauf aus: sammelt Kandidaten und Geometrie, rahmt das gerichtete Licht vor der Kamera ein, wählt bis zu 4 Projektoren, bereitet jede Map vor und zeichnet sie oder verwendet sie wieder, gibt überzählige Slots frei, stellt Framebuffer und Viewport des Fensters wieder her und übergibt die Projektoren an den `MeshRenderer`. Meldet über die Fehlerausgabe verworfene Lichter und Maps, die nicht erstellt werden konnten. |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Führt den Durchlauf aus: sammelt Kandidaten und Geometrie, rahmt das gerichtete Licht vor der Kamera ein, wählt bis zu 4 Projektoren, bereitet jede Map vor und zeichnet sie oder verwendet sie wieder, gibt überzählige Slots frei, stellt Framebuffer und Viewport des Fensters wieder her und übergibt die Projektoren an den `MeshRenderer`. Meldet über die Fehlerausgabe die wegen des Limits verworfenen Lichter, nur wenn sich ihre Anzahl ändert, und Maps, die nicht erstellt werden konnten. |
 | `const std::vector<ProyectorSombra> & proyectores() const` | Gibt die Projektoren mit Map des letzten Frames zurück. |
 | `int mallasDibujadas() const` | Gibt die Anzahl der im letzten Frame in den Maps gezeichneten Meshes zurück, wobei Flächen und Lichter addiert werden. |
 | `void recogerCandidatos(const Entrada & entrada)` | Erstellt die Kandidatenliste mit den Lichtern, deren besitzendes Objekt die Komponente `Sombras` aktiv hat, unter Anwendung der Leistungsobergrenzen des Projekts. |

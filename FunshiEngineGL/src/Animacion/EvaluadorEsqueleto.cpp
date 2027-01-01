@@ -20,7 +20,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <unordered_map>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -112,13 +111,33 @@ TrsLocal muestrearCanal(const CanalHueso& canal, float ticks) {
     return trs;
 }
 
-std::unordered_map<std::string, const CanalHueso*> indexarCanales(
-    const ClipEsqueletico* clip) {
-    std::unordered_map<std::string, const CanalHueso*> mapa;
-    if (!clip) return mapa;
-    mapa.reserve(clip->canales.size());
-    for (const CanalHueso& c : clip->canales) mapa[c.nombreNodo] = &c;
-    return mapa;
+// Canales del clip ordenados por nombre de nodo y, entre nombres iguales, por
+// posicion en el clip. Reutiliza la capacidad de `indice`.
+void indexarCanales(const ClipEsqueletico* clip,
+                    std::vector<std::pair<const std::string*, const CanalHueso*>>& indice) {
+    indice.clear();
+    if (!clip) return;
+    indice.reserve(clip->canales.size());
+    for (const CanalHueso& c : clip->canales) indice.emplace_back(&c.nombreNodo, &c);
+    // Los canales viven en el mismo vector: comparar sus direcciones es
+    // comparar su posicion en el clip.
+    std::sort(indice.begin(), indice.end(), [](const auto& a, const auto& b) {
+        const int cmp = a.first->compare(*b.first);
+        return cmp < 0 || (cmp == 0 && a.second < b.second);
+    });
+}
+
+// Canal del nodo `nombre`: si el clip trae varios para el mismo nodo, el
+// ultimo (como al indexarlos en un mapa donde cada uno pisa al anterior).
+const CanalHueso* buscarCanal(
+    const std::vector<std::pair<const std::string*, const CanalHueso*>>& indice,
+    const std::string& nombre) {
+    auto it = std::upper_bound(
+        indice.begin(), indice.end(), nombre,
+        [](const std::string& n, const auto& e) { return n < *e.first; });
+    if (it == indice.begin()) return nullptr;
+    --it;
+    return *it->first == nombre ? it->second : nullptr;
 }
 
 int encontrarIndiceNodoRaizHueso(const DatosEsqueleto& esqueleto) {
@@ -146,7 +165,8 @@ void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
                                      bool bucle,
                                      std::vector<glm::mat4>& outMatrices,
                                      std::vector<glm::mat4>* outGlobalesHuesos,
-                                     bool ignorarRootMotion) {
+                                     bool ignorarRootMotion,
+                                     Memoria* memoria) {
     const std::size_t numHuesos =
         std::min<std::size_t>(esqueleto.huesos.size(), kMaxHuesos);
     outMatrices.assign(numHuesos, glm::mat4(1.0f));
@@ -159,16 +179,19 @@ void EvaluadorEsqueleto::evaluarPose(const DatosEsqueleto& esqueleto,
             ? &esqueleto.clips[static_cast<std::size_t>(indiceClip)]
             : nullptr;
     const float ticks = clip ? tiempoEnTicks(*clip, tiempoSegundos, bucle) : 0.0f;
-    const auto canales = indexarCanales(clip);
+    Memoria memoriaPropia;
+    Memoria& mem = memoria ? *memoria : memoriaPropia;
+    indexarCanales(clip, mem.canalesA);
+    const auto& canales = mem.canalesA;
     const int idxRaiz = ignorarRootMotion ? encontrarIndiceNodoRaizHueso(esqueleto) : -1;
 
-    std::vector<glm::mat4> globales(esqueleto.nodos.size(), glm::mat4(1.0f));
+    std::vector<glm::mat4>& globales = mem.globales;
+    globales.assign(esqueleto.nodos.size(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
         const NodoEsqueleto& nodo = esqueleto.nodos[i];
         glm::mat4 local = nodo.transformLocal;
-        const auto it = canales.find(nodo.nombre);
-        if (it != canales.end()) {
-            TrsLocal trs = muestrearCanal(*it->second, ticks);
+        if (const CanalHueso* canal = buscarCanal(canales, nodo.nombre)) {
+            TrsLocal trs = muestrearCanal(*canal, ticks);
             if (ignorarRootMotion && static_cast<int>(i) == idxRaiz) {
                 trs.pos = glm::vec3(nodo.transformLocal[3]);
             }
@@ -201,16 +224,17 @@ void EvaluadorEsqueleto::evaluarPoseConBlend(
     bool bucleA, int indiceClipB, float tiempoB, bool bucleB, float factorBlend,
     std::vector<glm::mat4>& outMatrices,
     std::vector<glm::mat4>* outGlobalesHuesos,
-    bool ignorarRootMotion) {
+    bool ignorarRootMotion,
+    Memoria* memoria) {
     const float f = std::min(std::max(factorBlend, 0.0f), 1.0f);
     if (f <= 1e-5f || indiceClipB < 0) {
         evaluarPose(esqueleto, indiceClipA, tiempoA, bucleA, outMatrices,
-                    outGlobalesHuesos, ignorarRootMotion);
+                    outGlobalesHuesos, ignorarRootMotion, memoria);
         return;
     }
     if (f >= 1.0f - 1e-5f || indiceClipA < 0) {
         evaluarPose(esqueleto, indiceClipB, tiempoB, bucleB, outMatrices,
-                    outGlobalesHuesos, ignorarRootMotion);
+                    outGlobalesHuesos, ignorarRootMotion, memoria);
         return;
     }
 
@@ -230,24 +254,27 @@ void EvaluadorEsqueleto::evaluarPoseConBlend(
             : nullptr;
     const float ticksA = clipA ? tiempoEnTicks(*clipA, tiempoA, bucleA) : 0.0f;
     const float ticksB = clipB ? tiempoEnTicks(*clipB, tiempoB, bucleB) : 0.0f;
-    const auto canalesA = indexarCanales(clipA);
-    const auto canalesB = indexarCanales(clipB);
+    Memoria memoriaPropia;
+    Memoria& mem = memoria ? *memoria : memoriaPropia;
+    indexarCanales(clipA, mem.canalesA);
+    indexarCanales(clipB, mem.canalesB);
+    const auto& canalesA = mem.canalesA;
+    const auto& canalesB = mem.canalesB;
     const int idxRaiz = ignorarRootMotion ? encontrarIndiceNodoRaizHueso(esqueleto) : -1;
 
-    std::vector<glm::mat4> globales(esqueleto.nodos.size(), glm::mat4(1.0f));
+    std::vector<glm::mat4>& globales = mem.globales;
+    globales.assign(esqueleto.nodos.size(), glm::mat4(1.0f));
     for (std::size_t i = 0; i < esqueleto.nodos.size(); ++i) {
         const NodoEsqueleto& nodo = esqueleto.nodos[i];
-        const auto itA = canalesA.find(nodo.nombre);
-        const auto itB = canalesB.find(nodo.nombre);
+        const CanalHueso* canalA = buscarCanal(canalesA, nodo.nombre);
+        const CanalHueso* canalB = buscarCanal(canalesB, nodo.nombre);
 
         glm::mat4 local = nodo.transformLocal;
-        if (itA != canalesA.end() || itB != canalesB.end()) {
-            const TrsLocal trsA = itA != canalesA.end()
-                                      ? muestrearCanal(*itA->second, ticksA)
-                                      : descomponerMat4(nodo.transformLocal);
-            const TrsLocal trsB = itB != canalesB.end()
-                                      ? muestrearCanal(*itB->second, ticksB)
-                                      : descomponerMat4(nodo.transformLocal);
+        if (canalA || canalB) {
+            const TrsLocal trsA = canalA ? muestrearCanal(*canalA, ticksA)
+                                         : descomponerMat4(nodo.transformLocal);
+            const TrsLocal trsB = canalB ? muestrearCanal(*canalB, ticksB)
+                                         : descomponerMat4(nodo.transformLocal);
             TrsLocal mezclado;
             mezclado.pos = (ignorarRootMotion && static_cast<int>(i) == idxRaiz)
                                ? glm::vec3(nodo.transformLocal[3])

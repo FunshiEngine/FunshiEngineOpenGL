@@ -78,7 +78,7 @@
 | `static ResultadoEspacioDisco verificarEspacioEnRuta(const std::string & ruta,std::uint64_t requeridoMB)` | `ruta`（または存在する最初の祖先）のディスクの空き容量を問い合わせて `requeridoMB` と比較し、対応するメッセージを組み立てる。問い合わせできない場合は、未検証かつ十分という結果を返す。 |
 | `ResultadoEspacioDisco verificarEspacioPara(IdToolchain id,bool actualizar=false) const` | 他のアクティブなインストールが確保した容量を加算して、toolchain をインストールする容量があることを検証する。 |
 | `static std::vector<DispositivoAndroid> parsearSalidaAdbDevices(const std::string & salida)` | `adb devices -l` の出力を解釈し、シリアル、状態、モデル、エミュレーターかどうかを持つデバイスを返す。ヘッダーとサービス行は無視する。 |
-| `std::vector<DispositivoAndroid> listarDispositivosAdb() const` | 出力をログに書き出しながら `adb devices -l` を実行し、見つかったデバイスを返す。`adb` がない場合やコマンドが失敗した場合は空のリストを返す。 |
+| `std::vector<DispositivoAndroid> listarDispositivosAdb() const` | 呼び出しごとの一時ファイル（`logs` 内、プロセス id と連番付き）に出力を書き出しながら `adb devices -l` を実行し、読み取った後にそのファイルを削除して、見つかったデバイスを返す。`adb` がない場合やコマンドが失敗した場合は空のリストを返す。 |
 | `bool iniciarInstalacion(IdToolchain id,bool actualizar=false)` | 新しいスレッドでツールチェーンのインストールまたは更新を開始し、見積もった容量を確保して、結果をそのログと状態に記録する。識別子が無効な場合や、そのツールチェーンに対してすでにアクティブなタスクがある場合は `false` を返す。 |
 | `bool instalarSincronico(IdToolchain id,bool actualizar,std::string & mensajeOut,std::vector<std::string> * logOut=nullptr)` | インストールを開始して終了を待ち、成功したかどうかを返す。最終メッセージは `mensajeOut` に、任意でログの行は `logOut` に格納する。 |
 | `void cancelarTarea()` | すべてのタスクをキャンセルするようマークする。 |

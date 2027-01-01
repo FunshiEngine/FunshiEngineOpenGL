@@ -57,7 +57,7 @@ flowchart TD
 flowchart TD
     S1["1. Android? -> nativeLibraryDir から libfunshi_script_&lt;stem&gt;.so を直接 dlopen"]
     S2["2. Desktop: ManifiestoScriptsPrecompilados::buscarArtefacto('cpp', versionRuntimeScript)<br/>存在すればコンパイルせず modulosPrecompilados のハンドルを再利用"]
-    S3["3. キャッシュキー (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | コンパイラ | フラグ | runtime=versionRuntimeScript))<br/>version = huellaVersionFuente(fuente, dirsInclude)<br/>(.cpp + 全ローカル/SDK #include の再帰 fnv1a64、最大深度 32、最大 256 ファイル)"]
+    S3["3. キャッシュキー (CacheArtefactosCpp):<br/>hashBase = hex64(fnv1a64Texto(canonical(fuente) | コンパイラ | フラグ | runtime=versionRuntimeScript))<br/>version = huellaVersionFuenteMemo(fuente, dirsInclude)<br/>(CompiladorScriptsEscena の各ステップでソースごとに 1 回、SesionHuellas で)<br/>(.cpp + 全ローカル/SDK #include の再帰 fnv1a64、最大深度 32、最大 256 ファイル)"]
     S4["4. アーティファクト別 Mutex lockCompilacion(ruta):<br/>artefactoDisponible + サイドカー (.strict_ok/.warnings) が条件を満たせばコンパイルをスキップ"]
     S5["5. Proceso::ejecutar / ejecutarConBloque(vcvars64 UTF-16) で tmp_&lt;id&gt;/modulo.&lt;ext&gt; にコンパイル<br/>GCC/Clang: -std=c++17 -shared -fPIC -O2 -fno-gnu-unique<br/>MSVC: /LD /std:c++17 /O2 /MD[d] /EHsc /EXPORT:FUNSHI_CREAR_COMPORTAMIENTO"]
     S6["6. &lt;tmp&gt;/funshi_scripts/script_&lt;hashBase&gt;_&lt;version&gt;.&lt;ext&gt; へアトミックにリネーム"]

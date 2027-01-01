@@ -32,6 +32,7 @@
 #include "../Configuracion/DimensionProyecto.h"
 #include "../Estructuras/ListasEnlazadas/ListasDoblementeEnlazada/ListaDE.h"
 #include "../Events/EventBus.h"
+#include "../Fisicas/ContactoFisico.h"
 #include "../GUI/SimuladorMovil/SimuladorTelefonoGUI.h"
 #include "../Iluminacion/LightSystem.h"
 #include "../Input/InputScripts.h"
@@ -66,6 +67,7 @@ class RastreadorCambiosEscena;
 class RenderTarget;
 class SceneMenuBarInterface;
 class SceneRegistry;
+class Script;
 class SceneRenderer;
 class SceneSelectedInterface;
 class SceneSerializer;
@@ -167,6 +169,13 @@ private:
     };
     std::vector<PersistenteUnico> persistentesUnicosEscena_;
 
+    // Buffers por cuadro reutilizados (conservan su capacidad entre cuadros).
+    std::vector<ObjetoHandle> handlesScriptsActivos_;
+    std::vector<Script*> scriptsActivosObjeto_;
+    std::vector<EventoContacto> eventosContactoCuadro_;
+    std::vector<LightData> lucesCuadro_;
+    std::vector<GameObject*> duenosLucesCuadro_;
+
     // Herramientas y estado del viewport del editor.
     std::unique_ptr<GizmoController> gizmoController_;
     std::unique_ptr<RenderTarget> sceneViewTarget_;
@@ -200,6 +209,7 @@ private:
     bool guardarSnapshotSimulacion();
     bool snapshotSimulacionDisponible() const;
     bool restaurarSnapshotSimulacion();
+    bool restaurarSnapshotSimulacionValidado();
     void eliminarSnapshotSimulacion() noexcept;
     void conectarEscenasScript();
     void inicializarSimulacionEscena(bool porCambioEscena);

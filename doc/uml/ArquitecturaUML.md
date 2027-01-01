@@ -150,7 +150,7 @@ El árbol de fuentes se organiza en 41 directorios funcionales más las unidades
 | `ImGui` | `ImGui/` | Dear ImGui integrado con backends `imgui_impl_glfw` e `imgui_impl_opengl3` |
 | `Input` | `Input/{Acciones}` | `EditorInput`, `IEstadoInterfaz`, `EstadoOrbita`, `AtajosEditor`, `InputScripts`, `MapaAccionesJuego` (`InputActions.json`) |
 | `Inspeccion` | `Inspeccion/` | API headless de inspección y mutación deshacible (`IApiEscena` v1, `InspeccionEscena`, `CatalogoPropiedades` de 31 componentes, `TextoValor`) |
-| `Localizacion` | `Localizacion/` | Tabla posicional `Textos.inc` (6 idiomas × `Localizacion::kCantidadTextos` entradas; con 967 entradas por idioma, 5802 textos) con búsqueda O(1) y `static_assert` en compilación |
+| `Localizacion` | `Localizacion/` | Tabla posicional `Textos.inc` (6 idiomas × `Localizacion::kCantidadTextos` entradas; con 968 entradas por idioma, 5808 textos) con búsqueda O(1) y `static_assert` en compilación |
 | `Matematicas` | `Matematicas/` | `StructVec3.h` (`vec3` y `vec2` header-only compatibles con scripts C++) |
 | `Mods` | `Mods/{Api,Carga,Formato}` | Sistema de mods nativos `.fmod` (`ApiMod` v2, `ManifiestoMod`, `LectorZip` anti-zip-slip, `GestorMods` orden topológico de Kahn, `CargadorMods`, `RegistroPanelesMods`) |
 | `Navegacion` | `Navegacion/` | `NavGrid2D` (horneado 2.5D por raycasts, costes de borde, A* en 8 direcciones, suavizado string-pulling) |

@@ -440,12 +440,100 @@ void probarRitmoFueraDeCamara() {
     }
 }
 
+// Mismo resultado al reutilizar el animador y los vectores de salida entre
+// esqueletos distintos que con un animador o vectores nuevos; con canales
+// repetidos para el mismo nodo manda el ultimo del clip.
+void probarReutilizacionEntreEsqueletos() {
+    const DatosEsqueleto esqA = crearEsqueletoDosHuesos();
+    DatosEsqueleto esqB = crearEsqueletoDosHuesos();
+    esqB.huesos.push_back({"Cola", glm::mat4(1.0f)});
+    esqB.mapaHuesos["Cola"] = 2;
+    NodoEsqueleto nCola;
+    nCola.nombre = "Cola";
+    nCola.transformLocal = glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, 0.0f, -1.0f));
+    nCola.indiceHueso = 2;
+    nCola.indicePadre = 0;
+    esqB.nodos.push_back(nCola);
+    CanalHueso cCola;
+    cCola.nombreNodo = "Cola";
+    cCola.posiciones = {{0.0f, glm::vec3(0.0f, 0.0f, -1.0f)},
+                        {25.0f, glm::vec3(0.0f, 0.0f, -3.0f)}};
+    esqB.clips[1].canales.push_back(cCola);
+
+    auto igualesMatrices = [](const std::vector<glm::mat4>& a,
+                              const std::vector<glm::mat4>& b) {
+        if (a.size() != b.size()) return false;
+        for (std::size_t i = 0; i < a.size(); ++i)
+            if (a[i] != b[i]) return false;
+        return true;
+    };
+
+    AnimadorEsqueletico reutilizado;
+    reutilizado.setClipActivo("Correr");
+    reutilizado.evaluar(esqA, 0.5f);
+    glm::mat4 m(0.0f);
+    CHECK(reutilizado.obtenerMatrizHueso("Brazo", m) &&
+              !reutilizado.obtenerMatrizHueso("Cola", m),
+          "el mapa de huesos es el del esqueleto evaluado");
+
+    reutilizado.evaluar(esqB, 0.0f);
+    AnimadorEsqueletico nuevoB;
+    nuevoB.setClipActivo("Correr");
+    nuevoB.evaluar(esqB, 0.5f);
+    CHECK(igualesMatrices(reutilizado.matricesHuesos(), nuevoB.matricesHuesos()),
+          "al cambiar de esqueleto la pose es la de un animador nuevo");
+    glm::mat4 mReutilizado(0.0f), mNuevo(1.0f);
+    CHECK(reutilizado.obtenerMatrizHueso("Cola", mReutilizado) &&
+              nuevoB.obtenerMatrizHueso("Cola", mNuevo) && mReutilizado == mNuevo,
+          "al cambiar de esqueleto el mapa de huesos se renueva");
+
+    reutilizado.evaluar(esqA, 0.0f);
+    AnimadorEsqueletico nuevoA;
+    nuevoA.setClipActivo("Correr");
+    nuevoA.evaluar(esqA, 0.5f);
+    CHECK(igualesMatrices(reutilizado.matricesHuesos(), nuevoA.matricesHuesos()) &&
+              !reutilizado.obtenerMatrizHueso("Cola", m),
+          "al volver al primer esqueleto la pose y el mapa son los de ese esqueleto");
+
+    // Evaluador con los mismos vectores de salida para esqueletos y clips
+    // distintos, con y sin blend.
+    std::vector<glm::mat4> mats, glob;
+    std::vector<glm::mat4> matsNuevo, globNuevo;
+    EvaluadorEsqueleto::evaluarPose(esqB, 1, 0.5f, true, mats, &glob);
+    EvaluadorEsqueleto::evaluarPoseConBlend(esqA, 0, 0.2f, true, 1, 0.6f, true,
+                                            0.5f, mats, &glob);
+    EvaluadorEsqueleto::evaluarPoseConBlend(esqA, 0, 0.2f, true, 1, 0.6f, true,
+                                            0.5f, matsNuevo, &globNuevo);
+    CHECK(igualesMatrices(mats, matsNuevo) && igualesMatrices(glob, globNuevo),
+          "evaluar con blend sobre vectores usados da lo mismo que sobre vectores nuevos");
+    EvaluadorEsqueleto::evaluarPose(esqB, 1, 0.5f, true, mats, &glob);
+    matsNuevo.clear();
+    globNuevo.clear();
+    EvaluadorEsqueleto::evaluarPose(esqB, 1, 0.5f, true, matsNuevo, &globNuevo);
+    CHECK(mats.size() == 3 && igualesMatrices(mats, matsNuevo) &&
+              igualesMatrices(glob, globNuevo),
+          "evaluar sobre vectores usados da lo mismo que sobre vectores nuevos");
+
+    // Dos canales para el mismo nodo: manda el ultimo del clip.
+    DatosEsqueleto repetido = crearEsqueletoDosHuesos();
+    CanalHueso segundo = repetido.clips[0].canales[0];
+    segundo.posiciones = {{0.0f, glm::vec3(3.0f, 0.0f, 0.0f)}};
+    repetido.clips[0].canales.push_back(segundo);
+    EvaluadorEsqueleto::evaluarPose(repetido, 0, 0.0f, true, mats, &glob);
+    CHECK(casi(glob[0][3].x, 3.0f), "con canales repetidos manda el ultimo");
+    EvaluadorEsqueleto::evaluarPoseConBlend(repetido, 0, 0.0f, true, 2, 0.0f, true,
+                                            0.5f, mats, &glob);
+    CHECK(casi(glob[0][3].x, 3.5f),
+          "con canales repetidos el blend usa el ultimo canal del clip");
+}
+
 int main() {
     probarRitmoFueraDeCamara();
     probarEvaluadorYBlend();
     probarComponenteCrossfadeYSerializacion();
     probarCatalogoInspeccionScriptsYShaders();
     probarRootMotionMascaraHuesosYApiV18();
+    probarReutilizacionEntreEsqueletos();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;

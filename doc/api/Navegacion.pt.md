@@ -18,7 +18,7 @@ Grade de navegação 2.5D sobre o plano XZ: cada célula guarda seu estado (bloq
 | `bool valida() const` | Retorna `true` se a grade tiver dimensões positivas e células carregadas. |
 | `bool hornear(PhysicsEngine & fisica,float minX,float minZ,float maxX,float maxZ,float tamCelda=0.65f,float radioAgente=0.40f,float alturaReferencia=0.0f)` | Constrói a grade sobre o retângulo indicado (tamanho de célula limitado a [0,25, 4] e até 256x256 células): para cada célula lança um raio vertical para encontrar a altura do solo e raios horizontais em cruz em duas alturas, separados por `radioAgente`, para marcá-la como bloqueada ou porta, ignorando agentes dinâmicos. Retorna `false` se os limites não forem finitos ou não formarem um retângulo válido. |
 | `void configurarManual(float minX,float minZ,float tamCelda,int ancho,int alto,const std::vector<std::uint8_t> & estados,float altura=0.0f)` | Constrói a grade com os estados de célula informados, todos na mesma altura, e calcula os custos de borda. Deixa a grade vazia se as dimensões ou o tamanho de célula não forem válidos ou faltarem estados. |
-| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Calcula um caminho entre dois pontos do mundo com A* em oito direções, sem cortar cantos nem subir desníveis maiores que 1,15 m por célula; se não alcançar a meta, usa a célula mais próxima dela. Suaviza a rota por linha de visão e escreve até `maxPuntos` pontos em `outPuntos` sem incluir o de partida; retorna a quantidade escrita, 0 se não houver caminho. |
+| `int buscarCamino(float ax,float ay,float az,float bx,float by,float bz,std::vector<std::array<float,3>> & outPuntos,int maxPuntos=64) const` | Calcula um caminho entre dois pontos do mundo com A* em oito direções, sem cortar cantos nem subir desníveis maiores que 1,15 m por célula; se não alcançar a meta, usa a célula mais próxima dela. Suaviza a rota por linha de visão e escreve até `maxPuntos` pontos em `outPuntos` sem incluir o de partida; retorna a quantidade escrita, 0 se não houver caminho. Reutiliza entre consultas os vetores de trabalho da instância. |
 | `int ancho() const` | Retorna a quantidade de células em X. |
 | `int alto() const` | Retorna a quantidade de células em Z. |
 | `float tamCelda() const` | Retorna o tamanho da célula em unidades do mundo. |
@@ -36,15 +36,15 @@ Grade de navegação 2.5D sobre o plano XZ: cada célula guarda seu estado (bloq
 
 Estado de uma célula da grade: `Bloqueada`, `Libre` ou `Puerta` (transitável com custo extra).
 
-## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
+### `struct NavGrid2D::NodoAbierto`
 
-### `struct NavGrid2D::buscarCamino::NodoPQ`
-
-Nó da fila de prioridade do A* em `buscarCamino`: custo estimado total `f` e índice da célula.
+Nó da lista aberta do A* em `buscarCamino`: custo estimado total `f` e índice da célula. A lista é um vetor da instância mantido como heap com `std::greater`.
 
 | Função | Descrição |
 |---|---|
-| `bool operator >(const NodoPQ & o) const` | Compara dois nós por seu custo `f`; é usado para que a fila de prioridade entregue primeiro o de menor custo. |
+| `bool operator >(const NodoAbierto & o) const` | Compara dois nós por seu custo `f`; é usado para que o heap entregue primeiro o de menor custo. |
+
+## [`Navegacion/NavGrid2D.cpp`](../../FunshiEngineGL/src/Navegacion/NavGrid2D.cpp)
 
 ### Funções livres e internas
 

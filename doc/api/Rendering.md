@@ -716,23 +716,29 @@ Pirámide de profundidad en CPU para oclusión Hi-Z: niveles de mitad de tamaño
 
 #### `class RenderTarget`
 
-Envoltorio RAII de un destino de render a textura del backend (un FBO en OpenGL) con texturas de color y profundidad. Lo usan las vistas previas de cámara, el resaltado y la oclusión Hi-Z.
+Envoltorio RAII de un destino de render a textura del backend (un FBO en OpenGL) con texturas de color y profundidad. Lo usan las vistas previas de cámara, el resaltado y la oclusión Hi-Z. El tamaño en uso coincide con el de las texturas salvo con `resizeReservando`, que deja las texturas más grandes y dibuja en el subrectángulo (0, 0, ancho, alto); lo usa el panel de escena durante la transición de viewport.
 
 | Función | Descripción |
 |---|---|
-| `void destroy()` | Destruye el destino en el backend si existe y deja los handles inválidos y el tamaño en 0. |
+| `void destroy()` | Destruye el destino en el backend si existe y deja los handles inválidos y en 0 el tamaño en uso y el de las texturas. |
+| `void crear(int anchoTexturas,int altoTexturas)` | Destruye el destino actual, crea uno con texturas de `anchoTexturas` por `altoTexturas` y toma sus texturas de color y profundidad; si la creación falla queda vacío. |
 | `explicit RenderTarget(Rendering::Backend::IRenderBackend & backend)` | Construye un destino vacío asociado al backend con el que creará sus recursos. |
 | `~RenderTarget()` | Destructor: destruye el destino en el backend. |
 | `RenderTarget(const RenderTarget &) = delete` | Constructor de copia eliminado: `RenderTarget` no se puede copiar. |
 | `RenderTarget & operator =(const RenderTarget &) = delete` | Operador de asignación por copia eliminado: `RenderTarget` no se puede copiar. |
-| `void resize(int w,int h)` | Recrea el destino con el tamaño dado y obtiene sus texturas de color y profundidad. No hace nada si el tamaño no es positivo o no cambió; si la creación falla queda vacío. |
+| `void resize(int w,int h)` | Deja el destino con texturas del tamaño exacto dado y obtiene sus texturas de color y profundidad: lo recrea si el tamaño en uso o el de las texturas es otro. No hace nada si el tamaño no es positivo o si ya tiene ese tamaño exacto; si la creación falla queda vacío. |
+| `void resizeReservando(int w,int h,int reservaAncho,int reservaAlto)` | Fija el tamaño en uso en `w` por `h` sin recrear el destino mientras sus texturas alcancen; si no alcanzan, las recrea con `max(w, reservaAncho)` por `max(h, reservaAlto)`. Se dibuja en el rectángulo (0, 0, `w`, `h`) y se muestra con las UV de `getUvMaxU` y `getUvMaxV`. No hace nada si el tamaño no es positivo; si la creación falla queda vacío. |
 | `void bind()` | Enlaza el destino como framebuffer de dibujo si existe. |
 | `void unbind()` | Vuelve a enlazar el framebuffer por defecto de la ventana. |
 | `Rendering::Backend::Handle getTargetHandle() const` | Devuelve el handle del destino en el backend. |
 | `Rendering::Backend::Handle getColorTexture() const` | Devuelve el handle de la textura de color. |
 | `Rendering::Backend::Handle getDepthTexture() const` | Devuelve el handle de la textura de profundidad, o `kInvalidHandle` si el backend no la expone. |
-| `int getWidth() const` | Devuelve el ancho actual en píxeles. |
-| `int getHeight() const` | Devuelve el alto actual en píxeles. |
+| `int getWidth() const` | Devuelve el ancho en uso en píxeles. |
+| `int getHeight() const` | Devuelve el alto en uso en píxeles. |
+| `int getAllocatedWidth() const` | Devuelve el ancho de las texturas en píxeles; coincide con el ancho en uso salvo con `resizeReservando`. |
+| `int getAllocatedHeight() const` | Devuelve el alto de las texturas en píxeles; coincide con el alto en uso salvo con `resizeReservando`. |
+| `float getUvMaxU() const` | Devuelve la coordenada U donde termina el ancho en uso (el ancho en uso dividido por el de las texturas), o 1 si no hay texturas. |
+| `float getUvMaxV() const` | Devuelve la coordenada V donde termina el alto en uso (el alto en uso dividido por el de las texturas), o 1 si no hay texturas. |
 
 ### [`Rendering/Escena/ResaltadoSeleccion.h`](../../FunshiEngineGL/src/Rendering/Escena/ResaltadoSeleccion.h)
 
@@ -774,14 +780,14 @@ Pasada de render de la escena que consume los `GameObject` solo como datos a tra
 | `void setResolvedorMateriales(IResolutorMateriales * resolvedor)` | Inyecta en el `MeshRenderer` el resolvedor que decide el material de cada región de una malla. |
 | `void setGestorShaders(Rendering::GestorShaders * gestorShaders)` | Guarda el gestor de shaders y lo reparte a la pasada de efectos, el `MeshRenderer`, los impostores, el renderer de líneas global y los renderers de sprites, tilemaps, terrenos, partículas y canvas 3D. |
 | `Rendering::TerrenoRenderer & getTerrenoRenderer()` | Devuelve el `TerrenoRenderer` interno, que usa la herramienta de pinceles para subir la zona modificada y dibujar el anillo del pincel. |
-| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renderiza el frame desde la cámara activa: prepara las sombras, dibuja las vistas previas, recoge el resaltado y resuelve los efectos de pantalla, y luego dibuja la pasada principal al destino del panel o a la ventana, pasando por un destino propio cuando hay efectos, resaltado u oclusión. |
-| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Devuelve los destinos de render de las vistas previas de cámara generadas en el último frame. |
+| `void render(const FrameContext & ctx,GameObject * activeCameraObject,CameraComponent * camara)` | Renderiza el frame desde la cámara activa: prepara las sombras, dibuja las vistas previas, recoge el resaltado y resuelve los efectos de pantalla, y luego dibuja la pasada principal al destino del panel o a la ventana, pasando por un destino propio cuando hay efectos, resaltado u oclusión. Si el contexto trae reserva para el destino del panel, lo reserva con `resizeReservando` y dibuja en el subrectángulo del tamaño pedido. |
+| `const std::vector<std::unique_ptr<RenderTarget>> & viewportTargets() const` | Devuelve los destinos de render de las vistas previas de cámara generadas en el último frame; queda vacío cuando el frame no tiene interfaz del editor. |
 | `const std::vector<GameObject * > & viewportObjects() const` | Devuelve los objetos de cámara que generaron cada vista previa, en el mismo orden que `viewportTargets()`. |
 | `void limpiarCachesEscena()` | Libera las cachés de GPU ligadas a la escena actual (lotes estáticos, impostores, mallas de tilemaps y del `MeshRenderer`, partículas, canvas y terrenos) sin descartar shaders ni texturas compartidas. |
 | `void purgarTexturasExpiradas()` | Pide al `MeshRenderer` que libere las texturas compartidas expiradas. |
 | `void destruir()` | Libera con el contexto gráfico activo todos los recursos de GPU del renderer: lotes, impostores, grilla, efectos, cubemap y cubo del skybox, sprites, partículas, canvas, tilemaps, terrenos, el shader del renderer de líneas y los destinos y programas del resaltado. |
 | `static void colorFondo(const FrameContext & ctx,float out[3])` | Escribe en `out` el color de limpieza del frame: el del contexto si lo trae, o el fondo efectivo del perfil de apariencia (negro si tampoco hay perfil). |
-| `void dibujarViewportsPrevios(const FrameContext & ctx)` | Por cada cámara con vista previa activa dibuja la escena en un destino de 400x250, reutilizando el del frame anterior para el mismo objeto, y reemplaza las listas de destinos y objetos. No hace nada si el backend no está disponible. |
+| `void dibujarViewportsPrevios(const FrameContext & ctx)` | Por cada cámara con vista previa activa dibuja la escena en un destino de 400x250, reutilizando el del frame anterior para el mismo objeto, y reemplaza las listas de destinos y objetos. No hace nada si el backend no está disponible. Sin interfaz del editor (`hayInterfazEditor` falso) vincula cada cámara con vista previa a su objeto, pero no dibuja ni crea destinos y deja las listas vacías. |
 | `void dibujarEscena(const FrameContext & ctx,const float view[16],const float projection[16],GameObject * camaraOjo,int viewportAncho,int viewportAlto,bool esPasadaPrincipal)` | Dibuja la escena con la vista y proyección dadas: configura el renderer de líneas y el horizonte, dibuja el cielo (fuera de 2D) y la grilla, fija la niebla y las luces, y dibuja objetos, terrenos, tilemaps, sprites (en modo malla si corresponde), partículas, canvas 3D y, en la pasada principal, la guía de eje. |
 | `void prepararLucesFrame(const FrameContext & ctx)` | Pasa al `MeshRenderer` las luces del frame y la luz ambiente global. |
 | `void prepararSombras(const FrameContext & ctx,CameraComponent * camara)` | Arma la entrada de `PasadaSombras` con las luces y sus dueños, los objetos, los terrenos (fuera de 2D), el tamaño del framebuffer y la posición y frente de la cámara, y ejecuta la pasada que genera los mapas de profundidad del frame. |
@@ -813,7 +819,7 @@ Pasada de render de la escena que consume los `GameObject` solo como datos a tra
 
 #### `struct SceneRenderer::FrameContext`
 
-Datos de la escena para un frame de render, válidos solo durante `render`: lista de objetos, perfil de apariencia, `AssetManager`, delta de tiempo, selección, luces y sus dueños, tamaño del framebuffer y destino opcional del panel, guía de eje, modo 2D, sistema de partículas, propiedades de escena, color de fondo, cámara del juego, banderas de vista del editor, grilla y modo malla, y escala de interfaz.
+Datos de la escena para un frame de render, válidos solo durante `render`: lista de objetos, perfil de apariencia, `AssetManager`, delta de tiempo, selección, luces y sus dueños, tamaño del framebuffer y destino opcional del panel, guía de eje, modo 2D, sistema de partículas, propiedades de escena, color de fondo, cámara del juego, banderas de vista del editor, grilla y modo malla, escala de interfaz y si hay interfaz del editor que muestre las vistas previas de cámara.
 
 #### `struct SceneRenderer::MallaPendiente`
 
@@ -1402,7 +1408,7 @@ Renderer de mallas sobre el backend gráfico con shaders: guarda en caché por i
 | `const MeshGPU * obtenerGpu(const Mesh * mesh)` | Devuelve la `MeshGPU` en caché de la malla o la crea: arma clusters y niveles de detalle según la configuración (salvo en mallas dinámicas), convierte los identificadores de huesos y sube todos los buffers. La vuelve a subir si cambió la revisión, se activaron los niveles o cambió el umbral de clusters. Devuelve `nullptr` sin malla o sin backend. |
 | `const std::vector<Rendering::Cluster> * clusteresDeRegion(const Mesh * mesh,std::size_t region) const` | Devuelve los clusters de la región si hay vista de clusters asignada, el recorte está activo en la configuración y la malla los tiene; si no, `nullptr`. |
 | `void dibujarRecortado(const MeshGPU & gpu,const std::vector<Rendering::Cluster> & clusteres,const GameObject * contexto,const float modelo[16],const IMaterial * material,unsigned int inicio,unsigned int cantidad)` | Determina qué clusters de la región son visibles por frustum con margen, cono de normales (con escala uniforme y caras traseras descartadas) y oclusión Hi-Z fuera de la zona cercana, registra las estadísticas y dibuja solo sus rangos. Dibuja la región entera si todos son visibles o los rangos cubren el 95 %. |
-| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Desactiva los cuatro slots de textura y, si hay gestor, material y la malla tiene UV, enlaza las texturas difusa, especular y de emisión, y el mapa de normales si la malla tiene tangentes, activando cada uso según el resultado. |
+| `void aplicarTexturas(const IMaterial * material,const Mesh * mesh,ShaderProgram * programa=nullptr)` | Sube una sola vez por dibujo el uso de cada uno de los cuatro slots de textura, con su valor final: si hay gestor y material y la malla tiene UV, enlaza las texturas difusa, especular y de emisión, y el mapa de normales si la malla tiene tangentes, activando cada uso según el resultado; si no, los deja desactivados. |
 | `bool enlazarSlotTextura(const std::string & path,int unit,const char * samplerUniform,ShaderProgram * programa=nullptr)` | Obtiene la imagen de `path` del gestor, la sube a la GPU si no está en caché, la enlaza en `unit` y asigna el sampler. Si la carga lanza una excepción, registra la ruta como fallida para no reintentarla. Devuelve `true` si quedó enlazada. |
 
 #### `struct MeshRenderer::ParametrosProfundidad`
@@ -1794,6 +1800,14 @@ Proyector de sombra elegido: matriz de luz (o una por cara del cubemap para luce
 
 Resultado de elegir proyectores: cuántos se eligieron y cuántos quedaron fuera por el límite.
 
+#### `class Rendering::AvisoLimiteProyectores`
+
+Decide cuándo avisar de las luces con sombra que quedan fuera por el límite de mapas: se avisa cuando la cantidad que queda fuera cambia y no es 0, y después de volver a 0 se avisa otra vez la próxima vez que se pasa el límite.
+
+| Función | Descripción |
+|---|---|
+| `bool debeAvisar(int porLimite)` | Recibe la cantidad de luces que quedaron fuera en el cuadro y devuelve `true` si es distinta de la anterior y mayor que 0. Recuerda la cantidad para el cuadro siguiente. |
+
 #### `class Rendering::MapaSombras`
 
 Dueño de los objetivos de profundidad de los mapas de sombra en el backend: crea por slot un mapa 2D o cubemap cuando falta o cambia su resolución o tipo, y libera los que dejan de usarse.
@@ -1839,7 +1853,7 @@ Pasada de sombras de un cuadro: recoge las luces con `Sombras` activo, prioriza 
 | Función | Descripción |
 |---|---|
 | `explicit PasadaSombras(Backend::IRenderBackend & backend)` | Crea la pasada asociada al backend, con los gestores de mapas normales y estáticos. |
-| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Ejecuta la pasada: recoge candidatos y geometría, encuadra la direccional delante de la cámara, elige hasta 4 proyectores, prepara y dibuja o reutiliza cada mapa, libera los slots sobrantes, restaura el framebuffer y el viewport de la ventana y pasa los proyectores al `MeshRenderer`. Informa por la salida de error las luces descartadas y los mapas que no se pudieron crear. |
+| `void ejecutar(const Entrada & entrada,MeshRenderer & meshRenderer)` | Ejecuta la pasada: recoge candidatos y geometría, encuadra la direccional delante de la cámara, elige hasta 4 proyectores, prepara y dibuja o reutiliza cada mapa, libera los slots sobrantes, restaura el framebuffer y el viewport de la ventana y pasa los proyectores al `MeshRenderer`. Informa por la salida de error las luces descartadas por el límite, solo cuando cambia su cantidad, y los mapas que no se pudieron crear. |
 | `const std::vector<ProyectorSombra> & proyectores() const` | Devuelve los proyectores con mapa del último cuadro. |
 | `int mallasDibujadas() const` | Devuelve la cantidad de mallas dibujadas en los mapas del último cuadro, sumando caras y luces. |
 | `void recogerCandidatos(const Entrada & entrada)` | Construye la lista de candidatos con las luces cuyo objeto dueño tiene el componente `Sombras` activo, aplicando los topes de rendimiento del proyecto. |

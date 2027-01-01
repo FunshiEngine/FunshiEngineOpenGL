@@ -238,6 +238,29 @@ int SceneRegistry::reservarSiguienteId() {
     return id;
 }
 
+bool SceneRegistry::cambiarId(GameObject* object, int nuevoId) {
+    if (!contains(object) || nuevoId < 0) return false;
+    const int idActual = object->getId();
+    if (nuevoId == idActual) return true;
+    // getObjectByID cae a un recorrido lineal si el indice no tiene el id, asi
+    // que tambien detecta un id repetido que el indice no conozca.
+    GameObject* ocupante = getObjectByID(nuevoId);
+    if (ocupante && ocupante != object) return false;
+
+    auto itId = indicePorId_.find(idActual);
+    if (itId != indicePorId_.end() && itId->second == object) {
+        indicePorId_.erase(itId);
+    }
+    object->setId(nuevoId);
+    indicePorId_[nuevoId] = object;
+    // El id tomado deja de estar libre y cuenta como maximo visto, para que
+    // reservarSiguienteId no lo vuelva a repartir. El id anterior no pasa a
+    // los libres: solo se reutilizan ids de borrados.
+    idsLibres_.erase(nuevoId);
+    if (nuevoId > maxIdVisto_) maxIdVisto_ = nuevoId;
+    return true;
+}
+
 bool SceneRegistry::replaceRoot(std::unique_ptr<GameObject> root) {
     if (!root) return false;
     viewDirty = true;
@@ -298,12 +321,17 @@ bool SceneRegistry::reparent(GameObject* object, GameObject* parent,
     if (!objectPosition || !parentPosition) return false;
 
     try {
-        viewDirty = true;
         Position<GameObject*>* current = parentPosition;
         while (current != entitys.rootOfTree()) {
             if (current == objectPosition) return false;
             current = entitys.dadOf(current);
         }
+        // Un reparentado rechazado (ciclo) no toca el arbol: la vista y el
+        // indice por etiqueta solo se invalidan cuando el nodo se mueve. El
+        // preorden cambia, asi que la proxima consulta por etiqueta reconstruye
+        // el indice para devolver los objetos en el orden nuevo.
+        viewDirty = true;
+        ++revisionEstructura_;
         entitys.positionToChildOf(parentPosition, objectPosition);
         posicionPorObjeto_[object] = entitys.whatIsPositionOf(object);
     } catch (...) {

@@ -8,9 +8,19 @@ Each file of `FunshiEngineGL/src/` is listed with its classes, structs, unions a
 
 ## [`EngineTime.h`](../../FunshiEngineGL/src/EngineTime.h)
 
+### `struct RelojCuadros`
+
+Per-frame clock computation from instants in seconds, separate from the system clock so it can be tested with chosen instants. It stores in `double` the instant of the last frame and the start of the FPS window, so that the delta keeps its resolution in long sessions, and provides the delta and the FPS as `float`.
+
+| Function | Description |
+|---|---|
+| `void iniciar(double ahora)` | Takes `ahora` as the last frame and the start of the FPS window, and resets the frame counter and the FPS to zero. |
+| `void avanzar(double ahora)` | Advances one frame: the delta is `ahora` minus the last frame and, when the FPS window lasts at least one second, it recomputes the FPS as frames divided by its duration and restarts it. |
+| `double restante(int fpsObjetivo,double ahora) const` | Returns the seconds left at `ahora` to complete a frame lasting `1/fpsObjetivo` counted from the last frame; it is negative if it has already passed. |
+
 ### `class Time`
 
-Global engine clock with static state: measures the time between frames, computes the FPS averaged per second, and limits the frame rate by sleeping the thread. It is used by the main loop of the editor and of the exported game.
+Global engine clock with static state: measures the time between frames, computes the FPS averaged per second, and limits the frame rate by sleeping the thread. It is used by the main loop of the editor and of the exported game. The state lives in a static `RelojCuadros`.
 
 | Function | Description |
 |---|---|
@@ -35,7 +45,7 @@ Global engine clock with static state: measures the time between frames, compute
 | Function | Description |
 |---|---|
 | `static std::string redirigirSalidaALog(char * argv0)` | Redirects `stdout` and `stderr` to a file `FunshiEngineGL_<fechaUTC>.log` opened in append mode, trying in order the candidate folders of `RutasLog` (data root, executable folder and temporary folder) and creating them if missing. Writes a startup header and returns the log's path, or an empty string if it could not create it in any of them. |
-| `static void registrarExcepcionNoCapturada()` | `std::terminate` handler: obtains the current exception (type, message and stack trace if it is a `RuntimeException`), records it only once as a critical event in `RegistroDiagnosticos`, prints it to `stderr` and aborts the process with `std::abort`. |
+| `static void registrarExcepcionNoCapturada()` | `std::terminate` handler: obtains the current exception (type, message and stack trace if it is a `RuntimeException`), records it only once as a critical event in `RegistroDiagnosticos`, flushes `std::cout` and `stdout` so the last lines of the log are not lost, prints it to `stderr` and aborts the process with `std::abort`. |
 
 ## [`MainDetalle.h`](../../FunshiEngineGL/src/MainDetalle.h)
 
