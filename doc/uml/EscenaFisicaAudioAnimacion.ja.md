@@ -238,7 +238,7 @@ flowchart LR
 配置場所: `src/Particulas/{ParametrosEmisor,Particula}.h`、`src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`、`src/Particulas/Perfil/`。
 
 - `SistemaParticulas`: `std::mt19937` と有界 FIFO キュー（`kPresupuestoPorDefecto = 4000`、満杯時は最古を破棄）による純粋 CPU の決定論的シミュレーションです。
-- 各ステップ `actualizar(dt)` で抵抗 `v /= (1 + rozamiento * dt)`、重力 `v += g * dt`、位置および回転を積分し、`shared_ptr<const PerfilParticula>` のサイズ・カラーカーブを評価します（`Vida`/`Azar`/`Bucle` アトラスおよびアルファ／加算ブレンド対応）。
+- 各ステップ `actualizar(dt)` で抵抗 `v /= (1 + rozamiento * dt)`、重力 `v += g * dt`、位置および回転を積分し、各パーティクルのプロファイル（`SistemaParticulas` のプロファイルテーブルがそのパーティクルが残る間保持し、パーティクルは `indicePerfil` と専用テクスチャの id を持つ）のサイズ・カラーカーブを評価します（`Vida`/`Azar`/`Bucle` アトラスおよびアルファ／加算ブレンド対応）。
 
 ---
 

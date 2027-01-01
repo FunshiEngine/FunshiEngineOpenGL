@@ -43,11 +43,12 @@
 
 using Rendering::Backend::CacheEstadoGL;
 
-// Reservas de memoria del proceso mientras contarReservasRender esta prendido.
-namespace {
+// Reservas de memoria del proceso mientras contarReservasRender esta prendido
+// (declaradas en RenderV45TestsDetalle.h).
+namespace RenderV45TestsDetalle {
 bool contarReservasRender = false;
 long reservasRender = 0;
-}  // namespace
+}  // namespace RenderV45TestsDetalle
 
 void* operator new(std::size_t bytes) {
     if (contarReservasRender) ++reservasRender;

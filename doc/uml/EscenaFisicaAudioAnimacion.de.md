@@ -238,7 +238,7 @@ Speicherort: `src/Navegacion/NavGrid2D.{h,cpp}`.
 Speicherort: `src/Particulas/{ParametrosEmisor,Particula}.h`, `src/Particulas/{ParticulasBuilder,SistemaParticulas}.{h,cpp}`, `src/Particulas/Perfil/`.
 
 - `SistemaParticulas`: deterministische reine CPU-Simulation mit `std::mt19937` und begrenzter FIFO-Warteschlange (`kPresupuestoPorDefecto = 4000`; bei Überlauf wird der älteste Partikel entfernt).
-- Jeder Schritt `actualizar(dt)` integriert Dämpfung `v /= (1 + rozamiento * dt)`, Schwerkraft `v += g * dt`, Position sowie Rotation und wertet die Größen- und Farbkurven des `shared_ptr<const PerfilParticula>` aus (unterstützt die Atlas-Modi `Vida`/`Azar`/`Bucle` sowie Alpha- oder additives Blending).
+- Jeder Schritt `actualizar(dt)` integriert Dämpfung `v /= (1 + rozamiento * dt)`, Schwerkraft `v += g * dt`, Position sowie Rotation und wertet die Größen- und Farbkurven des Profils jedes Partikels, das die Profiltabelle von `SistemaParticulas` hält, solange noch ein Partikel davon lebt (das Partikel speichert seinen `indicePerfil` und die ID seiner eigenen Textur), aus (unterstützt die Atlas-Modi `Vida`/`Azar`/`Bucle` sowie Alpha- oder additives Blending).
 
 ---
 

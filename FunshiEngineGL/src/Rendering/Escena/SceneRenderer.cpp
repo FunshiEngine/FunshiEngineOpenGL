@@ -73,7 +73,7 @@ void SceneRenderer::setGestorShaders(Rendering::GestorShaders* gestorShaders) no
 }
 
 void SceneRenderer::limpiarCachesEscena() {
-    lotesEstaticos_.limpiar();
+    lotesPorVista_.limpiar();
     impostorRenderer_.limpiarEscena();
     tilemapRenderer_.limpiarMallas();
     if (meshRenderer_) meshRenderer_->limpiarMallas();
@@ -87,7 +87,7 @@ void SceneRenderer::purgarTexturasExpiradas() {
 }
 
 void SceneRenderer::destruir() {
-    lotesEstaticos_.limpiar();
+    lotesPorVista_.limpiar();
     impostorRenderer_.destruir();
     grillaRenderer_.destruir();
     if (pasadaEfectos_) pasadaEfectos_->destruir();
@@ -414,7 +414,11 @@ void SceneRenderer::dibujarEscena(const FrameContext& ctx,
     wireframePasada_ = enMalla;
     if (enMalla) backend.setWireframeEnabled(true);
 
+    // Cada vista tiene su cache de lotes estaticos: la principal y la vista
+    // previa de cada camara (identificada por el objeto de la camara).
+    lotesPasada_ = &lotesPorVista_.vista(esPasadaPrincipal ? nullptr : camaraOjo);
     dibujarGameObjectsConOjo(ctx, camaraOjo, view, projection, viewportAncho, viewportAlto);
+    lotesPasada_ = nullptr;
 
     // Terrenos: opacos, con el entorno de luces que acaba de usar la pasada
     // de objetos.

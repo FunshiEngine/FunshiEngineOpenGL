@@ -1470,6 +1470,7 @@ Read-only interface of a material for the render layer: ambient, diffuse, specul
 | `virtual const std::string & getShaderFragmentPath() const` | Returns the path of the custom fragment shader; empty by default, which indicates the standard mesh shader. |
 | `virtual const std::string & getShaderVertexPath() const` | Returns the path of the custom vertex shader; empty by default. |
 | `virtual bool hasCustomShader() const` | Returns `true` if the material defines any custom shader path, fragment or vertex. |
+| `virtual std::uint64_t revision() const` | Returns the revision of the material content: it changes with every value change and is never repeated across materials or changes, so it identifies a content. 0 means the material has no revision and the renderer keeps nothing computed from it. 0 by default. |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1490,11 +1491,12 @@ Interface that decides which `IMaterial` corresponds to each region of an object
 
 #### `class Material`
 
-Material component of an object that implements `IMaterial`: lighting model colors, shininess, paths of the four textures, UV scale and offset, double-sided, transparency mode with threshold, and custom shader paths. It only contains data; it is serialized with the `FMtC`, `FMtD` or `FMtE` signatures depending on the fields used, and also reads the `FMtA`, `FMtB` and unsigned formats.
+Material component of an object that implements `IMaterial`: lighting model colors, shininess, paths of the four textures, UV scale and offset, double-sided, transparency mode with threshold, and custom shader paths. It only contains data; it is serialized with the `FMtC`, `FMtD` or `FMtE` signatures depending on the fields used, and also reads the `FMtA`, `FMtB` and unsigned formats. Each setter, reading from disk and the constructor give it a new revision from a global counter.
 
 | Function | Description |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | Reads a path preceded by its 32-bit length and converts it to absolute. If the length exceeds 4096 bytes it skips those bytes and leaves the path empty. |
+| `void tocar()` | Assigns the revision a new value from a global atomic counter; it is called by the constructor, each setter and `deserializeComponent`. |
 | `void serializeComponent(std::ostream * file) override` | Writes the signature (`FMtE` if it uses transparency, a threshold other than 0.5 or custom shaders; `FMtD` if it is double-sided; otherwise `FMtC`), the colors, the shininess, the four relative texture paths, the UV scale and offset and, depending on the signature, the flags byte and the transparency and shader data. |
 | `void deserializeComponent(std::istream * file) override` | Detects the signature and reads colors and shininess; depending on the format it reads the four textures, the UV scale and offset (a null scale becomes 1), double-sidedness, transparency and shaders, or only the diffuse texture with `FMtA`. Without a signature it rewinds and reads only colors and shininess. Missing fields are left at their defaults. |
 | `Material()` | Creates the material with ambient 0.25, opaque white diffuse, specular 0.5, no emission, shininess 32, UV scale 1 and offset 0. |
@@ -1538,6 +1540,7 @@ Material component of an object that implements `IMaterial`: lighting model colo
 | `void setShaderVertexPath(const std::string & path)` | Assigns the path of the custom vertex shader. |
 | `const std::string & getShaderFragmentPath() const override` | Returns the path of the custom fragment shader. |
 | `const std::string & getShaderVertexPath() const override` | Returns the path of the custom vertex shader. |
+| `std::uint64_t revision() const override` | Returns the current revision of the material content (never 0). |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 

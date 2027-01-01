@@ -90,15 +90,33 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
     if (sistema.particulas().empty()) return;
     if (!inicializar()) return;
 
-    // Agrupar por (perfil, texturaOverride): las particulas de un perfil
-    // comparten textura a menos que tengan un override por particula.
-    std::map<std::pair<const PerfilParticula*, std::string>,
-             std::vector<const Particula*>>
-        grupos;
+    // Agrupar por (perfil, textura propia): las particulas de un perfil
+    // comparten textura a menos que su emisor tenga una propia. La clave por
+    // particula son sus indices en las tablas del sistema; los grupos se
+    // ordenan despues por la direccion del perfil y la ruta.
+    grupoDeClave_.clear();
+    std::size_t cantidadGrupos = 0;
     for (const Particula& particula : sistema.particulas()) {
-        grupos[{particula.perfil.get(), particula.texturaOverride}]
-            .push_back(&particula);
+        const std::uint64_t clave =
+            (static_cast<std::uint64_t>(particula.indicePerfil) << 32u) |
+            static_cast<std::uint64_t>(particula.idTexturaOverride);
+        auto it = grupoDeClave_.find(clave);
+        if (it == grupoDeClave_.end()) {
+            if (grupos_.size() <= cantidadGrupos) grupos_.emplace_back();
+            Grupo& nuevo = grupos_[cantidadGrupos];
+            nuevo.perfil = sistema.perfil(particula.indicePerfil);
+            nuevo.texturaOverride = &sistema.texturaOverride(particula.idTexturaOverride);
+            nuevo.particulas.clear();
+            it = grupoDeClave_.emplace(clave, cantidadGrupos++).first;
+        }
+        grupos_[it->second].particulas.push_back(&particula);
     }
+    ordenGrupos_.resize(cantidadGrupos);
+    for (std::size_t i = 0; i < cantidadGrupos; ++i) ordenGrupos_[i] = i;
+    std::sort(ordenGrupos_.begin(), ordenGrupos_.end(), [this](std::size_t a, std::size_t b) {
+        return grupoAntes(grupos_[a].perfil, *grupos_[a].texturaOverride, grupos_[b].perfil,
+                          *grupos_[b].texturaOverride);
+    });
 
     // Ejes derecha y arriba de la camara en espacio mundo (filas 0 y 1 de la
     // matriz de vista en orden column-major) para billboarding 3D real.
@@ -110,11 +128,12 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
     // aditivos (fuego, chispas): asi el brillo queda encima del humo.
     for (int pasada = 0; pasada < 2; ++pasada) {
     const bool aditivas = pasada == 1;
-    for (auto& grupo : grupos) {
-        const PerfilParticula* perfil = grupo.first.first;
-        const std::string& texturaOverride = grupo.first.second;
+    for (std::size_t indiceGrupo : ordenGrupos_) {
+        Grupo& grupo = grupos_[indiceGrupo];
+        const PerfilParticula* perfil = grupo.perfil;
+        const std::string& texturaOverride = *grupo.texturaOverride;
         if ((perfil && perfil->aditiva) != aditivas) continue;
-        std::vector<const Particula*>& lista = grupo.second;
+        std::vector<const Particula*>& lista = grupo.particulas;
         if (!aditivas) {
             // Con mezcla alfa el orden importa: de la mas lejana a la mas
             // cercana a la camara (z de vista mas negativo primero).
@@ -175,6 +194,13 @@ void ParticulasRenderer::dibujar(const SistemaParticulas& sistema,
     }
 }
 
+bool ParticulasRenderer::grupoAntes(const PerfilParticula* perfilA, const std::string& rutaA,
+                                    const PerfilParticula* perfilB, const std::string& rutaB) {
+    // Mismo orden que el par (perfil, ruta) comparado con operator<.
+    if (perfilA != perfilB) return perfilA < perfilB;
+    return rutaA < rutaB;
+}
+
 ParticulasRenderer::ParticulasRenderer() = default;
 
 ParticulasRenderer::~ParticulasRenderer() {
@@ -191,6 +217,9 @@ void ParticulasRenderer::limpiarEscena() {
     lotes_.clear();
     texturas_.clear();
     texturasFallidas_.clear();
+    grupos_.clear();
+    grupoDeClave_.clear();
+    ordenGrupos_.clear();
 }
 
 void ParticulasRenderer::destruir() {

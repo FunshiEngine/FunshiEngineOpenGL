@@ -196,6 +196,11 @@ class AssetManager;
         return viewportsObjetos_;
     }
 
+    // Caches del lote estatico de la pasada principal y de cada vista previa.
+    const Rendering::CacheLotesPorVista& lotesEstaticos() const noexcept {
+        return lotesPorVista_;
+    }
+
     // Libera caches GPU ligados a la escena actual sin descartar shaders ni
     // texturas compartidas (estas se purgan aparte si expiraron).
     void limpiarCachesEscena();
@@ -349,7 +354,10 @@ private:
         glm::vec3 centroMundo{0.0f};
         int nivelDetalle = 0;
     };
-    Rendering::CacheLotesEstaticos lotesEstaticos_;
+    // Lotes estaticos por vista (pasada principal y cada vista previa) y la
+    // cache de la vista que se esta dibujando (nullptr fuera de una pasada).
+    Rendering::CacheLotesPorVista lotesPorVista_;
+    Rendering::CacheLotesEstaticos* lotesPasada_ = nullptr;
     Rendering::ImpostorRenderer impostorRenderer_;
     std::vector<Rendering::ImpostorRenderer::InstanciaPendiente>* impostoresPendientes_ = nullptr;
     std::vector<MallaPendiente>* pendientes_ = nullptr;

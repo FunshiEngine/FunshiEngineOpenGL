@@ -16,7 +16,7 @@ Bearbeitbare Parameter eines Partikelemitters: Anzahl pro Sekunde, Bereiche für
 
 ### `struct Particula`
 
-Zustand eines lebenden Partikels: Position, Geschwindigkeit, Schwerkraft, Farbe, verbleibende und gesamte Lebensdauer, Basis- und effektive Größe, Reibung, Rotation und ihre Geschwindigkeit, gemeinsam genutztes Effektprofil, optionale Textur, die die des Profils ersetzt, und Anfangsframe des Atlas. `SistemaParticulas` simuliert es, der Renderer zeichnet es.
+Zustand eines lebenden Partikels: Position, Geschwindigkeit, Schwerkraft, Farbe, verbleibende und gesamte Lebensdauer, Basis- und effektive Größe, Reibung, Rotation und ihre Geschwindigkeit, Index seines Effektprofils in der Tabelle von `SistemaParticulas` (`indicePerfil`), ID des optionalen Texturpfads, der den des Profils ersetzt (`idTexturaOverride`), und Anfangsframe des Atlas; `kSinIndice` bedeutet kein Profil bzw. kein Pfad. `SistemaParticulas` simuliert es, der Renderer zeichnet es.
 
 | Funktion | Beschreibung |
 |---|---|
@@ -91,21 +91,36 @@ Art, wie jedes Partikel den Frame des Atlas wählt: `Vida` (durchläuft alle Fra
 
 ### `class SistemaParticulas`
 
-Partikelsimulation auf der CPU mit begrenztem Budget an lebenden Partikeln: emittiert Partikel von einem Punkt aus mit Emitterparametern und optionalem Profil, integriert Reibung, Schwerkraft und Rotation, wendet die Kurven des Profils an und entfernt die toten. Ist das Budget erschöpft, verwirft sie das älteste; verwendet einen `std::mt19937` mit konfigurierbarem Seed für reproduzierbare Ergebnisse.
+Partikelsimulation auf der CPU mit begrenztem Budget an lebenden Partikeln: emittiert Partikel von einem Punkt aus mit Emitterparametern und optionalem Profil, integriert Reibung, Schwerkraft und Rotation, wendet die Kurven des Profils an und entfernt die toten. Ist das Budget erschöpft, verwirft sie das älteste; verwendet einen `std::mt19937` mit konfigurierbarem Seed für reproduzierbare Ergebnisse. Es führt eine Tabelle der Profile und eine der eigenen Texturpfade, mit einem Eintrag pro unterschiedlichem Profil oder Pfad mit lebenden Partikeln und der Anzahl der Partikel, die ihn verwenden: Der Eintrag behält das Profil, solange noch ein Partikel davon lebt, auch wenn der Emitter verschwindet, und gibt es frei, wenn das letzte stirbt.
 
 | Funktion | Beschreibung |
 |---|---|
 | `explicit SistemaParticulas(std::size_t presupuesto=kPresupuestoPorDefecto)` | Erzeugt das leere System mit dem angegebenen Budget (standardmäßig 4000) und den Zufallsgenerator mit dem Seed 12345. |
-| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | Erstellt ein Partikel in `origen` mit zufälliger Lebensdauer, Größe, Geschwindigkeit und Richtung innerhalb der Bereiche und des Kegels des Emitters; ist ein Profil vorhanden, wird der erste Punkt seiner Kurven angewendet und eine zufällige Drehung sowie ein zufälliges Atlasbild hinzugefügt. Ist das Budget voll, wird das älteste verworfen; tut nichts, wenn das Budget 0 ist. |
-| `void actualizar(float deltaTime)` | Lässt die Simulation um `deltaTime` Sekunden voranschreiten: zieht Lebensdauer ab, wendet Reibung und Schwerkraft an, integriert Position und Rotation, aktualisiert Größe und Farbe gemäß dem Profil und entfernt die toten Partikel. Tut nichts, wenn `deltaTime` nicht positiv ist. |
-| `void limpiar()` | Entfernt alle Partikel. |
+| `void emitir(const ParametrosEmisor & parametros,const float origen[3],const std::shared_ptr<const PerfilParticula> & perfil=nullptr,const std::string & texturaOverride=std::string ())` | Erstellt ein Partikel in `origen` mit zufälliger Lebensdauer, Größe, Geschwindigkeit und Richtung innerhalb der Bereiche und des Kegels des Emitters; ist ein Profil vorhanden, wird der erste Punkt seiner Kurven angewendet und eine zufällige Drehung sowie ein zufälliges Atlasbild hinzugefügt. Ist das Budget voll, wird das älteste verworfen; tut nichts, wenn das Budget 0 ist. Profil und Pfad werden einmal in den Tabellen registriert und das Partikel speichert ihre Indizes. |
+| `void actualizar(float deltaTime)` | Lässt die Simulation um `deltaTime` Sekunden voranschreiten: zieht Lebensdauer ab, wendet Reibung und Schwerkraft an, integriert Position und Rotation, aktualisiert Größe und Farbe gemäß dem Profil und entfernt die toten Partikel. Tut nichts, wenn `deltaTime` nicht positiv ist. Sterbende Partikel geben ihr Profil und ihren Pfad frei. |
+| `void limpiar()` | Entfernt alle Partikel. Leert außerdem die Profil- und Pfadtabellen. |
 | `const std::deque<Particula> & particulas() const` | Gibt die Sammlung der lebenden Partikel vom ältesten bis zum neuesten zurück. |
 | `std::size_t cantidad() const` | Gibt die Anzahl der lebenden Partikel zurück. |
+| `const PerfilParticula * perfil(std::uint32_t indice) const` | Gibt das Profil eines Partikels anhand seines `indicePerfil` zurück, oder `nullptr`, wenn es keines hat. |
+| `const std::string & texturaOverride(std::uint32_t id) const` | Gibt den eigenen Texturpfad eines Partikels anhand seiner `idTexturaOverride` zurück, oder eine leere Zeichenkette, wenn es keinen hat. |
+| `std::size_t perfilesEnUso() const` | Gibt die Anzahl unterschiedlicher Profile mit lebenden Partikeln zurück. |
+| `std::size_t rutasEnUso() const` | Gibt die Anzahl unterschiedlicher eigener Texturpfade mit lebenden Partikeln zurück. |
 | `std::size_t presupuesto() const` | Gibt das maximale Budget an lebenden Partikeln zurück. |
-| `void fijarPresupuesto(std::size_t nuevo)` | Ändert das Budget und verwirft die ältesten Partikel, bis es nicht mehr überschritten wird. |
+| `void fijarPresupuesto(std::size_t nuevo)` | Ändert das Budget und verwirft die ältesten Partikel, bis es nicht mehr überschritten wird. Verworfene Partikel geben ihr Profil und ihren Pfad frei. |
 | `void fijarSemilla(std::uint32_t semilla)` | Initialisiert den Zufallsgenerator mit dem angegebenen Seed neu. |
 | `float uniforme(float minimo,float maximo)` | Gibt eine Zufallszahl in [`minimo`, `maximo`) zurück, indem die Ausgabe des Generators durch dessen Maximum plus eins geteilt wird; gibt `minimo` zurück, ohne den Generator zu verbrauchen, wenn der Bereich leer ist. |
 | `void direccionAleatoria(const float direccion[3],float dispersion,float salida[3])` | Schreibt in `salida` eine zufällige Richtung innerhalb des Kegels um `direccion`, mit einer maximalen Öffnung von 90 Grad mal `dispersion` und flächengleichmäßiger Verteilung; ist `direccion` null, wird ein zufälliger Punkt auf der Einheitskugel gewählt. |
+| `std::uint32_t registrarPerfil(const std::shared_ptr<const PerfilParticula> & perfil)` | Gibt den Eintrag des Profils in der Tabelle zurück und erhöht dessen Nutzungen: den des zuletzt registrierten Profils, einen genutzten Eintrag mit diesem Profil oder einen freien bzw. neuen. Ohne Profil gibt sie `kSinIndice` zurück. |
+| `std::uint32_t registrarRuta(const std::string & ruta)` | Wie `registrarPerfil` für einen eigenen Texturpfad; gibt bei leerem Pfad `kSinIndice` zurück. |
+| `void soltar(const Particula & particula)` | Zieht die Nutzung von Profil und Pfad eines ausscheidenden Partikels ab; ein Eintrag ohne Nutzungen gibt das Profil frei bzw. leert den Pfad und wird frei. |
+
+### `struct SistemaParticulas::EntradaPerfil`
+
+Eintrag der Profiltabelle: das gemeinsam genutzte Profil und die Anzahl lebender Partikel, die es verwenden.
+
+### `struct SistemaParticulas::EntradaRuta`
+
+Eintrag der Tabelle eigener Texturpfade: der Pfad und die Anzahl lebender Partikel, die ihn verwenden.
 
 ## [`Particulas/SistemaParticulas.cpp`](../../FunshiEngineGL/src/Particulas/SistemaParticulas.cpp)
 

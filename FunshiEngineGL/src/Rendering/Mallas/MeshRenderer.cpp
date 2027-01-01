@@ -76,6 +76,8 @@ void MeshRenderer::clearCache() {
     clusteresUmbralGpu_.clear();
     gpuTexturas_.clear();
     texturasFallidas_.clear();
+    texturasPorMaterial_.clear();
+    ++generacionTexturas_;
     mallasSinNormales_.clear();
     cajasLocales_.clear();
     shadersMaterial_.limpiar();
@@ -89,6 +91,7 @@ void MeshRenderer::limpiarMallas() {
     clusteresUmbralGpu_.clear();
     mallasSinNormales_.clear();
     cajasLocales_.clear();
+    texturasPorMaterial_.clear();
 }
 
 void MeshRenderer::descartarMallaGpu(std::uint64_t idInstancia) {
@@ -110,6 +113,8 @@ void MeshRenderer::purgarTexturasExpiradas() {
         }
     }
     texturasFallidas_.clear();
+    // Las texturas por material pueden apuntar a texturas GPU recien soltadas.
+    ++generacionTexturas_;
     if (textureManager_) versionTexturas_ = textureManager_->version();
 }
 
@@ -274,37 +279,44 @@ void MeshRenderer::aplicarMaterial(GameObject* objeto, const IMaterial* material
     destino->setFloat("uAlphaCutoff", 0.0f);
 }
 
-bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
-                                      const char* samplerUniform,
-                                      ShaderProgram* programa) {
-    ShaderProgram* destino = programa ? programa : shader_.get();
-    if (path.empty() || !textureManager_ || !destino) return false;
+TextureGL* MeshRenderer::texturaGpu(const std::string& path) {
+    if (path.empty() || !textureManager_) return nullptr;
     if (textureManager_->version() != versionTexturas_) {
         purgarTexturasExpiradas();
     }
-    if (texturasFallidas_.count(path) != 0) return false;
+    if (texturasFallidas_.count(path) != 0) return nullptr;
     try {
         std::shared_ptr<const Image> image = textureManager_->getTexture(path);
         const std::uint64_t idImg = image->idInstancia;
         auto it = gpuTexturas_.find(idImg);
         if (it == gpuTexturas_.end()) {
-            if (!backend_) return false;
+            if (!backend_) return nullptr;
             auto gpu = std::make_unique<TextureGL>(*backend_);
             gpu->upload(*image, Rendering::Backend::TextureFilter::Linear, false,
                         true);
             it = gpuTexturas_.emplace(idImg, TexturaCache{std::move(gpu), image}).first;
         }
-        it->second.tex->bindUnit(unit);
-        destino->setInt(samplerUniform, unit);
-        return true;
+        return it->second.tex.get();
     } catch (const std::exception& e) {
         texturasFallidas_.insert(path); // no reintentar por frame
         registrarExcepcionDiagnostica("Rendering/MeshRenderer", e,
                                       NivelDiagnostico::Advertencia);
         std::cerr << "[MeshRenderer] Textura '" << path << "': " << e.what()
                   << '\n';
-        return false;
+        return nullptr;
     }
+}
+
+bool MeshRenderer::enlazarSlotTextura(const std::string& path, int unit,
+                                      const char* samplerUniform,
+                                      ShaderProgram* programa) {
+    ShaderProgram* destino = programa ? programa : shader_.get();
+    if (!destino) return false;
+    TextureGL* textura = texturaGpu(path);
+    if (!textura) return false;
+    textura->bindUnit(unit);
+    destino->setInt(samplerUniform, unit);
+    return true;
 }
 
 void MeshRenderer::aplicarTexturas(const IMaterial* material, const Mesh* mesh,
@@ -316,30 +328,57 @@ void MeshRenderer::aplicarTexturas(const IMaterial* material, const Mesh* mesh,
     // material o sin el marco tangente que pide el normal map).
     const bool conTexturas = textureManager_ && mesh && mesh->hasUvs() && material;
 
+    // Un material con revision guarda la textura GPU de cada slot: el dibujo
+    // siguiente con el mismo contenido no vuelve a resolver las rutas. Un
+    // cambio de version del TextureManager purga antes de mirar la cache.
+    TexturasMaterial* cache = nullptr;
+    if (conTexturas && material->revision() != 0) {
+        if (textureManager_->version() != versionTexturas_) purgarTexturasExpiradas();
+        // Acota las entradas de materiales que ya no se dibujan.
+        if (texturasPorMaterial_.size() > 4096) texturasPorMaterial_.clear();
+        TexturasMaterial& entrada = texturasPorMaterial_[material];
+        if (entrada.revision != material->revision() ||
+            entrada.generacion != generacionTexturas_) {
+            entrada = TexturasMaterial{};
+            entrada.revision = material->revision();
+            entrada.generacion = generacionTexturas_;
+        }
+        cache = &entrada;
+    }
+    auto enlazar = [&](int slot, const std::string& path, int unidad,
+                       const char* sampler) -> bool {
+        if (!cache) return enlazarSlotTextura(path, unidad, sampler, destino);
+        if (!cache->resuelta[slot]) {
+            cache->textura[slot] = texturaGpu(path);
+            cache->resuelta[slot] = true;
+        }
+        TextureGL* textura = cache->textura[slot];
+        if (!textura) return false;
+        textura->bindUnit(unidad);
+        destino->setInt(sampler, unidad);
+        return true;
+    };
+
     destino->setInt("uUseTexture",
-                    conTexturas && enlazarSlotTextura(material->getDiffuseMapPath(),
-                                                      kUnidadTexturaDifusa,
-                                                      "uDiffuseTex", destino)
+                    conTexturas && enlazar(0, material->getDiffuseMapPath(),
+                                           kUnidadTexturaDifusa, "uDiffuseTex")
                         ? 1
                         : 0);
     destino->setInt("uUseSpecularMap",
-                    conTexturas && enlazarSlotTextura(material->getSpecularMapPath(),
-                                                      kUnidadTexturaEspecular,
-                                                      "uSpecularTex", destino)
+                    conTexturas && enlazar(1, material->getSpecularMapPath(),
+                                           kUnidadTexturaEspecular, "uSpecularTex")
                         ? 1
                         : 0);
     destino->setInt("uUseEmissionMap",
-                    conTexturas && enlazarSlotTextura(material->getEmissionMapPath(),
-                                                      kUnidadTexturaEmision,
-                                                      "uEmissionTex", destino)
+                    conTexturas && enlazar(2, material->getEmissionMapPath(),
+                                           kUnidadTexturaEmision, "uEmissionTex")
                         ? 1
                         : 0);
     // El normal map ademas exige el marco tangente de la malla.
     destino->setInt("uUseNormalMap",
                     conTexturas && mesh->hasTangents() &&
-                            enlazarSlotTextura(material->getNormalMapPath(),
-                                               kUnidadTexturaNormal, "uNormalTex",
-                                               destino)
+                            enlazar(3, material->getNormalMapPath(), kUnidadTexturaNormal,
+                                    "uNormalTex")
                         ? 1
                         : 0);
 }

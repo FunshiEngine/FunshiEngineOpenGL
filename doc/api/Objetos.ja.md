@@ -1470,6 +1470,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `virtual const std::string & getShaderFragmentPath() const` | カスタムフラグメント shader のパスを返す。デフォルトは空で、これは標準のメッシュ shader を使うことを示す。 |
 | `virtual const std::string & getShaderVertexPath() const` | カスタム頂点 shader のパスを返す。デフォルトは空である。 |
 | `virtual bool hasCustomShader() const` | マテリアルがフラグメントまたは頂点のカスタム shader のパスを定義している場合に `true` を返す。 |
+| `virtual std::uint64_t revision() const` | マテリアルの内容のリビジョンを返す。値が変わるたびに変わり、マテリアル間でも変更間でも重複しないので、内容を識別する。0 はマテリアルがリビジョンを持たず、レンダラーがそこから計算したものを保存しないことを表す。既定は 0。 |
 
 #### `enum IMaterial::ModoTransparencia`
 
@@ -1490,11 +1491,12 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 
 #### `class Material`
 
-`IMaterial` を実装するオブジェクトのマテリアルのコンポーネント。ライティングモデルの色、光沢、4 つのテクスチャのパス、UV のスケールとオフセット、両面、しきい値付きの透明モード、カスタム shader のパスを持つ。データのみを保持する。使用するフィールドに応じてシグネチャ `FMtC`、`FMtD` または `FMtE` でシリアライズされ、`FMtA`、`FMtB`、シグネチャなしの形式も読み取る。
+`IMaterial` を実装するオブジェクトのマテリアルのコンポーネント。ライティングモデルの色、光沢、4 つのテクスチャのパス、UV のスケールとオフセット、両面、しきい値付きの透明モード、カスタム shader のパスを持つ。データのみを保持する。使用するフィールドに応じてシグネチャ `FMtC`、`FMtD` または `FMtE` でシリアライズされ、`FMtA`、`FMtB`、シグネチャなしの形式も読み取る。 各セッター、ディスクからの読み込み、コンストラクターが、グローバルカウンターから新しいリビジョンを与える。
 
 | 関数 | 説明 |
 |---|---|
 | `void leerPathTextura(std::istream * file,std::string & out)` | 32 ビットの長さが前に付いたパスを読み込み、絶対パスに変換する。長さが 4096 バイトを超える場合はそのバイト数をスキップし、パスを空のままにする。 |
+| `void tocar()` | グローバルなアトミックカウンターの新しい値をリビジョンに割り当てる。コンストラクター、各セッター、`deserializeComponent` から呼ばれる。 |
 | `void serializeComponent(std::ostream * file) override` | シグネチャ（透明度、0.5 以外のしきい値、または独自の shader を使う場合は `FMtE`、両面の場合は `FMtD`、それ以外は `FMtC`）、色、光沢、4 つの相対テクスチャパス、UV のスケールとオフセットを書き込み、シグネチャに応じてフラグのバイトと透明度および shader のデータを書き込む。 |
 | `void deserializeComponent(std::istream * file) override` | 署名を検出し、色と光沢度を読み込む。形式に応じて、4 つのテクスチャ、UV のスケールとオフセット（ゼロのスケールは 1 になる）、両面表示、透明度、shader を読み込むか、`FMtA` の場合は拡散テクスチャのみを読み込む。署名がない場合は巻き戻して色と光沢度のみを読み込む。欠けているフィールドはデフォルトのままになる。 |
 | `Material()` | 環境光 0.25、不透明な白の拡散色、鏡面 0.5、発光なし、光沢 32、UV スケール 1、オフセット 0 でマテリアルを作成する。 |
@@ -1538,6 +1540,7 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `void setShaderVertexPath(const std::string & path)` | カスタムの頂点 shader のパスを割り当てる。 |
 | `const std::string & getShaderFragmentPath() const override` | カスタムフラグメント shader のパスを返す。 |
 | `const std::string & getShaderVertexPath() const override` | カスタム頂点 shader のパスを返す。 |
+| `std::uint64_t revision() const override` | マテリアルの内容の現在のリビジョンを返す（0 にはならない）。 |
 
 ### [`Objetos/Componentes/Render/Material.cpp`](../../FunshiEngineGL/src/Objetos/Componentes/Render/Material.cpp)
 

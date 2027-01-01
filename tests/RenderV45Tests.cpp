@@ -463,6 +463,8 @@ void testMallaDinamicaYApiScriptV45() {
 void pruebasObjetivoRenderTransicion(int& total, int& fallos);
 // RenderV45Tests4.cpp: llamadas de estado de GL por pasada.
 void pruebasEstadoGL();
+// RenderV45Tests5.cpp: lotes de dibujo.
+void pruebasLotesDibujo();
 
 int main() {
     testPasadaSombrasCacheEstaticoYDinamico();
@@ -476,6 +478,7 @@ int main() {
     testVistasPreviasDeCamarasQuePintan();
     pruebasObjetivoRenderTransicion(total, fallos);
     pruebasEstadoGL();
+    pruebasLotesDibujo();
 
     std::cout << (fallos == 0 ? "OK" : "FALLOS") << ": " << total
               << " comprobaciones" << std::endl;
