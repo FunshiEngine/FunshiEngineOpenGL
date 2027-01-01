@@ -1364,5 +1364,3 @@ classDiagram
     RuntimeException <|-- ShaderLinkException
     RuntimeException <|-- ShaderIncludeException
 ```
-
-`ExcepcionesCPP/BoundaryViolationException.h`、`ExcepcionesCPP/ClassCastException.h`、`ExcepcionesCPP/NullPointerException.h` はインクルードガードのみを含み、クラスを宣言していません。
