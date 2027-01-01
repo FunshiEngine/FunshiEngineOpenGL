@@ -55,7 +55,6 @@
 | Функция | Описание |
 |---|---|
 | `std::vector<std::string> generateStackTrace()` | Захватывает до 100 кадров текущего стека и возвращает имя каждого: в Windows использует `CaptureStackBackTrace` и `SymFromAddr`, в Linux — `backtrace` с `dladdr` и деманглингом `abi::__cxa_demangle`; в Android возвращает единственный текст о том, что функция недоступна. |
-| `std::string formatStackTrace()` | Закрытый метод, объявленный для форматирования захваченного стека; в исходном коде у него нет определения и ни одна функция его не вызывает. |
 | `explicit RuntimeException(const string & msg,const string & tipo="RuntimeException")` | Создаёт исключение с сообщением `msg`, захватывает стек вызовов через `generateStackTrace` и сохраняет `tipo` как имя типа исключения (по умолчанию `"RuntimeException"`). |
 | `std::string getStackTrace() const` | Возвращает текст с сообщением `what()`, за которым следуют "Stack Trace:" и строка "\tat <кадр>" для каждого захваченного кадра. |
 | `const std::string & getTipoExcepcion() const` | Возвращает ссылку на имя типа исключения, сохранённое при создании. |

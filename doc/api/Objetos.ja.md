@@ -1628,10 +1628,6 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 | `void deserializeComponent(std::istream * fileNamePathContentObject) override` | 署名 `MDL1` がある場合はバージョンとサイズを検証し（無効な場合やパスが 4096 バイトを超える場合はストリームに失敗を設定する）、パスを絶対パスとして、またバージョンに応じた任意のフィールドを読み込み、ブロックの末尾にジャンプする。署名がない場合は巻き戻し、`size_t` が前置されたパスを読み込む。 |
 | `void onLoaded(GameObject & owner) override` | コンポーネントのデシリアライズ後に、パスのメッシュを読み込む。 |
 
-#### `enum Model::CapaDibujo`
-
-モデルの 3D 描画レイヤー：`Mundo`（主要な深度と投影）、`PrimerPlano`（深度をクリアし前景の投影を使用する）、`Overlay3D`（前景の後に深度をクリアする）。
-
 #### `enum Model::ModoImpostor`
 
 メッシュの代わりにインポスター（法線マップをベイクしたビルボード）を使用するかどうか：`Automatico` はプロジェクトのパフォーマンス設定に従い、`Siempre` は距離を問わず使用し、`Nunca` は使用しない。
@@ -1710,7 +1706,6 @@ Kotlin レイヤーの設定。`.kt` スクリプトのパス、インターフ�
 
 | 関数 | 説明 |
 |---|---|
-| `void escribirPath(std::ostream * file,const std::string & path)` | `path` を、`uint32_t` の長さとそれに続くバイト列としてバイナリストリームに書き込む。 |
 | `void leerPath(std::istream * file,std::string & path)` | `uint32_t` の長さとバイト列として書き込まれたパスをバイナリストリームから読み取り、`EditorConfig::absolutizarRuta` で絶対パスに変換する。長さが `kMaxSpritePathLength` を超える場合は、ブロックを読み飛ばして `path` を空にする。 |
 
 ## Objetos/Componentes/RigidBody

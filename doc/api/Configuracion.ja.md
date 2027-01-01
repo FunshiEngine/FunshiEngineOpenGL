@@ -397,7 +397,6 @@
 
 | 関数 | 説明 |
 |---|---|
-| `std::error_code makeEc()` | 空の `std::error_code` を返す。 |
 | `bool crearDirs(const std::string & path,std::error_code & ec)` | `path` とその親ディレクトリを作成する。エラーがなかった場合は `true` を返し、エラーは `ec` に格納する。 |
 | `bool existeDir(const std::string & path)` | 例外を送出せずに、`path` が存在しディレクトリである場合は `true` を返す。 |
 

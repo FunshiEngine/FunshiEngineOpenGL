@@ -1481,7 +1481,6 @@ RAII-страж, который на время своей жизни заста
 
 | Функция | Описание |
 |---|---|
-| `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Пустая функция: игнорирует свои параметры и не добавляет ни одного id. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Регистрирует диагностический сбой модуля `Scenes/SceneSerializer` с заданными кодом, сообщением и уровнем в указанном реестре или в глобальном, если передан `nullptr`. |
 | `bool getlineLimpio(std::istream & file,std::string & line)` | Считывает строку с помощью `std::getline` и удаляет завершающий `\r`, если он есть. Возвращает `false`, если чтение не удалось. |
 

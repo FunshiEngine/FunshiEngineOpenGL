@@ -354,7 +354,6 @@ In-memory cache of a precompiled scripts manifest read from disk, invalidated by
 | Function | Description |
 |---|---|
 | `std::string aMinusculas(std::string s)` | Returns a copy of the string with its ASCII characters converted to lowercase. |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | Compares two relative paths: on Windows case-insensitively; on other systems it requires exact equality, unless both start with `scripts/` in any case combination and the rest matches. |
 | `std::string nombreArchivo(const std::string & ruta)` | Returns the last component of a path, splitting by `/` or `\`. |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | Normalizes a relative path for use as a lookup key: on Windows it converts it to lowercase; on other systems it only rewrites a `scripts/` prefix in lowercase. |
 | `std::mutex & mutexCacheManifiesto()` | Returns the static mutex that protects the map of manifest caches. |

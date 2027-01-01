@@ -1481,7 +1481,6 @@ Saves and loads the entity tree of a `SceneRegistry`: writes a preorder text ind
 
 | Function | Description |
 |---|---|
-| `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Empty function: ignores its parameters and adds no id. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Records a diagnostic failure of the `Scenes/SceneSerializer` module with the given code, message and level, in the given registry or in the global one if it is `nullptr`. |
 | `bool getlineLimpio(std::istream & file,std::string & line)` | Reads a line with `std::getline` and strips the trailing `\r` if present. Returns `false` if it could not be read. |
 

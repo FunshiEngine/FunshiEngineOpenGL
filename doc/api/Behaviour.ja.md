@@ -354,7 +354,6 @@ C++、Java、Kotlin スクリプト向けのグローバルイベントバス。
 | 関数 | 説明 |
 |---|---|
 | `std::string aMinusculas(std::string s)` | ASCII 文字を小文字に変換した文字列のコピーを返す。 |
-| `bool mismaRutaRelativa(const std::string & a,const std::string & b)` | 2 つの相対パスを比較する。Windows では大文字と小文字を区別しない。他のシステムでは完全一致を要求するが、両方が大文字・小文字の任意の組み合わせで `scripts/` から始まり、残りが一致する場合は例外とする。 |
 | `std::string nombreArchivo(const std::string & ruta)` | `/` または `\` で区切って、パスの最後の要素を返す。 |
 | `std::string claveRutaNorm(const std::string & rutaRel)` | 相対パスを検索キーとして使うために正規化する。Windows では小文字に変換し、その他のシステムでは `scripts/` プレフィックスのみを小文字に書き換える。 |
 | `std::mutex & mutexCacheManifiesto()` | マニフェストキャッシュのマップを保護する静的 mutex を返す。 |

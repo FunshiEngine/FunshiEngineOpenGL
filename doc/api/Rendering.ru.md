@@ -1747,7 +1747,6 @@ GPU-текстуры четырёх слотов материала (диффу�
 |---|---|
 | `std::string recortar(const std::string & texto)` | Возвращает `texto` без пробелов, табуляций и переводов строки в начале и в конце; возвращает пустую строку, если он содержит только такие символы. |
 | `std::string nombreDeInclude(const std::string & linea)` | Если `linea` начинается с `#include`, за которым следует имя в двойных кавычках, возвращает это имя; иначе, включая `#include <...>`, возвращает пустую строку. |
-| `std::size_t contarLineas(const std::string & texto)` | Возвращает количество символов `\n` в `texto`. |
 | `std::string preprocesarInterno(const std::string & fuente,const PreprocesadorShaders::Fragmentos & fragmentos,std::unordered_set<std::string> & enCurso,NumerosFuente & numeros,int profundidad,const std::string & nombreOrigen)` | Рекурсивно заменяет каждый `#include "nombre"` в `fuente` соответствующим фрагментом, обрамлённым комментарием с номером его источника и директивами `#line`, сохраняющими исходную нумерацию. Выбрасывает `ShaderIncludeException`, если фрагмента нет, есть цикл include или превышена максимальная глубина 16. |
 
 ### [`Rendering/Shaders/ShaderException.h`](../../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h)

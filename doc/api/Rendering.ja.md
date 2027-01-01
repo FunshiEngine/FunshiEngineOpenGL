@@ -1747,7 +1747,6 @@ GLSL 330 core のソースを、Android と `FUNSHI_GLES3` のビルドで使用
 |---|---|
 | `std::string recortar(const std::string & texto)` | 先頭と末尾の空白、タブ、改行を除いた `texto` を返す。それらの文字のみを含む場合は空文字列を返す。 |
 | `std::string nombreDeInclude(const std::string & linea)` | `linea` が `#include` で始まり、その後に二重引用符で囲まれた名前が続く場合はその名前を返す。それ以外の場合は、`#include <...>` も含めて空文字列を返す。 |
-| `std::size_t contarLineas(const std::string & texto)` | `texto` に含まれる `\n` 文字の数を返す。 |
 | `std::string preprocesarInterno(const std::string & fuente,const PreprocesadorShaders::Fragmentos & fragmentos,std::unordered_set<std::string> & enCurso,NumerosFuente & numeros,int profundidad,const std::string & nombreOrigen)` | `fuente` の各 `#include "nombre"` を、そのソース番号を示すコメントと元の行番号を保持する `#line` ディレクティブで囲んだ対応するフラグメントで再帰的に置き換える。フラグメントが存在しない場合、include の循環がある場合、または最大深度 16 を超えた場合は `ShaderIncludeException` をスローする。 |
 
 ### [`Rendering/Shaders/ShaderException.h`](../../FunshiEngineGL/src/Rendering/Shaders/ShaderException.h)

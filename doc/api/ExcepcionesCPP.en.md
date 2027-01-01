@@ -55,7 +55,6 @@ Base engine exception derived from `std::runtime_error`. When constructed it cap
 | Function | Description |
 |---|---|
 | `std::vector<std::string> generateStackTrace()` | Captures up to 100 frames of the current stack and returns the name of each: on Windows it uses `CaptureStackBackTrace` and `SymFromAddr`, on Linux `backtrace` with `dladdr` and demangling with `abi::__cxa_demangle`; on Android it returns a single text indicating that it is not available. |
-| `std::string formatStackTrace()` | Private method declared to format the captured stack; it has no definition in the source code and no function invokes it. |
 | `explicit RuntimeException(const string & msg,const string & tipo="RuntimeException")` | Constructs the exception with the message `msg`, captures the call stack with `generateStackTrace`, and stores `tipo` as the exception type name (by default `"RuntimeException"`). |
 | `std::string getStackTrace() const` | Returns a text with the `what()` message followed by "Stack Trace:" and a "\tat <frame>" line for each captured frame. |
 | `const std::string & getTipoExcepcion() const` | Returns a reference to the exception type name stored at construction. |

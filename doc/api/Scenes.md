@@ -1481,7 +1481,6 @@ Guarda y carga el árbol de entidades de un `SceneRegistry`: escribe un índice 
 
 | Función | Descripción |
 |---|---|
-| `void recolectarIdsArbol(Position<GameObject * > * root,std::unordered_set<int> & ids)` | Función vacía: ignora sus parámetros y no agrega ningún id. |
 | `void publicarFalloEscena(RegistroDiagnosticos * diagnosticos,const std::string & codigo,const std::string & mensaje,NivelDiagnostico nivel)` | Registra un fallo de diagnóstico del módulo `Scenes/SceneSerializer` con el código, mensaje y nivel dados, en el registro indicado o en el global si es `nullptr`. |
 | `bool getlineLimpio(std::istream & file,std::string & line)` | Lee una línea con `std::getline` y le quita el `\r` final si lo tiene. Devuelve `false` si no se pudo leer. |
 
